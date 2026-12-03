@@ -520,19 +520,51 @@
     p.set('page', location.href);
     return p;
   }
+  /* Yuborish tez ko'rinadi: so'rov fonda (keepalive) ketadi, javob kutilmaydi.
+     Yo'qolmasligi uchun avval "outbox"ga (localStorage) yoziladi va yetkazilgach o'chiriladi;
+     tarmoq xatosi bo'lsa keyinroq va sahifa keyingi ochilganda qayta yuboriladi.
+     Serverda telefon bo'yicha takror tekshiriladi, shuning uchun qayta yuborish dublikat qilmaydi. */
+  var OUTBOX = 'xodim-outbox-v1';
+  function obGet() { try { return JSON.parse(localStorage.getItem(OUTBOX) || '[]') || []; } catch (e) { return []; } }
+  function obSet(a) { try { if (a.length) localStorage.setItem(OUTBOX, JSON.stringify(a)); else localStorage.removeItem(OUTBOX); } catch (e) {} }
+  function obAdd(b) { var a = obGet(); if (a.indexOf(b) < 0) a.push(b); obSet(a); }
+  function obDel(b) { obSet(obGet().filter(function (x) { return x !== b; })); }
+  function sendNow(b) {
+    return fetch(cfg.endpoint, { method: 'POST', mode: 'no-cors', keepalive: true, body: new URLSearchParams(b) });
+  }
+  function deliver(b, tries) {
+    return sendNow(b).then(function () { obDel(b); }, function () {
+      if (tries > 0) return new Promise(function (ok) { setTimeout(ok, 3000); }).then(function () { return deliver(b, tries - 1); });
+      throw new Error('net');
+    });
+  }
+  function flushOutbox() {
+    if (!cfg.endpoint) return;
+    obGet().forEach(function (b) { deliver(b, 1).catch(function () {}); });
+  }
+  function showDone() {
+    sending = false; next.disabled = false; next.classList.remove('is-loading');
+    done = true; clearDraft();
+    form.hidden = true; $('xd-done').hidden = false;
+    window.scrollTo(0, 0); $('h-done').focus({ preventScroll: true });
+  }
   function submit() {
     if (!cfg.endpoint) { showAlert("Forma hali ulanmagan. HR bo'limiga xabar bering."); return; }
+    if (navigator.onLine === false) { showAlert("Internet yo'q. Ulanib, «Yuborish» tugmasini qayta bosing. Ma'lumotlaringiz saqlangan."); return; }
     sending = true; next.disabled = true; next.classList.add('is-loading'); alertBox.hidden = true;
-    // apply.js kabi: no-cors, urlencoded; javob o'qilmaydi (muvaffaqiyat = tarmoq xatosi yo'q)
-    fetch(cfg.endpoint, { method: 'POST', mode: 'no-cors', body: payload() })
-      .then(function () {
-        sending = false; next.disabled = false; next.classList.remove('is-loading');
-        done = true; clearDraft();
-        form.hidden = true; $('xd-done').hidden = false;
-        window.scrollTo(0, 0); $('h-done').focus({ preventScroll: true });
-      })
-      .catch(function () { showAlert("Yuborib bo'lmadi. Internetni tekshirib, «Yuborish» tugmasini qayta bosing. Ma'lumotlaringiz saqlangan."); });
+    var b = payload().toString(), shown = false;
+    obAdd(b);
+    // javobni kutmaymiz: qisqa animatsiyadan so'ng muvaffaqiyat ekrani
+    var t = setTimeout(function () { shown = true; showDone(); }, 600);
+    deliver(b, 2).then(function () {
+      if (!shown) { clearTimeout(t); shown = true; showDone(); }
+    }, function () {
+      if (!shown) { clearTimeout(t); obDel(b); showAlert("Yuborib bo'lmadi. Internetni tekshirib, «Yuborish» tugmasini qayta bosing. Ma'lumotlaringiz saqlangan."); }
+      // muvaffaqiyat allaqachon ko'rsatilgan bo'lsa — outbox'da qoladi, keyingi ochilishda qayta yuboriladi
+    });
   }
+  window.addEventListener('online', flushOutbox);
+  flushOutbox();
 
   /* ===== qayta boshlash ===== */
   $('xd-again').addEventListener('click', function () {

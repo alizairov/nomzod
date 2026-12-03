@@ -76,17 +76,24 @@ function doPost(e) {
     // sanalar va telefon boshidagi ' — Sheets ularni sana/formula deb o'zgartirmasligi uchun (matn bo'lib qoladi)
     var row = [null, now, d.fullName, d.gender, "'" + d.birthDate, d.phone, d.telegram, d.district, d.marital, d.kids, d.student, d.company, d.branch,
       d.department, d.position, "'" + d.startDate, d.workDays, d.workTime, d.lunchTime, d.note];
-    var updated = false, r = findByPhone_(sh, d.phone);
+    // bitta o'qish: № va telefon ustunlari (A..F) — takrorni topish va keyingi № uchun
+    var last = sh.getLastRow(), want = String(d.phone).replace(/\D/g, ''), r = 0, max = 0;
+    if (last >= 2) {
+      var vals = sh.getRange(2, 1, last - 1, COL.PHONE).getValues();
+      for (var i = 0; i < vals.length; i++) {
+        var n = Number(vals[i][COL.NUM - 1]); if (n > max) max = n;
+        if (String(vals[i][COL.PHONE - 1]).replace(/\D/g, '') === want) r = i + 2;
+      }
+    }
+    var updated = !!r;
     if (r) {
-      // yangilash: № va HR izohi saqlanadi, Holat -> Yangilandi
+      // yangilash: № va HR izohi saqlanadi, Holat -> Yangilandi (bitta yozish)
+      row.push('Yangilandi');
       sh.getRange(r, COL.SENT, 1, row.length - 1).setValues([row.slice(1)]);
-      sh.getRange(r, COL.STATUS).setValue('Yangilandi');
-      updated = true;
     } else {
-      r = sh.getLastRow() + 1;
-      row[0] = nextNum_(sh);
-      row[COL.STATUS - 1] = 'Yangi';
-      row[COL.NOTE - 1] = '';
+      r = last + 1;
+      row[0] = max + 1;
+      row.push('Yangi');
       sh.getRange(r, 1, 1, row.length).setValues([row]);
     }
     notifyTelegram_(d, updated);
