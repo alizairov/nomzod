@@ -1,4 +1,4 @@
-/* Xodimlar anketasi (/xodim/) — 3 qadamli forma. Server: apps-script/Xodimlar.gs (config.js: xodimEndpoint). */
+/* Xodimlar anketasi — 3 qadamli forma. Server: apps-script/Xodimlar.gs (config.js: endpoint). */
 (function () {
   'use strict';
 
@@ -12,11 +12,16 @@
   ];
   var OTHER = BRANCHES[BRANCHES.length - 1];
   var DAYS = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'];
-  var KEY = 'xodim-anketa-v1';
+  var KEY = 'xodim-anketa-v2';
+  var BRAND = { "Savod O'quv Markazi": 'savod', 'Avto Akbar': 'avtoakbar' };
+  var KPARAM = { savod: "Savod O'quv Markazi", avtoakbar: 'Avto Akbar', avto: 'Avto Akbar' };
+  var HOURS = [], MINS = ['00', '10', '15', '20', '30', '40', '45', '50'];
+  for (var hh = 0; hh < 24; hh++) HOURS.push(pad(hh));
+  var TFIELD = { workStart: 'workTime', workEnd: 'workTime', lunchStart: 'lunch', lunchEnd: 'lunch' };
   var doc = document;
   var form = doc.getElementById('xd-form');
   if (!form) return;
-  var cfg = window.NOMZOD_CONFIG || {};
+  var cfg = window.XODIM_CONFIG || {};
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function $(id) { return doc.getElementById(id); }
@@ -29,7 +34,7 @@
   function blank() {
     return { step: 1, fullName: '', gender: '', birthDate: '', phone: '', telegram: '', noTelegram: false,
       company: '', branch: '', branchOther: '', department: '', position: '', startDate: '',
-      workDays: [], workStart: '', workEnd: '', flexible: false, scheduleNote: '', consent: false };
+      workDays: [], workStart: '', workEnd: '', flexible: false, scheduleNote: '', lunchStart: '', lunchEnd: '', lunchNone: false, consent: false };
   }
   var S = blank();
   var done = false;
@@ -43,6 +48,15 @@
   function save() { if (done) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   function clearDraft() { try { localStorage.removeItem(KEY); } catch (e) {} }
   load();
+
+  /* ===== brend mavzusi: ?k=savod | ?k=avtoakbar ===== */
+  var KP = KPARAM[(new URLSearchParams(location.search).get('k') || '').toLowerCase().replace(/[^a-z]/g, '')] || '';
+  if (KP) S.company = KP;
+  function paintBrand() {
+    var b = BRAND[S.company];
+    if (b) doc.body.setAttribute('data-brand', b); else doc.body.removeAttribute('data-brand');
+  }
+  paintBrand();
 
   /* ===== chegaralar ===== */
   var today = new Date(), maxBirth = new Date(today.getFullYear() - 14, today.getMonth(), today.getDate());
@@ -63,15 +77,15 @@
   function clearErrs() { Array.prototype.forEach.call(form.querySelectorAll('[data-field]'), function (f) { setErr(f.getAttribute('data-field'), ''); }); }
 
   /* ===== oddiy maydonlar <-> holat ===== */
-  var TEXT = ['fullName', 'birthDate', 'department', 'position', 'startDate', 'branchOther', 'workStart', 'workEnd', 'scheduleNote'];
+  var TEXT = ['fullName', 'birthDate', 'department', 'position', 'startDate', 'branchOther', 'scheduleNote'];
   TEXT.forEach(function (n) {
     var el = $('f-' + n);
     el.value = S[n] || '';
-    el.addEventListener('input', function () { S[n] = el.value; setErr(n, ''); if (n === 'workStart' || n === 'workEnd') setErr('workTime', ''); save(); });
+    el.addEventListener('input', function () { S[n] = el.value; setErr(n, ''); save(); });
   });
   Array.prototype.forEach.call(form.querySelectorAll('input[type=radio]'), function (r) {
     r.checked = S[r.name] === r.value;
-    r.addEventListener('change', function () { S[r.name] = r.value; setErr(r.name, ''); save(); });
+    r.addEventListener('change', function () { S[r.name] = r.value; setErr(r.name, ''); if (r.name === 'company') paintBrand(); save(); });
   });
 
   /* telefon: +998 prefiksi qat'iy, niqob "90 123 45 67" */
@@ -192,15 +206,72 @@
     p.addEventListener('click', function () { S.workDays = p.getAttribute('data-preset').split(','); paintDays(); setErr('workDays', ''); save(); });
   });
 
+  /* ===== vaqt tanlagich: soat + daqiqa (ikkita select) -> "HH:MM" ===== */
+  var TP = {};
+  function opt(sel, v, t) { var o = doc.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); }
+  Array.prototype.forEach.call(form.querySelectorAll('[data-tp]'), function (box) {
+    var name = box.getAttribute('data-tp'), lab = box.getAttribute('data-aria') || name;
+    function mk(kind, list, cap) {
+      var w = doc.createElement('div'), c = doc.createElement('small'), sel = doc.createElement('select');
+      c.textContent = cap; c.setAttribute('aria-hidden', 'true');
+      sel.id = 'f-' + name + '-' + kind; sel.setAttribute('data-ctl', ''); sel.setAttribute('aria-label', lab + ' — ' + cap.toLowerCase());
+      sel.setAttribute('aria-describedby', 'err-' + TFIELD[name]);
+      opt(sel, '', '--'); list.forEach(function (x) { opt(sel, x, x); });
+      w.appendChild(c); w.appendChild(sel); box.appendChild(w);
+      return sel;
+    }
+    var h = mk('h', HOURS, 'Soat'), m = mk('m', MINS, 'Daqiqa');
+    var api = {
+      box: box, h: h, m: m,
+      set: function (v) {
+        var x = /^(\d{2}):(\d{2})$/.exec(v || '');
+        h.value = x && HOURS.indexOf(x[1]) >= 0 ? x[1] : ''; m.value = x && MINS.indexOf(x[2]) >= 0 ? x[2] : '';
+        S[name] = h.value && m.value ? h.value + ':' + m.value : '';
+      },
+      partial: function () { return !!(h.value || m.value) && !(h.value && m.value); },
+      disable: function (on) { h.disabled = m.disabled = on; box.classList.toggle('is-off', on); }
+    };
+    function ch() { S[name] = h.value && m.value ? h.value + ':' + m.value : ''; setErr(TFIELD[name], ''); paintPresets(); save(); }
+    h.addEventListener('change', ch); m.addEventListener('change', ch);
+    api.set(S[name]);
+    TP[name] = api;
+  });
+  function touched(n) { return !!S[n] || TP[n].partial(); }
+
   /* ===== smenali ===== */
-  var flex = $('f-flexible');
+  var flex = $('f-flexible'), lnone = $('f-lunchNone');
   function paintFlex() {
     $('wrap-note').hidden = !flex.checked;
     $('req-time').hidden = flex.checked;
     if (flex.checked) setErr('workTime', '');
+    paintLunch();
   }
-  flex.checked = !!S.flexible; paintFlex();
+
+  /* ===== tushlik ===== */
+  var lpresets = Array.prototype.slice.call(form.querySelectorAll('[data-lunch]'));
+  function paintPresets() {
+    lpresets.forEach(function (b) {
+      var x = b.getAttribute('data-lunch').split('-');
+      b.setAttribute('aria-pressed', S.lunchStart === x[0] && S.lunchEnd === x[1] ? 'true' : 'false');
+    });
+  }
+  function paintLunch() {
+    var off = lnone.checked;
+    TP.lunchStart.disable(off); TP.lunchEnd.disable(off);
+    lpresets.forEach(function (b) { b.disabled = off; });
+    $('req-lunch').hidden = off || flex.checked;
+    if (off || flex.checked) setErr('lunch', '');
+    paintPresets();
+  }
+  lpresets.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var x = b.getAttribute('data-lunch').split('-');
+      TP.lunchStart.set(x[0]); TP.lunchEnd.set(x[1]); setErr('lunch', ''); paintPresets(); save();
+    });
+  });
+  flex.checked = !!S.flexible; lnone.checked = !!S.lunchNone; paintFlex();
   flex.addEventListener('change', function () { S.flexible = flex.checked; paintFlex(); save(); });
+  lnone.addEventListener('change', function () { S.lunchNone = lnone.checked; paintLunch(); save(); });
 
   var consent = $('f-consent');
   consent.checked = !!S.consent;
@@ -242,14 +313,24 @@
   function v3() {
     var L = [];
     bad(L, 'workDays', S.workDays.length ? '' : 'Kamida bitta ish kunini tanlang', daysBox.firstChild);
-    var m = '', el = $('f-workStart');
-    if (!S.flexible) {
-      if (!S.workStart) m = 'Ish boshlanish vaqtini kiriting';
-      else if (!S.workEnd) { m = 'Ish tugash vaqtini kiriting'; el = $('f-workEnd'); }
+    var m = '', el = TP.workStart.h, ws = S.workStart, we = S.workEnd;
+    var needTime = !S.flexible || touched('workStart') || touched('workEnd');
+    if (needTime) {
+      if (!ws) { m = 'Ish boshlanish vaqtini tanlang (soat va daqiqa)'; el = TP.workStart.partial() && TP.workStart.h.value ? TP.workStart.m : TP.workStart.h; }
+      else if (!we) { m = 'Ish tugash vaqtini tanlang (soat va daqiqa)'; el = TP.workEnd.partial() && TP.workEnd.h.value ? TP.workEnd.m : TP.workEnd.h; }
+      else if (ws === we) { m = 'Tugash vaqti boshlanish vaqtidan farq qilishi kerak'; el = TP.workEnd.h; }
     }
-    if (!m && S.workStart && S.workEnd && S.workStart === S.workEnd) { m = 'Tugash vaqti boshlanish vaqtidan farq qilishi kerak'; el = $('f-workEnd'); }
-    if (!m && S.flexible && (!!S.workStart !== !!S.workEnd)) { m = 'Ikkala vaqtni kiriting yoki ikkalasini ham bo\'sh qoldiring'; el = S.workStart ? $('f-workEnd') : $('f-workStart'); }
     bad(L, 'workTime', m, el);
+    // tushlik
+    var lm = '', lel = TP.lunchStart.h, ls = S.lunchStart, le = S.lunchEnd;
+    var needLunch = !lnone.checked && (!S.flexible || touched('lunchStart') || touched('lunchEnd'));
+    if (needLunch) {
+      if (!ls) { lm = 'Tushlik boshlanish vaqtini tanlang (soat va daqiqa)'; if (TP.lunchStart.partial() && TP.lunchStart.h.value) lel = TP.lunchStart.m; }
+      else if (!le) { lm = 'Tushlik tugash vaqtini tanlang (soat va daqiqa)'; lel = TP.lunchEnd.partial() && TP.lunchEnd.h.value ? TP.lunchEnd.m : TP.lunchEnd.h; }
+      else if (le <= ls) { lm = "Tushlik tugashi boshlanishidan keyin bo'lishi kerak"; lel = TP.lunchEnd.h; }
+      else if (ws && we && ws < we && (ls < ws || le > we)) { lm = "Tushlik vaqti ish vaqti ichida bo'lishi kerak"; lel = TP.lunchStart.h; }
+    }
+    bad(L, 'lunch', lm, lel);
     bad(L, 'consent', S.consent ? '' : 'Davom etish uchun rozilik bering', consent);
     return L[0] || null;
   }
@@ -259,6 +340,7 @@
   function eh(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function tgVal() { var t = S.noTelegram ? '' : cleanTg(S.telegram); return t ? '@' + t : '—'; }
   function timeVal() { return S.flexible ? 'Smenali' : (S.workStart && S.workEnd ? S.workStart + '–' + S.workEnd : '—'); }
+  function lunchVal() { return S.lunchNone ? 'Belgilanmagan' : (S.lunchStart && S.lunchEnd ? S.lunchStart + '–' + S.lunchEnd : '—'); }
   function branchVal() { return S.branch === OTHER ? (S.branchOther.trim() || '—') : (S.branch || '—'); }
   function renderSummary() {
     function box(step, title, rows) {
@@ -269,7 +351,7 @@
     $('xd-sum').innerHTML = '<h3 class="xd-sum__h">Ma\'lumotlarni tekshiring</h3>' +
       box(1, "Shaxsiy ma'lumotlar", [["F.I.Sh", S.fullName.trim().replace(/\s+/g, ' ')], ['Jinsi', S.gender], ["Tug'ilgan sana", fmtDate(S.birthDate)], ['Telefon', ph ? '+998 ' + fmtPhone(ph) : ''], ['Telegram', tgVal()]]) +
       box(2, 'Ish joyi', [['Kompaniya', S.company], ['Filial', branchVal()], ["Bo'lim", S.department.trim()], ['Lavozim', S.position.trim()], ['Ishga kirgan sana', fmtDate(S.startDate)]]) +
-      box(3, 'Ish grafigi', [['Ish kunlari', S.workDays.join(', ')], ['Ish vaqti', timeVal()]].concat(S.flexible && S.scheduleNote.trim() ? [['Grafik izohi', S.scheduleNote.trim()]] : []));
+      box(3, 'Ish grafigi', [['Ish kunlari', S.workDays.join(', ')], ['Ish vaqti', timeVal()], ['Tushlik vaqti', lunchVal()]].concat(S.flexible && S.scheduleNote.trim() ? [['Grafik izohi', S.scheduleNote.trim()]] : []));
   }
   $('xd-sum').addEventListener('click', function (e) { var b = e.target.closest('[data-goto]'); if (b) go(+b.getAttribute('data-goto')); });
   // 3-qadamda kiritilgan qiymatlar o'zgarsa xulosa yangilansin
@@ -331,8 +413,11 @@
     p.set('position', S.position.trim());
     p.set('startDate', S.startDate);
     p.set('workDays', S.workDays.join(','));
-    p.set('workStart', S.flexible ? '' : S.workStart);
-    p.set('workEnd', S.flexible ? '' : S.workEnd);
+    p.set('workStart', S.workStart);
+    p.set('workEnd', S.workEnd);
+    p.set('lunchStart', S.lunchNone ? '' : S.lunchStart);
+    p.set('lunchEnd', S.lunchNone ? '' : S.lunchEnd);
+    p.set('lunchNone', S.lunchNone ? '1' : '');
     p.set('flexible', S.flexible ? '1' : '');
     p.set('scheduleNote', S.flexible ? S.scheduleNote.trim() : '');
     p.set('website', form.elements.website.value || '');
@@ -340,10 +425,10 @@
     return p;
   }
   function submit() {
-    if (!cfg.xodimEndpoint) { showAlert("Forma hali ulanmagan. HR bo'limiga xabar bering."); return; }
+    if (!cfg.endpoint) { showAlert("Forma hali ulanmagan. HR bo'limiga xabar bering."); return; }
     sending = true; next.disabled = true; next.classList.add('is-loading'); alertBox.hidden = true;
     // apply.js kabi: no-cors, urlencoded; javob o'qilmaydi (muvaffaqiyat = tarmoq xatosi yo'q)
-    fetch(cfg.xodimEndpoint, { method: 'POST', mode: 'no-cors', body: payload() })
+    fetch(cfg.endpoint, { method: 'POST', mode: 'no-cors', body: payload() })
       .then(function () {
         sending = false; next.disabled = false; next.classList.remove('is-loading');
         done = true; clearDraft();
@@ -355,12 +440,15 @@
 
   /* ===== qayta boshlash ===== */
   $('xd-again').addEventListener('click', function () {
-    clearDraft(); done = false; S = blank();
+    clearDraft(); done = false; S = blank(); if (KP) S.company = KP;
     form.reset(); clearErrs();
     TEXT.forEach(function (n) { $('f-' + n).value = ''; });
     phone.value = ''; tg.value = ''; noTg.checked = false; paintTg();
-    bIn.value = ''; paintOther(); flex.checked = false; paintFlex(); consent.checked = false; paintDays();
-    Array.prototype.forEach.call(form.querySelectorAll('input[type=radio]'), function (r) { r.checked = false; });
+    bIn.value = ''; paintOther(); flex.checked = false; lnone.checked = false;
+    Object.keys(TP).forEach(function (k) { TP[k].set(''); });
+    paintFlex(); consent.checked = false; paintDays();
+    Array.prototype.forEach.call(form.querySelectorAll('input[type=radio]'), function (r) { r.checked = S[r.name] === r.value; });
+    paintBrand();
     $('xd-done').hidden = true; form.hidden = false;
     go(1);
   });

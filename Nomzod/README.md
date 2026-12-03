@@ -19,17 +19,7 @@ Bir sahifali statik sayt (HTML/CSS/JS, build kerak emas).
 
 `formEndpoint` bo'sh bo'lsa, forma demo rejimida ishlaydi (hech narsa yuborilmaydi).
 
-## Xodimlar anketasi (/xodim/)
-Savod va Avto Akbar xodimlari bazasi uchun alohida sahifa: https://nmzd.uz/xodim/ (saytning menyusiga qo'shilmagan, qidiruvdan yopiq). Fayllar: `xodim/index.html`, `assets/xodim.css`, `assets/xodim.js`, `apps-script/Xodimlar.gs`. Filiallar ro'yxati `assets/xodim.js` boshidagi `BRANCHES` massivida.
-1. Yangi Google Sheet yarating: Extensions > Apps Script.
-2. `apps-script/Xodimlar.gs` mazmunini qo'ying va saqlang (skript jadvalga bog'langan, ID kerak emas).
-3. `setup` funksiyasini bir marta Run qiling (ruxsat bering): "Xodimlar" varag'i sarlavhalar va Holat ro'yxati bilan tayyor bo'ladi. Keyin jadvalda "HR baza" > "Jadvalni sozlash" menyusi ham bor.
-4. (Ixtiyoriy, Telegram uchun) Script Properties: `TELEGRAM_TOKEN` va `CHAT_ID`.
-5. Deploy > New deployment > Web app. Execute as: Me; Who has access: **Anyone**.
-6. Olingan URL ni `assets/config.js` dagi `xodimEndpoint` ga yozing.
-7. Kod o'zgarsa, qayta deploy qiling (New version).
-
-`xodimEndpoint` bo'sh bo'lsa, forma "Forma hali ulanmagan" xabarini ko'rsatadi va hech narsa yubormaydi. Bir xil telefon qayta yuborilsa, jadvaldagi qator yangilanadi (Holat: "Yangilandi").
+Xodimlar anketasi (/xodim/) — Savod va Avto Akbar uchun alohida, mustaqil papka; tafsilotlar xodim/README.md da.
 
 ## Vakansiya so'rovi (/sorov/)
 Filial rahbarlari HRga yangi xodim so'rovini yuboradigan forma: https://nmzd.uz/sorov/ (menyuga qo'shilmagan, qidiruvdan yopiq). Fayllar: `sorov/index.html` (o'zi to'liq: CSS va JS ichida), `apps-script/VakansiyaSorovi.gs`. Baza: Google Sheet "HR Group — Vakansiya so'rovlari".

@@ -1,15 +1,16 @@
 /**
- * Xodimlar anketasi (nmzd.uz/xodim/) — Google Apps Script web app.
+ * Xodimlar anketasi — Google Apps Script web app.
  * CONTAINER-BOUND skript: jadvalga bog'langan, ID kerak emas.
  *
  * ULASH TARTIBI:
  * 1. Yangi Google Sheet yarating (masalan, "Xodimlar bazasi").
- * 2. Extensions > Apps Script ni oching va shu fayl mazmunini qo'ying, saqlang.
- * 3. Funksiyalar ro'yxatidan setup ni tanlab, bir marta Run bosing (ruxsat bering). Jadval "Xodimlar" varag'i tayyor bo'ladi.
+ * 2. Jadvalda Extensions > Apps Script ni oching, shu fayl mazmunini o'sha yerga qo'ying va saqlang.
+ * 3. Funksiyalar ro'yxatidan setup ni tanlab, bir marta Run bosing (ruxsat bering). "Xodimlar" varag'i tayyor bo'ladi.
  *    (Keyin jadvalda "HR baza" > "Jadvalni sozlash" menyusi ham paydo bo'ladi.)
  * 4. (Ixtiyoriy, Telegram xabari uchun) Project Settings > Script Properties: TELEGRAM_TOKEN va CHAT_ID.
  * 5. Deploy > New deployment > Web app. Execute as: Me; Who has access: Anyone. Deploy bosing.
- * 6. Olingan Web app URL ni assets/config.js dagi xodimEndpoint ga yozing.
+ * 6. Olingan Web app URL ni xodim papkasidagi config.js faylida endpoint ga yozing:
+ *    window.XODIM_CONFIG = { endpoint: "https://script.google.com/macros/s/.../exec" };
  * 7. Kod o'zgarsa: Deploy > Manage deployments > Edit > New version.
  *
  * Bir xil telefon raqami qayta yuborilsa, yangi qator qo'shilmaydi: eski qator yangilanadi
@@ -18,9 +19,9 @@
 var SHEET_NAME = 'Xodimlar';
 var TZ = 'Asia/Tashkent';
 var HEADERS = ['№', 'Yuborilgan sana', 'F.I.Sh', 'Jinsi', "Tug'ilgan sana", 'Telefon', 'Telegram', 'Kompaniya', 'Filial',
-  "Bo'lim", 'Lavozim', 'Ishga kirgan sana', 'Ish kunlari', 'Ish vaqti', 'Grafik izohi', 'Holat', 'HR izohi'];
-var COL = { NUM: 1, SENT: 2, PHONE: 6, STATUS: 16, NOTE: 17 };
-var WIDTHS = [50, 130, 240, 80, 110, 140, 140, 160, 230, 170, 190, 120, 170, 120, 220, 110, 240];
+  "Bo'lim", 'Lavozim', 'Ishga kirgan sana', 'Ish kunlari', 'Ish vaqti', 'Tushlik vaqti', 'Grafik izohi', 'Holat', 'HR izohi'];
+var COL = { NUM: 1, SENT: 2, PHONE: 6, STATUS: 17, NOTE: 18 };
+var WIDTHS = [50, 130, 240, 80, 110, 140, 140, 160, 230, 170, 190, 120, 170, 120, 130, 220, 110, 240];
 var STATUSES = ['Yangi', 'Tekshirildi', 'Xato bor'];
 var COMPANIES = ["Savod O'quv Markazi", 'Avto Akbar'];
 var DAYS = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'];
@@ -36,7 +37,7 @@ function setup() {
   var sh = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
   var n = HEADERS.length;
   sh.getRange(1, 1, 1, n).setValues([HEADERS])
-    .setFontWeight('bold').setFontColor('#FFFFFF').setBackground('#1E2035')
+    .setFontWeight('bold').setFontColor('#FFFFFF').setBackground('#131815')
     .setVerticalAlignment('middle').setWrap(true);
   sh.setRowHeight(1, 36);
   sh.setFrozenRows(1);
@@ -65,7 +66,7 @@ function doPost(e) {
     var now = Utilities.formatDate(new Date(), TZ, 'dd.MM.yyyy HH:mm');
     // sanalar va telefon boshidagi ' — Sheets ularni sana/formula deb o'zgartirmasligi uchun (matn bo'lib qoladi)
     var row = [null, now, d.fullName, d.gender, "'" + d.birthDate, d.phone, d.telegram, d.company, d.branch,
-      d.department, d.position, "'" + d.startDate, d.workDays, d.workTime, d.note];
+      d.department, d.position, "'" + d.startDate, d.workDays, d.workTime, d.lunchTime, d.note];
     var updated = false, r = findByPhone_(sh, d.phone);
     if (r) {
       // yangilash: № va HR izohi saqlanadi, Holat -> Yangilandi
@@ -106,6 +107,8 @@ function parse_(p) {
   var flexible = p.flexible === '1' || p.flexible === 'true';
   var ws = String(p.workStart || '').trim(), we = String(p.workEnd || '').trim();
   var T = /^([01]\d|2[0-3]):[0-5]\d$/;
+  var lunchNone = p.lunchNone === '1' || p.lunchNone === 'true';
+  var ls = String(p.lunchStart || '').trim(), le = String(p.lunchEnd || '').trim();
 
   if (fullName.split(' ').length < 2) return { error: 'F.I.Sh noto\'g\'ri' };
   if (gender !== 'Erkak' && gender !== 'Ayol') return { error: 'Jinsi noto\'g\'ri' };
@@ -119,6 +122,13 @@ function parse_(p) {
   if (!sd) return { error: 'Ishga kirgan sana noto\'g\'ri' };
   if (!days.length) return { error: 'Ish kunlari tanlanmagan' };
   if (!flexible && (!T.test(ws) || !T.test(we) || ws === we)) return { error: 'Ish vaqti noto\'g\'ri' };
+  var lunchTime = '—';
+  if (lunchNone) lunchTime = 'Belgilanmagan';
+  else if (ls || le || !flexible) {
+    if (!T.test(ls) || !T.test(le) || le <= ls) return { error: 'Tushlik vaqti noto\'g\'ri' };
+    if (!flexible && ws < we && (ls < ws || le > we)) return { error: 'Tushlik vaqti ish vaqti ichida bo\'lishi kerak' };
+    lunchTime = ls + '–' + le;
+  }
 
   var pretty = digits.slice(0, 2) + ' ' + digits.slice(2, 5) + ' ' + digits.slice(5, 7) + ' ' + digits.slice(7, 9);
   return {
@@ -127,6 +137,7 @@ function parse_(p) {
     branch: clean_(branch === OTHER_BRANCH ? branchOther : branch), department: clean_(dep), position: clean_(pos),
     startDate: sd, workDays: days.join(', '),
     workTime: flexible ? 'Smenali' : ws + '–' + we,
+    lunchTime: lunchTime,
     note: clean_(String(p.scheduleNote || '').replace(/\s+/g, ' ').trim().slice(0, 500)),
     phoneDigits: digits
   };
@@ -172,7 +183,8 @@ function notifyTelegram_(d, updated) {
   if (!token || !chat) return;
   var text = (updated ? 'Xodim ma\'lumoti yangilandi' : 'Yangi xodim anketasi') + '\n\n' +
     'F.I.Sh: ' + d.fullName + '\nTelefon: ' + String(d.phone).replace(/^'/, '') +
-    '\nKompaniya: ' + d.company + '\nFilial: ' + d.branch + "\nBo'lim: " + d.department + '\nLavozim: ' + d.position;
+    '\nKompaniya: ' + d.company + '\nFilial: ' + d.branch + "\nBo'lim: " + d.department + '\nLavozim: ' + d.position +
+    '\nIsh vaqti: ' + d.workTime + '\nTushlik: ' + d.lunchTime;
   try {
     UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
       method: 'post', contentType: 'application/json',
