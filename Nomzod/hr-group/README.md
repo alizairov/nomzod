@@ -1,7 +1,7 @@
 # HR Group — Savod · Avto Akbar HR platformasi
 
 ## Bu nima
-Savod O'quv Markazi va Avto Akbar HR bo'limi uchun yagona ish platformasi: nomzodlar kanbani, vakansiya so'rovlari, HR vazifalari, xodimlar ro'yxati va ikkita dashboard (PDF eksport bilan). Oddiy HTML/CSS/JS (build yo'q) + Google Apps Script backend. Ma'lumotlar Google Sheets'da turadi.
+Savod O'quv Markazi va Avto Akbar HR bo'limi uchun yagona ish platformasi: nomzodlar kanbani, vakansiya so'rovlari, HR vazifalari, xodimlar ro'yxati, yangi xodimlar uchun Onboarding moduli va ikkita dashboard (PDF eksport bilan). Oddiy HTML/CSS/JS (build yo'q) + Google Apps Script backend. Ma'lumotlar Google Sheets'da turadi.
 
 Sahifa: `https://nmzd.uz/hr-group/` (qidiruv tizimlaridan yashirilgan, `noindex`).
 
@@ -12,8 +12,10 @@ hr-group/
   app.css           uslublar (Onest shrifti, Savod #047A3A, Avto Akbar #216BF4)
   config.js         endpoint (Apps Script web app URL)
   logos/            ikkala logotip
-  js/               util, api, mock (demo), store (ombor va sinxronlash), charts, app, overview, kanban, vacancies, work, dashboard, settings
+  js/               util, api, ob-seed + mock (demo), store (ombor va sinxronlash), charts, app, overview, kanban, vacancies, work, dashboard, onboarding, settings
+  xodim/            xodimning ochiq sahifasi (Onboarding): index.html, xodim.js, xodim.css
   apps-script/HRGroup.gs   backend (bitta mustaqil Apps Script loyihasi)
+  apps-script/make-ob-seed.js   js/ob-seed.js ni HRGroup.gs dagi boshlang'ich ma'lumotdan qayta yaratadi (faqat dasturchi uchun)
   README.md
 ```
 Butun papkani istalgan statik hostingga ko'chirish yetarli (+ `HRGroup.gs` deploy).
@@ -22,7 +24,7 @@ Butun papkani istalgan statik hostingga ko'chirish yetarli (+ `HRGroup.gs` deplo
 1. https://script.google.com da **Yangi loyiha** yarating (nom: «HR Group»).
 2. `apps-script/HRGroup.gs` mazmunini `Code.gs` ga qo'ying, saqlang.
 3. Funksiyalar ro'yxatidan **setup** ni tanlab **Run** bosing, ruxsat bering (Sheets va Drive). Bu:
-   - «HR Group — Platforma» jadvalini yaratadi (Foydalanuvchilar, Nomzodlar, Nomzod tarixi, Vazifalar, Xodim holatlari, Vakansiya tarixi, Jurnal);
+   - «HR Group — Platforma» jadvalini yaratadi (Foydalanuvchilar, Nomzodlar, Nomzod tarixi, Vazifalar, Xodim holatlari, Vakansiya tarixi, Jurnal va 6 ta Onboarding varag'i, shablonlar va testlar bilan);
    - Script Properties'ga `PLATFORMA_SHEET_ID` yozadi (`XODIMLAR_SHEET_ID` va `SOROV_SHEET_ID` hozirgi qiymatlar bilan to'ldiriladi);
    - 3 ta foydalanuvchi yaratadi: `ali` (admin), `hr`, `rekruter`.
 4. **Execution log** da chiqqan login/parollarni **darhol saqlab oling** (parol keyin ko'rsatilmaydi). setup qayta ishga tushsa, takroriy foydalanuvchi yaratmaydi. Parolni muharrirdan almashtirish: `setPassword('hr', 'YangiParol123')`.
@@ -42,6 +44,8 @@ Eslatma: skript egasi (Execute as Me) Xodimlar va So'rovlar jadvallariga kirish 
 | Vazifalar | hammasi | hammasi | faqat o'ziga biriktirilgan yoki o'zi yaratgan |
 | Xodimlar ro'yxati va holati, Xodimlar statistikasi | + | + | yo'q (serverda ham taqiqlangan) |
 | Nomzodni o'chirish | + | + | yo'q (arxivlash mumkin) |
+| Onboarding (rejalar, shablonlar, testlar) | + | + | yo'q (serverda ham taqiqlangan) |
+| Onboardingni o'chirish | + | yo'q | yo'q |
 | Foydalanuvchilar, jurnal, Sozlamalar | + | yo'q | yo'q |
 
 Barcha ruxsatlar serverda tekshiriladi, interfeysda esa mos tugmalar yashiriladi.
@@ -53,6 +57,40 @@ Barcha ruxsatlar serverda tekshiriladi, interfeysda esa mos tugmalar yashiriladi
 - **Xodimlar** jadvaliga hech qachon yozilmaydi. **So'rovlar** jadvaliga faqat `Holat`, `Mas'ul HR`, `HR izohi` ustunlari yoziladi (ustunlar sarlavha matni bo'yicha topiladi, tartib o'zgarmaydi).
 - Xodimning ish holati (Faol/Ta'tilda/Dekretda/Ishdan ketgan) «Xodim holatlari» varag'ida, telefon bo'yicha saqlanadi.
 - Foydalanuvchi kiritgan matn sahifaga xavfsiz (textContent) chiqariladi.
+
+## Onboarding moduli
+Yangi xodimning moslashuv va sinov muddatini boshqaradi: **Avto Akbar** (Sotuv menejeri, Filial menejeri, Instruktor) va **Savod** (Arab tili, Hamshiralik o'qituvchisi, Administrator) uchun tayyor shablonlar bor. Menyu: **HR ish muhiti > Onboarding** (faqat admin va hr).
+
+**Jonli loyihada bir marta ishga tushiring.** Mavjud jadvalga yangi varaqlar qo'shiladi, hech narsa o'chmaydi yoki o'zgarmaydi:
+1. `HRGroup.gs` ning yangi kodini Apps Script'ga qo'ying, saqlang.
+2. Funksiyalar ro'yxatidan **setupOnboarding** ni tanlab **Run** bosing. U 6 ta varaq yaratadi (quyida) va shablonlar bilan testlarni, faqat ular bo'sh bo'lsa, to'ldiradi (qayta ishga tushirish xavfsiz). Yangi o'rnatishda buni `setup()` o'zi qiladi.
+3. **Deploy > Manage deployments > Edit (qalam) > Version: New version > Deploy.** URL o'zgarmaydi.
+4. `hr-group/` papkasini (yangi `xodim/` papkasi bilan) hostingga yuklang. Sahifada «Yangilash» tugmasini bosing.
+
+**Yangi varaqlar** («HR Group — Platforma» jadvalida):
+| Varaq | Mazmuni |
+|---|---|
+| Onboarding shablonlar | `id, kompaniya, lavozim, nomi, sinov_kun, faol, yaratilgan` |
+| Onboarding shablon vazifalar | `id, shablon_id, bosqich (0–4), tartib, nomi, tavsif, masul (HR/Rahbar/Mentor/Xodim), kun, yopilish (belgi/test/mentor), material_url, test_id` |
+| Onboarding rejalar | `id, nomzod_id, ism, telefon, kompaniya, lavozim, shablon_id, mentor, boshlanish, sinov_tugash, holat (Jarayonda/Yakunlandi/Uzaytirildi/Xayrlashildi), token, qaror_izoh, yaratgan, yaratilgan` |
+| Onboarding topshiriqlar | har bir reja uchun shablondan nusxa: `…, muddat (boshlanish + kun), holat (Kutilmoqda/Bajarildi), bajarildi_sana, kim, ball, urinish, izoh` |
+| Onboarding testlar | `id, nomi, otish_bali (%), vaqt_daqiqa, max_urinish, savollar (JSON: [{q, options, correct}])` |
+| Onboarding fikrlar | `id, reja_id, turi (mentor/baholash/sorovnoma), muallif, sana, ball (1–5), matn` |
+
+Bosqichlar: 0 «Ishga kelishdan oldin», 1 «Birinchi kun», 2 «Birinchi hafta», 3 «Mustaqil ish», 4 «Sinov yakuni».
+
+**Ish tartibi**
+- **Boshlash:** Onboarding sahifasida «Yangi onboarding» yoki kanbanda nomzodni «Ishga qabul qilindi» ga o'tkazgach chiqadigan «Onboarding boshlansinmi?» oynasi (admin/hr). Reja shablon vazifalaridan nusxa oladi; muddat = boshlanish + `kun`; sinov tugashi = boshlanish + shablon `sinov_kun`.
+- **Reja:** ro'yxatda progress, kechikkan vazifalar, kun X / sinov muddati. Reja ichida vazifalarni belgilash, fikr/baho qo'shish, yakuniy qaror (Yakunlandi = sinovdan o'tdi / Uzaytirildi / Xayrlashildi). Onboardingni faqat admin o'chiradi.
+- **Shablonlar va testlar:** sahifadagi «Shablonlar» va «Testlar» tugmalari. Shablonni o'zgartirish faqat yangi onboardinglarga ta'sir qiladi. Shablon bo'yicha reja bor bo'lsa o'chirib bo'lmaydi (faolsizlantiring); shablon vazifasida ishlatilgan testni o'chirib bo'lmaydi.
+
+**Xodim sahifasi va havola (login yo'q).** Har bir rejaning o'z tasodifiy tokeni bor (32 ta hex belgi). Havola: `…/hr-group/xodim/?t=TOKEN` (qidiruv tizimlaridan yashirilgan). Tokenni bilgan kishi **faqat shu rejani** ko'radi.
+- Havolani reja ichidagi «Nusxalash» bilan olib xodimga yuboring. «Havolani yangilash» eski havolani darhol o'chiradi. Holat **Xayrlashildi** bo'lsa, havola ishlamaydi.
+- Xodim: o'z topshiriqlarini ko'radi, «Bajardim» bilan faqat o'zining oddiy (belgi) topshiriqlarini yopadi; test topshiradi; 7-kundan keyin so'rovnoma yuboradi. Mentor/rahbar/HR topshiriqlarini faqat HR belgilaydi.
+- **Test serverda tekshiriladi:** savollar to'g'ri javobsiz yuboriladi; boshlanish vaqti serverda saqlanadi, vaqt chegarasi (+60 soniya imtiyoz) va urinishlar soni serverda tekshiriladi; xodimga faqat ball va o'tdi/o'tmadi qaytadi. Urinish topshirilganda hisoblanadi; boshlangan test sahifa yopilsa ham vaqt davom etadi. Jadvalda eng yaxshi ball saqlanadi. O'tish balidan keyin topshiriq avtomatik «Bajarildi» bo'ladi.
+- Ochiq amallar cheklangan: havola uchun daqiqasiga 60 so'rov, noma'lum havolalarga urinishlar jami 10 daqiqada 300 tagacha (CacheService). Ochiq amallar Jurnal'ga `login` bo'sh holda yoziladi.
+
+Demo rejimida (`?demo=1`) 3 ta namunaviy onboarding bor. Xodim sahifasini demo ko'rish: `/hr-group/xodim/?t=demo` (yoki `t=demo-instruktor`, `t=demo-arabtili`), tarmoqsiz. Demo ma'lumot `js/ob-seed.js` da; u `HRGroup.gs` dagi `obSeedData_()` dan `node apps-script/make-ob-seed.js` bilan yaratiladi.
 
 ## Tezlik
 Platforma tez ishlashi uchun bir nechta kesh qatlami bor. Bilib qo'yish kerak bo'lgan narsalar:
@@ -82,6 +120,7 @@ Dashboard sahifalarida «PDF yuklab olish» (A4, ikkala logotip, filtrlar, sana,
 8. Eski Apps Script deploy'ini arxivlang (Manage deployments).
 
 ## Ma'lum cheklovlar
-- Token muddati 6 soat (CacheService maksimumi).
+- Token muddati 6 soat (CacheService maksimumi). Bu faqat HR kirish sessiyasiga tegishli; xodim havolasi (onboarding tokeni) jadvalda turadi va yangilanmaguncha yoki holat «Xayrlashildi» bo'lmaguncha ishlaydi.
+- Onboarding: test vaqt hisobi CacheService'da (maks. 6 soat); xodim havolasida IP bo'yicha cheklov yo'q (Apps Script IP bermaydi), cheklov havola tokeni bo'yicha.
 - Katta jadvallarda (minglab qator) har so'rov butun varaqni o'qiydi; hozirgi hajm uchun yetarli.
 - «Yopish muddati» faqat platforma orqali yopilgan so'rovlar uchun hisoblanadi (Vakansiya tarixi).
