@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1E2035">
+<link rel="canonical" href="https://nmzd.uz/sorov/">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="apple-touch-icon" href="../assets/favicon.png">
+<title>Vakansiya so'rovi — Savod va Avto Akbar</title>
+<link rel="preload" href="../assets/fonts/AeonikPro-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/AeonikPro-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<script src="../assets/config.js"></script>
+<style>
+:root{
+  --bg:#F5F5F7; --card:#fff; --text:#1E2035; --muted:#64667E;
+  --line:#E4E4EA; --line-strong:#CFD0DC;
+  --accent:#3A3D6E; --accent-dark:#1E2035; --tint:#ECEDF6; --tint-line:#C3C5E0; --red:#D13445;
+  --danger:#B3261E; --danger-bg:#FCEDEB;
+  --radius:14px;
+  --shadow:0 1px 2px rgba(28,28,26,.04),0 10px 32px rgba(28,28,26,.07);
+}
+@font-face{font-family:"Aeonik";src:url(../assets/fonts/AeonikPro-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Aeonik";src:url(../assets/fonts/AeonikPro-Medium.woff2) format("woff2");font-weight:500 600;font-display:swap}
+@font-face{font-family:"Aeonik";src:url(../assets/fonts/AeonikPro-Bold.woff2) format("woff2");font-weight:700 800;font-display:swap}
+@font-face{font-family:"Playfair Display";src:url(../assets/fonts/PlayfairDisplay-Italic.woff2) format("woff2");font-style:italic;font-display:swap}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Aeonik",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.wrap{max-width:640px;margin:-56px auto 0;padding:0 16px calc(48px + env(safe-area-inset-bottom));position:relative;z-index:2}
+.band{background:#1E2035;color:#fff;padding:18px 0 84px;position:relative;overflow:hidden}
+.band::before,.band::after{content:"";position:absolute;border-radius:50%;pointer-events:none;filter:blur(40px)}
+.band::before{width:260px;height:260px;right:-90px;top:-80px;background:rgba(209,52,69,.35)}
+.band::after{width:240px;height:240px;left:-100px;bottom:-120px;background:rgba(58,61,110,.85)}
+.band-in{max-width:640px;margin:0 auto;padding:0 16px;position:relative;z-index:1}
+.band .logo{display:block;width:104px;color:#fff;margin-bottom:26px}
+.band h1 em{font-family:"Playfair Display",Georgia,serif;font-style:italic;font-weight:400;color:#F07A87}
+
+/* Sarlavha */
+.brand{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#C9CAE0}
+.brand::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--red)}
+h1{margin:10px 0 8px;font-size:clamp(30px,8vw,40px);color:#fff;line-height:1.15;font-weight:800;letter-spacing:-.02em}
+.lead{margin:0;color:#D6D7EA;font-size:15.5px;max-width:48ch}
+
+/* Karta */
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px 18px 22px;border:1px solid rgba(28,28,26,.04)}
+@media(min-width:600px){.card{padding:28px 30px 30px}}
+
+/* Progress */
+.steps{display:flex;list-style:none;margin:0 0 12px;padding:0;gap:4px}
+.steps li{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:#fff;border:1.5px solid var(--line-strong);color:var(--muted);transition:all .25s}
+.steps li.active .dot{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 4px var(--tint)}
+.steps li.done .dot{background:var(--accent);border-color:var(--accent);color:#fff}
+.steps .lbl{display:none;font-size:12px;font-weight:600;color:var(--muted);text-align:center;white-space:nowrap}
+.steps li.active .lbl{color:var(--text)}
+@media(min-width:560px){.steps .lbl{display:block}}
+.step-now{display:block;margin:0 0 10px;font-size:13px;font-weight:600;color:var(--muted)}
+.step-now b{color:var(--text)}
+@media(min-width:560px){.step-now{display:none}}
+.bar{height:4px;background:var(--line);border-radius:4px;overflow:hidden;margin-bottom:26px}
+.bar i{display:block;height:100%;width:20%;background:var(--accent);border-radius:4px;transition:width .35s ease}
+
+/* Bosqich */
+.step{animation:rise .28s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.step-title{margin:0 0 4px;font-size:21px;font-weight:800;letter-spacing:-.01em;outline:none}
+.step-sub{margin:0 0 22px;color:var(--muted);font-size:14px}
+
+/* Maydonlar */
+.field{margin-bottom:20px}
+.lbl-t{display:block;margin:0 0 7px;font-size:14px;font-weight:700}
+.opt{font-weight:500;color:var(--muted);font-size:12px;margin-left:6px}
+.hint{margin:6px 0 0;font-size:13px;color:var(--muted)}
+.err{min-height:0;margin:6px 0 0;font-size:13px;font-weight:600;color:var(--danger)}
+.err:empty{display:none}
+input[type=text],input[type=tel],input[type=date],select,textarea{
+  width:100%;min-height:48px;padding:11px 14px;font:inherit;font-size:16px;color:var(--text);
+  background:#fff;border:1.5px solid var(--line-strong);border-radius:10px;transition:border-color .15s,box-shadow .15s;appearance:none;-webkit-appearance:none}
+textarea{min-height:104px;resize:vertical;line-height:1.5}
+select{padding-right:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' fill='none'%3E%3Cpath d='M1 1l6 6 6-6' stroke='%236C6B64' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+select:disabled,input:disabled{background:#F2F1EC;color:#9A988F;cursor:not-allowed}
+input::placeholder,textarea::placeholder{color:#A19F96}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px rgba(31,92,69,.15)}
+[aria-invalid=true]{border-color:var(--danger)!important}
+[aria-invalid=true]:focus{box-shadow:0 0 0 4px rgba(179,38,30,.14)!important}
+
+/* Chips */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative;display:inline-block}
+.chip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.chip span{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid var(--line-strong);border-radius:999px;background:#fff;font-size:15px;font-weight:600;transition:all .15s;user-select:none}
+.chip:hover span{border-color:#B9B6A9}
+.chip input:checked+span{background:var(--tint);border-color:var(--accent);color:var(--accent)}
+.chip.multi input:checked+span::before{content:"\2713";margin-right:7px;font-weight:800}
+.chip input:focus-visible+span,.qbtn:focus-visible,.btn:focus-visible,.linkbtn:focus-visible,.stepper button:focus-visible,.co input:focus-visible+.co-body{outline:3px solid rgba(31,92,69,.4);outline-offset:2px}
+.qbtn{min-height:44px;padding:0 16px;border:1.5px dashed var(--tint-line);border-radius:999px;background:#fff;color:var(--accent);font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:all .15s}
+.qbtn:hover{background:var(--tint)}
+.qbtn[aria-pressed=true]{background:var(--tint);border-style:solid;border-color:var(--accent)}
+
+/* Kompaniya kartalari */
+.cos{display:grid;gap:10px}
+@media(min-width:480px){.cos{grid-template-columns:1fr 1fr}}
+.co{position:relative;display:block}
+.co input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.co-body{display:block;min-height:76px;padding:15px 52px 15px 16px;border:1.5px solid var(--line-strong);border-radius:12px;background:#fff;transition:all .18s}
+.co:hover .co-body{border-color:#B9B6A9}
+.co-name{display:block;font-weight:700;font-size:16px;line-height:1.3}
+.co-sub{display:block;margin-top:3px;font-size:13px;color:var(--muted)}
+.co-body::after{content:"";position:absolute;right:16px;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:50%;border:1.5px solid var(--line-strong);background:#fff center/12px no-repeat;transition:all .18s}
+.co input:checked+.co-body{background:var(--tint);border-color:var(--accent)}
+.co input:checked+.co-body::after{background-color:var(--accent);border-color:var(--accent);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='10' fill='none'%3E%3Cpath d='M1 5l3.5 3.5L11 1.5' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+
+/* Stepper, maosh, checkbox */
+.stepper{display:inline-flex;align-items:center;border:1.5px solid var(--line-strong);border-radius:12px;overflow:hidden;background:#fff}
+.stepper button{width:52px;height:48px;border:0;background:#fff;font:inherit;font-size:22px;font-weight:600;color:var(--accent);cursor:pointer}
+.stepper button:hover:not(:disabled){background:var(--tint)}
+.stepper button:disabled{color:#C4C2B8;cursor:not-allowed}
+.stepper input{width:64px;min-height:48px;border:0;border-radius:0;text-align:center;font-weight:700;font-size:18px;padding:0}
+.stepper input:focus{box-shadow:none;background:var(--tint)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sfx{position:relative}
+.sfx input{padding-right:54px}
+.sfx em{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;font-size:13px;color:var(--muted);pointer-events:none}
+.mini{display:block;margin:0 0 5px;font-size:12px;font-weight:600;color:var(--muted)}
+.check{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:8px;cursor:pointer;font-weight:600;font-size:15px}
+.check input{width:22px;height:22px;margin:0;accent-color:var(--accent);cursor:pointer}
+.sub-field{margin-top:14px;padding:14px;border-radius:12px;background:#FAF9F6;border:1px solid var(--line)}
+.sub-field .lbl-t{margin-top:0}
+
+/* Tugmalar */
+.nav{display:flex;gap:12px;margin-top:30px}
+.btn{min-height:50px;padding:0 24px;border-radius:12px;border:1.5px solid transparent;font:inherit;font-size:16px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;transition:background .15s,transform .05s,opacity .15s}
+.btn:active:not(:disabled){transform:scale(.985)}
+.btn-primary{background:var(--accent);color:#fff;flex:1}
+.btn-primary:hover:not(:disabled){background:var(--accent-dark)}
+.btn-ghost{background:#fff;border-color:var(--line-strong);color:var(--text)}
+.btn-ghost:hover{background:#F6F5F1}
+.btn:disabled{opacity:.65;cursor:not-allowed}
+.spin{width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.linkbtn{background:none;border:0;padding:6px 4px;font:inherit;font-size:14px;font-weight:700;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:3px;min-height:36px}
+
+/* Banner */
+.banner{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-top:20px;padding:14px 16px;border-radius:12px;background:var(--danger-bg);color:#7C1D17;font-size:14px;font-weight:600;border:1px solid #F1C9C5}
+.banner .linkbtn{color:#7C1D17;white-space:nowrap}
+.restore{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;margin:-4px 0 20px;padding:10px 14px;border-radius:10px;background:var(--tint);font-size:13px;font-weight:600;color:var(--accent)}
+
+/* Xulosa */
+.sum-group{border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden}
+.sum-head{display:flex;align-items:center;justify-content:space-between;padding:6px 8px 6px 16px;background:#FAF9F6;border-bottom:1px solid var(--line)}
+.sum-head h3{margin:0;font-size:14px;font-weight:800;letter-spacing:.01em}
+.sum-group dl{margin:0;padding:6px 16px 10px}
+.sum-row{display:grid;grid-template-columns:128px 1fr;gap:12px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.sum-row:last-child{border-bottom:0}
+.sum-row dt{color:var(--muted);font-weight:600}
+.sum-row dd{margin:0;font-weight:600;word-break:break-word;white-space:pre-wrap}
+.sum-row dd.empty{color:#A9A79D;font-weight:500}
+@media(max-width:420px){.sum-row{grid-template-columns:1fr;gap:2px}}
+
+/* Muvaffaqiyat */
+.success{text-align:center;padding:14px 4px 6px;animation:rise .35s ease both}
+.success svg{width:84px;height:84px}
+.success .c{stroke-dasharray:166;stroke-dashoffset:166;animation:draw .6s .1s ease forwards}
+.success .t{stroke-dasharray:48;stroke-dashoffset:48;animation:draw .4s .55s ease forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.success h2{margin:16px 0 4px;font-size:24px;font-weight:800;outline:none}
+.success p{margin:0;color:var(--muted)}
+.rid{display:inline-block;margin:20px 0 18px;padding:12px 26px;border-radius:12px;background:var(--tint);color:var(--accent);font-size:36px;font-weight:800;letter-spacing:.05em;font-variant-numeric:tabular-nums}
+.success .btn{margin-top:26px;width:100%}
+
+.hp{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden;opacity:0}
+.loading{padding:36px 0;text-align:center;color:var(--muted);font-size:14px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="band-in">
+    <a class="logo" href="../" aria-label="Nomzod"><svg viewBox="26 10 498 77" fill="currentColor" role="img" aria-hidden="true"><path d="M32.654 22.0413V83.3945H29.761V13.5615H47.2192L99.8933 74.9148V13.5615H102.786V83.3945H85.3281L32.654 22.0413ZM148.258 12.1649C169.308 12.1649 185.569 28.426 185.569 48.478C185.569 68.6298 169.308 84.891 148.258 84.891H144.467C123.018 84.891 107.057 68.6298 107.057 48.478C107.057 28.426 123.018 12.1649 144.467 12.1649H148.258ZM149.056 67.4327C167.612 67.4327 182.975 58.953 182.975 48.478C182.975 38.1028 167.612 29.6231 149.056 29.6231H143.669C125.014 29.6231 109.65 38.1028 109.65 48.478C109.65 58.953 125.014 67.4327 143.669 67.4327H149.056ZM234.482 83.3945V22.9391L197.571 83.3945H178.117L220.915 13.5615H237.375V73.7177L274.287 13.5615H290.748V83.3945H287.855V22.9391L250.943 83.3945H234.482ZM298.723 13.6613H368.357V17.3525L314.585 65.9363H367.16V83.3945H295.232V79.7034L349.103 31.1195H298.723V13.6613ZM409.025 12.1649C430.075 12.1649 446.336 28.426 446.336 48.478C446.336 68.6298 430.075 84.891 409.025 84.891H405.234C383.785 84.891 367.824 68.6298 367.824 48.478C367.824 28.426 383.785 12.1649 405.234 12.1649H409.025ZM409.823 67.4327C428.379 67.4327 443.742 58.953 443.742 48.478C443.742 38.1028 428.379 29.6231 409.823 29.6231H404.436C385.781 29.6231 370.417 38.1028 370.417 48.478C370.417 58.953 385.781 67.4327 404.436 67.4327H409.823ZM485.158 13.5615C506.008 13.5615 520.872 27.9272 520.872 48.478C520.872 70.5253 506.008 83.3945 485.158 83.3945H451.838V13.5615H485.158ZM454.731 31.0198V65.9363H485.158C499.025 65.9363 518.279 61.3473 518.279 48.3783C518.279 35.6088 499.723 31.0198 485.158 31.0198H454.731Z"/></svg></a>
+    <span class="brand">HR Group · Savod va Avto Akbar</span>
+    <h1>Vakansiya <em>so'rovi</em></h1>
+    <p class="lead">Yangi xodim kerak bo'lsa, shu formani to'ldiring — HR bo'limi 1 ish kuni ichida bog'lanadi.</p>
+  </div>
+</header>
+<div class="wrap">
+
+  <main class="card" id="card">
+    <div class="loading" id="loading">Yuklanmoqda…</div>
+
+    <div id="app" hidden>
+      <div id="restoreBar" class="restore" hidden>
+        <span>Oldingi to'ldirilgan ma'lumotlar tiklandi.</span>
+        <button type="button" class="linkbtn" id="restartBtn">Boshidan boshlash</button>
+      </div>
+
+      <div id="progress" role="progressbar" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1">
+        <ol class="steps" id="stepsList"></ol>
+        <span class="step-now" id="stepNow"></span>
+        <div class="bar"><i id="barFill"></i></div>
+      </div>
+
+      <form id="form" novalidate autocomplete="on">
+
+        <!-- 1-qadam -->
+        <section class="step" data-step="0" aria-labelledby="t0">
+          <h2 class="step-title" id="t0" tabindex="-1">Siz haqingizda</h2>
+          <p class="step-sub">HR bo'limi siz bilan shu ma'lumotlar orqali bog'lanadi.</p>
+
+          <div class="field">
+            <span class="lbl-t" id="l-company">Kompaniya</span>
+            <div class="cos" id="company" role="radiogroup" aria-labelledby="l-company" aria-describedby="err-company" data-err="company"></div>
+            <div class="err" id="err-company" aria-live="polite"></div>
+          </div>
+          <div class="field">
+            <label class="lbl-t" for="branch">Filial</label>
+            <select id="branch" aria-describedby="err-branch"></select>
+            <div class="err" id="err-branch" aria-live="polite"></div>
+          </div>
+          <div class="field">
+            <label class="lbl-t" for="requesterName">F.I.Sh</label>
+            <input type="text" id="requesterName" autocomplete="name" placeholder="Masalan: Karimov Aziz" aria-describedby="err-requesterName" maxlength="100">
+            <div class="err" id="err-requesterName" aria-live="polite"></div>
+          </div>
+          <div class="field">
+            <label class="lbl-t" for="requesterRole">Lavozimingiz</label>
+            <input type="text" id="requesterRole" autocomplete="organization-title" placeholder="Masalan: Filial menejeri" aria-describedby="err-requesterRole" maxlength="80">
+            <div class="err" id="err-requesterRole" aria-live="polite"></div>
+          </div>
+          <div class="field">
+            <label class="lbl-t" for="phone">Telefon</label>
+            <input type="tel" id="phone" inputmode="tel" autocomplete="tel" placeholder="+998 90 123 45 67" aria-describedby="err-phone">
+            <div class="err" id="err-phone" aria-live="polite"></div>
+          </div>
+          <div class="field">
+            <label class="lbl-t" for="telegram">Telegram <span class="opt">ixtiyoriy</span></label>
+            <input type="text" id="telegram" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="@username" aria-describedby="err-telegram" maxlength="60">
+            <div class="err" id="err-telegram" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <!-- 2-qadam -->
+        <section class="step" data-step="1" aria-labelledby="t1" hidden>
+          <h2 class="step-title" id="t1" tabindex="-1">Vakansiya</h2>
+          <p class="step-sub">Qaysi lavozimga, nechta xodim kerak.</p>
+
+          <div class="field">
+            <label class="lbl-t" for="position">Lavozim</label>
+            <input type="text" id="position" list="positionList" autocomplete="off" placeholder="Ro'yxatdan tanlang yoki o'zingiz yozing" aria-describedby="err-position" maxlength="100">
+            <datalist id="positionList"></datalist>
+            <div class="err" id="err-position" aria-live="polite"></div>
+          </div>
+          <div class="field">
+            <label class="lbl-t" for="headcount">Nechta xodim kerak</label>
+            <div class="stepper">
+              <button type="button" id="hcMinus" aria-label="Kamaytirish">&minus;</button>
+              <input type="text" id="headcount" inputmode="numeric" value="1" autocomplete="off" aria-describedby="err-headcount">
+              <button type="button" id="hcPlus" aria-label="Ko'paytirish">+</button>
+            </div>
+            <div class="err" id="err-headcount" aria-live="polite"></div>
+          </div>
+          <div class="field">
+            <span class="lbl-t" id="l-reason">Sabab</span>
+            <div class="chips" id="reason" role="radiogroup" aria-labelledby="l-reason" aria-describedby="err-reason" data-err="reason"></div>
+            <div class="err" id="err-reason" aria-live="polite"></div>
+            <div class="sub-field" id="replacingWrap" hidden>
+              <label class="lbl-t" for="replacing">Kimning o'rniga?</label>
+              <input type="text" id="replacing" placeholder="Xodimning ismi yoki lavozimi" aria-describedby="err-replacing" maxlength="120">
+              <div class="err" id="err-replacing" aria-live="polite"></div>
+            </div>
+          </div>
+          <div class="field">
+            <span class="lbl-t" id="l-emp">Bandlik turi <span class="opt">ixtiyoriy</span></span>
+            <div class="chips" id="employmentType" role="radiogroup" aria-labelledby="l-emp"></div>
+          </div>
+          <div class="field">
+            <label class="lbl-t" for="schedule">Ish jadvali <span class="opt">ixtiyoriy</span></label>
+            <input type="text" id="schedule" placeholder="Du–Sha, 9:00–18:00" maxlength="120">
+          </div>
+          <div class="field">
+            <span class="lbl-t" id="l-salary">Ish haqi <span class="opt">oyiga</span></span>
+            <div class="pair" role="group" aria-labelledby="l-salary">
+              <div>
+                <label class="mini" for="salaryFrom">dan</label>
+                <div class="sfx"><input type="text" id="salaryFrom" inputmode="numeric" placeholder="3 000 000" autocomplete="off" aria-describedby="err-salary"><em>so'm</em></div>
+              </div>
+              <div>
+                <label class="mini" for="salaryTo">gacha</label>
+                <div class="sfx"><input type="text" id="salaryTo" inputmode="numeric" placeholder="5 000 000" autocomplete="off" aria-describedby="err-salary err-salaryTo"><em>so'm</em></div>
+              </div>
+            </div>
+            <label class="check"><input type="checkbox" id="salaryNegotiable"> Kelishiladi</label>
+            <div class="err" id="err-salary" aria-live="polite"></div>
+            <div class="err" id="err-salaryTo" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <!-- 3-qadam -->
+        <section class="step" data-step="2" aria-labelledby="t2" hidden>
+          <h2 class="step-title" id="t2" tabindex="-1">Talablar</h2>
+          <p class="step-sub">Nomzodni to'g'ri tanlash uchun shu ma'lumotlar kerak.</p>
+
+          <div class="field">
+            <label class="lbl-t" for="duties">Asosiy vazifalar</label>
+            <textarea id="duties" placeholder="Masalan: o'quvchilar bilan dars o'tish, hujjatlar yuritish, mijozlar bilan ishlash..." aria-describedby="hint-duties err-duties" maxlength="1500"></textarea>
+            <p class="hint" id="hint-duties">Xodim kundalik nima ish qilishini 2–3 gapda yozing (kamida 15 ta belgi).</p>
+            <div class="err" id="err-duties" aria-live="polite"></div>
+          </div>
+          <div class="field">
+            <span class="lbl-t" id="l-exp">Tajriba <span class="opt">ixtiyoriy</span></span>
+            <div class="chips" id="experience" role="radiogroup" aria-labelledby="l-exp"></div>
+          </div>
+          <div class="field">
+            <label class="lbl-t" for="education">Ma'lumoti</label>
+            <select id="education"></select>
+          </div>
+          <div class="field">
+            <span class="lbl-t" id="l-lang">Tillar <span class="opt">bir nechtasini tanlash mumkin</span></span>
+            <div class="chips" id="languages" role="group" aria-labelledby="l-lang"></div>
+          </div>
+          <div class="field">
+            <label class="lbl-t" for="extraRequirements">Qo'shimcha talablar <span class="opt">ixtiyoriy</span></label>
+            <textarea id="extraRequirements" placeholder="Masalan: Haydovchilik guvohnomasi B,C toifa, kompyuter savodxonligi..." maxlength="1500"></textarea>
+          </div>
+        </section>
+
+        <!-- 4-qadam -->
+        <section class="step" data-step="3" aria-labelledby="t3" hidden>
+          <h2 class="step-title" id="t3" tabindex="-1">Muddat</h2>
+          <p class="step-sub">Xodim qachongacha kerak?</p>
+
+          <div class="field">
+            <label class="lbl-t" for="deadline">Xodim kerak bo'lgan sana</label>
+            <input type="date" id="deadline" aria-describedby="hint-deadline err-deadline">
+            <div class="chips" style="margin-top:10px" id="quickDates">
+              <button type="button" class="qbtn" data-q="w1" aria-pressed="false">1 hafta</button>
+              <button type="button" class="qbtn" data-q="w2" aria-pressed="false">2 hafta</button>
+              <button type="button" class="qbtn" data-q="m1" aria-pressed="false">1 oy</button>
+            </div>
+            <p class="hint" id="hint-deadline">Odatda xodim topish 2–4 hafta oladi.</p>
+            <div class="err" id="err-deadline" aria-live="polite"></div>
+          </div>
+          <div class="field">
+            <span class="lbl-t" id="l-prio">Ustuvorlik</span>
+            <div class="chips" id="priority" role="radiogroup" aria-labelledby="l-prio"></div>
+            <p class="hint">Muddatga qarab avtomatik tanlanadi, xohlasangiz o'zgartiring.</p>
+          </div>
+          <div class="field">
+            <label class="lbl-t" for="interviewers">Suhbatda kim qatnashadi <span class="opt">ixtiyoriy</span></label>
+            <input type="text" id="interviewers" placeholder="Masalan: filial menejeri, o'quv bo'limi boshlig'i" maxlength="150">
+          </div>
+          <div class="field">
+            <label class="lbl-t" for="comment">Izoh <span class="opt">ixtiyoriy</span></label>
+            <textarea id="comment" placeholder="HR bo'limiga qo'shimcha aytmoqchi bo'lgan gaplaringiz" maxlength="1500"></textarea>
+          </div>
+        </section>
+
+        <!-- 5-qadam -->
+        <section class="step" data-step="4" aria-labelledby="t4" hidden>
+          <h2 class="step-title" id="t4" tabindex="-1">Tekshirish</h2>
+          <p class="step-sub">Ma'lumotlarni ko'rib chiqing. Xato bo'lsa, "Tahrirlash"ni bosing.</p>
+          <div id="summary"></div>
+        </section>
+
+        <input type="text" name="website" id="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+        <div class="banner" id="banner" role="alert" hidden>
+          <span id="bannerText"></span>
+          <button type="button" class="linkbtn" id="bannerRetry" hidden>Qayta urinish</button>
+        </div>
+
+        <div class="nav">
+          <button type="button" class="btn btn-ghost" id="backBtn" hidden>Orqaga</button>
+          <button type="button" class="btn btn-primary" id="nextBtn">Keyingisi &rarr;</button>
+          <button type="button" class="btn btn-primary" id="submitBtn" hidden>So'rovni yuborish</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="success" id="success" hidden>
+      <svg viewBox="0 0 84 84" fill="none" aria-hidden="true">
+        <circle class="c" cx="42" cy="42" r="26.5" stroke="#3A3D6E" stroke-width="4" stroke-linecap="round" transform="rotate(-90 42 42)"/>
+        <path class="t" d="M30 43l9 9 17-19" stroke="#3A3D6E" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <h2 id="successTitle" tabindex="-1">So'rov qabul qilindi</h2>
+      <div class="rid" id="successId" aria-label="So'rov raqami"></div>
+      <p>HR bo'limi 1 ish kuni ichida siz bilan bog'lanadi.</p>
+      <button type="button" class="btn btn-primary" id="againBtn">Yana so'rov yuborish</button>
+    </div>
+  </main>
+</div>
+
+<script>
+// ====== SOZLAMALAR ======
+// Apps Script "Web app" manzilini shu yerga qo'ying (README, 4-qadam).
+// Apps Script manzili ../assets/config.js dagi sorovEndpoint dan olinadi
+const API_URL = (window.NOMZOD_CONFIG && window.NOMZOD_CONFIG.sorovEndpoint) || "";
+
+// Zaxira ro'yxatlar: API ishlamasa yoki API_URL qo'yilmagan bo'lsa shu ishlatiladi.
+// Filiallar (xodimlar anketasidagi ro'yxat). Kompaniyaga xos qilish uchun "Sozlamalar" varag'ida tahrirlang.
+const BR = ["MINOR filiali", "INTEGRO filiali", "PARKETSKIY filiali", "UCHTEPA filiali", "QORASUV 6 filiali", "IBN SINO filiali", "YUNUSOBOD filiali", "KADISHEVA filiali", "TTZ filiali", "Yunusobod tumani Bog'ishamol filiali", "OHUNBOBOYEV filiali", "SERGELI filiali", "KO'KCHA filiali", "CHILONZOR 19 filiali", "QORAQAMISH filiali", "QATORTOL BOZOR filiali", "RISIVIY filiali", "ANGREN filiali", "Chorsu filiali (IYMAN)", "Chorsu filiali (AZHAR)", "Bosh ofis"];
+const DEFAULT_CONFIG = {
+  companies: [
+    { id: "savod", name: "Savod o'quv markazi", branches: BR },
+    { id: "avtoakbar", name: "Avto Akbar avtomaktabi", branches: BR }
+  ],
+  positions: {
+    savod: ["O'qituvchi", "Administrator", "Sotuv menejeri", "Metodist", "Farrosh"],
+    avtoakbar: ["Haydovchilik instruktori", "Nazariya o'qituvchisi", "Administrator", "Sotuv menejeri", "Mexanik"]
+  }
+};
+
+// ====== O'ZGARMAS RO'YXATLAR ======
+const STEP_LABELS = ["Siz haqingizda", "Vakansiya", "Talablar", "Muddat", "Tekshirish"];
+const REASONS = ["Yangi o'rin", "Ketgan xodim o'rniga", "Dekret/ta'til o'rniga", "Mavsumiy"];
+const EMPLOYMENT = ["To'liq stavka", "Yarim stavka", "Smenali", "Soatbay"];
+const EXPERIENCE = ["Talab qilinmaydi", "1 yilgacha", "1–3 yil", "3 yildan ortiq"];
+const EDUCATION = ["Ahamiyatsiz", "O'rta", "O'rta maxsus", "Oliy"];
+const LANGS = ["O'zbek", "Rus", "Ingliz", "Boshqa"];
+const PRIORITIES = ["Oddiy", "Shoshilinch", "Juda shoshilinch"];
+const REQUESTER_KEY = "vs_requester_v1";
+const DRAFT_KEY = "vs_draft_v1";
+const DRAFT_TTL = 7 * 24 * 3600 * 1000;
+
+// ====== YORDAMCHILAR ======
+const $ = (id) => document.getElementById(id);
+const qsa = (s, r) => Array.from((r || document).querySelectorAll(s));
+function h(tag, props) {
+  const n = document.createElement(tag);
+  if (props) for (const k in props) {
+    if (k === "class") n.className = props[k];
+    else if (k === "text") n.textContent = props[k];
+    else n.setAttribute(k, props[k]);
+  }
+  for (let i = 2; i < arguments.length; i++) {
+    const c = arguments[i];
+    if (c != null) n.append(c);
+  }
+  return n;
+}
+
+// localStorage har doim try/catch ichida (private rejim va h.k. uchun)
+const store = {
+  get(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* e'tiborsiz */ } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) { /* e'tiborsiz */ } }
+};
+
+// Sana yordamchilari (mahalliy vaqt bo'yicha, UTC siljishisiz)
+const pad = (n) => String(n).padStart(2, "0");
+const toISO = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const toDMY = (d) => pad(d.getDate()) + "." + pad(d.getMonth() + 1) + "." + d.getFullYear();
+function today0() { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); }
+function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+function addMonths(d, n) {
+  const x = new Date(d.getFullYear(), d.getMonth() + n, d.getDate());
+  return x.getDate() !== d.getDate() ? new Date(d.getFullYear(), d.getMonth() + n + 1, 0) : x;
+}
+function parseISO(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || "");
+  if (!m) return null;
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  return d.getMonth() === +m[2] - 1 ? d : null;
+}
+const daysUntil = (d) => Math.round((d - today0()) / 864e5);
+const minDeadline = () => addDays(today0(), 3);
+
+// Maskalar
+const onlyDigits = (s) => String(s == null ? "" : s).replace(/\D/g, "");
+function phoneLocal(v) {
+  let d = onlyDigits(v);
+  if (d.indexOf("998") === 0) d = d.slice(3);
+  return d.slice(0, 9);
+}
+function fmtPhone(v) {
+  const d = phoneLocal(v);
+  const parts = [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean);
+  return "+998 " + parts.join(" ");
+}
+function fmtMoney(v) {
+  return onlyDigits(v).slice(0, 10).replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+}
+function moneyMask(inp) {
+  const pos = inp.selectionStart == null ? inp.value.length : inp.selectionStart;
+  const before = inp.value.slice(0, pos).replace(/\D/g, "").length;
+  inp.value = fmtMoney(inp.value);
+  if (document.activeElement !== inp) return;
+  let i = 0, c = 0;
+  while (i < inp.value.length && c < before) { if (/\d/.test(inp.value[i])) c++; i++; }
+  try { inp.setSelectionRange(i, i); } catch (e) { /* e'tiborsiz */ }
+}
+function normTg(v) {
+  const s = String(v || "").trim().replace(/^(https?:\/\/)?(t\.me|telegram\.me)\//i, "").replace(/^@+/, "").replace(/\s+/g, "");
+  return s ? "@" + s : "";
+}
+
+// Radio/select yordamchilari
+const radio = (name) => { const r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : ""; };
+function setRadio(name, val) { qsa('input[name="' + name + '"]').forEach((i) => { i.checked = i.value === val; }); }
+const needsReplacing = (reason) => /o'rniga$/.test(reason || "");
+
+// ====== HOLAT ======
+let CONFIG = DEFAULT_CONFIG;
+let step = 0;
+let dirty = false;        // foydalanuvchi biror narsa o'zgartirdimi (qoralama faqat shundan keyin saqlanadi)
+let draftOff = false;     // yuborilgandan keyin qoralamani qayta yozmaslik
+let priorityTouched = false;
+let editReturn = false;   // "Tahrirlash" bosilganda tekshirishga qaytish
+let sending = false;
+let draftTimer = null;
+
+const apiReady = () => !!API_URL && API_URL.indexOf("PASTE_") !== 0;
+const companies = () => CONFIG.companies;
+const companyById = (id) => CONFIG.companies.find((c) => c.id === id) || null;
+
+// ====== KONFIGURATSIYA ======
+function normalizeConfig(j) {
+  if (!j || !Array.isArray(j.companies)) return null;
+  const cos = j.companies
+    .filter((c) => c && c.id && c.name)
+    .map((c) => ({
+      id: String(c.id), name: String(c.name),
+      branches: (Array.isArray(c.branches) ? c.branches : []).map(String).filter(Boolean)
+    }))
+    .filter((c) => c.branches.length);
+  if (!cos.length) return null;
+  const pos = {};
+  const src = j.positions && typeof j.positions === "object" ? j.positions : {};
+  cos.forEach((c) => { pos[c.id] = (Array.isArray(src[c.id]) ? src[c.id] : []).map(String).filter(Boolean); });
+  return { companies: cos, positions: pos };
+}
+async function loadConfig() {
+  if (!apiReady()) return DEFAULT_CONFIG;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 4000);
+  try {
+    const res = await fetch(API_URL + (API_URL.indexOf("?") > -1 ? "&" : "?") + "action=config", { signal: ctrl.signal });
+    if (!res.ok) throw new Error("http");
+    return normalizeConfig(await res.json()) || DEFAULT_CONFIG;
+  } catch (e) {
+    return DEFAULT_CONFIG; // jimgina zaxira ro'yxatga o'tamiz
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ====== STATIK QISMLARNI YASASH ======
+function buildChips(containerId, name, items, multi) {
+  const box = $(containerId);
+  items.forEach((t) => {
+    box.append(h("label", { class: "chip" + (multi ? " multi" : "") },
+      h("input", { type: multi ? "checkbox" : "radio", name: name, value: t }),
+      h("span", { text: t })));
+  });
+}
+function buildStatic() {
+  const list = $("stepsList");
+  STEP_LABELS.forEach((t, i) => {
+    list.append(h("li", { "data-i": i }, h("span", { class: "dot", text: String(i + 1) }), h("span", { class: "lbl", text: t })));
+  });
+  buildChips("reason", "reason", REASONS);
+  buildChips("employmentType", "employmentType", EMPLOYMENT);
+  buildChips("experience", "experience", EXPERIENCE);
+  buildChips("languages", "languages", LANGS, true);
+  buildChips("priority", "priority", PRIORITIES);
+  EDUCATION.forEach((t) => $("education").append(h("option", { value: t, text: t })));
+  $("deadline").min = toISO(minDeadline());
+}
+function renderCompanies() {
+  const box = $("company");
+  box.textContent = "";
+  companies().forEach((c) => {
+    box.append(h("label", { class: "co" },
+      h("input", { type: "radio", name: "company", value: c.id }),
+      h("span", { class: "co-body" },
+        h("span", { class: "co-name", text: c.name }),
+        h("span", { class: "co-sub", text: c.branches.length + " ta filial" }))));
+  });
+}
+function onCompanyChange() {
+  const c = companyById(radio("company"));
+  const sel = $("branch");
+  const prev = sel.value;
+  sel.textContent = "";
+  if (!c) {
+    sel.append(h("option", { value: "", text: "Avval kompaniyani tanlang" }));
+    sel.disabled = true;
+  } else {
+    sel.disabled = false;
+    sel.append(h("option", { value: "", text: "Filialni tanlang" }));
+    c.branches.forEach((b) => sel.append(h("option", { value: b, text: b })));
+    if (c.branches.indexOf(prev) > -1) sel.value = prev;
+  }
+  const dl = $("positionList");
+  dl.textContent = "";
+  ((c && CONFIG.positions[c.id]) || []).forEach((p) => dl.append(h("option", { value: p })));
+}
+
+// ====== YIG'ISH / QO'LLASH ======
+function collect() {
+  const neg = $("salaryNegotiable").checked;
+  const reason = radio("reason");
+  const sf = onlyDigits($("salaryFrom").value), st = onlyDigits($("salaryTo").value);
+  const phone = phoneLocal($("phone").value);
+  return {
+    company: radio("company"),
+    branch: $("branch").value,
+    requesterName: $("requesterName").value.trim().replace(/\s+/g, " "),
+    requesterRole: $("requesterRole").value.trim(),
+    phone: phone ? fmtPhone(phone) : "",
+    telegram: normTg($("telegram").value),
+    position: $("position").value.trim(),
+    headcount: parseInt($("headcount").value, 10) || 0,
+    reason: reason,
+    replacing: needsReplacing(reason) ? $("replacing").value.trim() : "",
+    employmentType: radio("employmentType"),
+    schedule: $("schedule").value.trim(),
+    salaryFrom: neg || !sf ? "" : Number(sf),
+    salaryTo: neg || !st ? "" : Number(st),
+    salaryNegotiable: neg,
+    duties: $("duties").value.trim(),
+    experience: radio("experience"),
+    education: $("education").value,
+    languages: qsa('input[name="languages"]:checked').map((i) => i.value),
+    extraRequirements: $("extraRequirements").value.trim(),
+    deadline: $("deadline").value,
+    priority: radio("priority"),
+    interviewers: $("interviewers").value.trim(),
+    comment: $("comment").value.trim()
+  };
+}
+function apply(d) {
+  if (!d) return;
+  const cid = companyById(d.company) ? d.company : "";
+  setRadio("company", cid);
+  onCompanyChange();
+  if (cid && d.branch) $("branch").value = d.branch;
+  ["requesterName", "requesterRole", "telegram", "position", "schedule", "duties", "extraRequirements", "deadline", "interviewers", "comment"]
+    .forEach((k) => { if (typeof d[k] === "string") $(k).value = d[k]; });
+  $("phone").value = d.phone && phoneLocal(d.phone) ? fmtPhone(d.phone) : "";
+  setHeadcount(parseInt(d.headcount, 10) || 1);
+  setRadio("reason", REASONS.indexOf(d.reason) > -1 ? d.reason : "");
+  $("replacing").value = d.replacing || "";
+  setRadio("employmentType", d.employmentType || "");
+  $("salaryFrom").value = d.salaryFrom ? fmtMoney(d.salaryFrom) : "";
+  $("salaryTo").value = d.salaryTo ? fmtMoney(d.salaryTo) : "";
+  $("salaryNegotiable").checked = !!d.salaryNegotiable;
+  setRadio("experience", d.experience || "");
+  $("education").value = EDUCATION.indexOf(d.education) > -1 ? d.education : EDUCATION[0];
+  const langs = Array.isArray(d.languages) ? d.languages : [];
+  qsa('input[name="languages"]').forEach((i) => { i.checked = langs.indexOf(i.value) > -1; });
+  setRadio("priority", d.priority || "");
+  updateReplacing(); updateSalaryState(); updateQuickDates();
+}
+function resetVacancy() {
+  ["position", "schedule", "salaryFrom", "salaryTo", "duties", "extraRequirements", "deadline", "interviewers", "comment", "replacing"]
+    .forEach((k) => { $(k).value = ""; });
+  setHeadcount(1);
+  ["reason", "employmentType", "experience", "priority"].forEach((n) => setRadio(n, ""));
+  qsa('input[name="languages"]').forEach((i) => { i.checked = false; });
+  $("education").value = EDUCATION[0];
+  $("salaryNegotiable").checked = false;
+  priorityTouched = false;
+  updateReplacing(); updateSalaryState(); updateQuickDates();
+  clearAllErrors();
+}
+function prefillRequester() {
+  const r = store.get(REQUESTER_KEY);
+  if (!r) return;
+  if (companyById(r.company)) { setRadio("company", r.company); onCompanyChange(); if (r.branch) $("branch").value = r.branch; }
+  $("requesterName").value = r.requesterName || "";
+  $("requesterRole").value = r.requesterRole || "";
+  $("phone").value = r.phone && phoneLocal(r.phone) ? fmtPhone(r.phone) : "";
+  $("telegram").value = r.telegram || "";
+}
+function saveRequester() {
+  const d = collect();
+  store.set(REQUESTER_KEY, { company: d.company, branch: d.branch, requesterName: d.requesterName, requesterRole: d.requesterRole, phone: d.phone, telegram: d.telegram });
+}
+function saveDraftSoon() {
+  if (!dirty || draftOff) return;
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => {
+    if (draftOff) return;
+    store.set(DRAFT_KEY, { ts: Date.now(), step: step, touched: priorityTouched, data: collect() });
+  }, 300);
+}
+function clearDraft() {
+  draftOff = true;
+  clearTimeout(draftTimer);
+  store.del(DRAFT_KEY);
+}
+
+// ====== MAYDONLAR XULQI ======
+function setHeadcount(n) {
+  n = Math.max(1, Math.min(20, n || 1));
+  $("headcount").value = String(n);
+  $("hcMinus").disabled = n <= 1;
+  $("hcPlus").disabled = n >= 20;
+}
+function updateReplacing() {
+  const on = needsReplacing(radio("reason"));
+  $("replacingWrap").hidden = !on;
+  if (!on) setErr("replacing", "");
+}
+function updateSalaryState() {
+  const neg = $("salaryNegotiable").checked;
+  $("salaryFrom").disabled = neg;
+  $("salaryTo").disabled = neg;
+  if (neg) { setErr("salary", ""); setErr("salaryTo", ""); }
+}
+function updateQuickDates() {
+  const v = $("deadline").value;
+  const t = today0();
+  const map = { w1: toISO(addDays(t, 7)), w2: toISO(addDays(t, 14)), m1: toISO(addMonths(t, 1)) };
+  qsa("#quickDates .qbtn").forEach((b) => b.setAttribute("aria-pressed", String(v && map[b.dataset.q] === v)));
+}
+function autoPriority(days) { return days < 10 ? "Juda shoshilinch" : days < 21 ? "Shoshilinch" : "Oddiy"; }
+function onDeadlineChange() {
+  updateQuickDates();
+  const d = parseISO($("deadline").value);
+  if (d && !priorityTouched) setRadio("priority", autoPriority(daysUntil(d)));
+}
+
+// ====== XATOLAR ======
+const TARGET = { salary: "salaryFrom" };
+function setErr(key, msg) {
+  const e = $("err-" + key);
+  if (e) e.textContent = msg || "";
+  const t = $(TARGET[key] || key);
+  if (t) { if (msg) t.setAttribute("aria-invalid", "true"); else t.removeAttribute("aria-invalid"); }
+}
+function clearAllErrors() {
+  qsa(".err").forEach((e) => { e.textContent = ""; });
+  qsa("[aria-invalid]").forEach((e) => e.removeAttribute("aria-invalid"));
+}
+function showErrors(errs) {
+  clearAllErrors();
+  const keys = Object.keys(errs);
+  keys.forEach((k) => setErr(k, errs[k]));
+  if (keys.length) {
+    const t = $(TARGET[keys[0]] || keys[0]);
+    if (t) {
+      const f = /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) ? t : t.querySelector("input");
+      if (f) f.focus({ preventScroll: false });
+      if (f && f.scrollIntoView) f.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }
+}
+function clearErrFor(target) {
+  const g = target.closest && target.closest("[data-err]");
+  const key = g ? g.dataset.err : target.id;
+  if (!key) return;
+  setErr(key, "");
+  if (key === "salaryFrom" || key === "salaryTo") { setErr("salary", ""); setErr("salaryTo", ""); }
+}
+
+// ====== TEKSHIRISH (VALIDATSIYA) ======
+const VALIDATORS = [
+  function (d) {
+    const e = {};
+    if (!d.company) e.company = "Kompaniyani tanlang.";
+    if (!d.branch) e.branch = "Filialni tanlang.";
+    if (d.requesterName.length < 5 || d.requesterName.split(" ").length < 2) e.requesterName = "Ism va familiyangizni to'liq yozing.";
+    if (d.requesterRole.length < 2) e.requesterRole = "Lavozimingizni yozing.";
+    if (phoneLocal(d.phone).length !== 9) e.phone = "Telefon raqamni to'liq kiriting: +998 90 123 45 67";
+    if (d.telegram && !/^@[A-Za-z0-9_]{5,32}$/.test(d.telegram)) e.telegram = "Telegram nomi noto'g'ri. Masalan: @username";
+    return e;
+  },
+  function (d) {
+    const e = {};
+    if (d.position.length < 2) e.position = "Lavozim nomini yozing yoki ro'yxatdan tanlang.";
+    if (!(d.headcount >= 1 && d.headcount <= 20)) e.headcount = "Xodimlar soni 1 dan 20 gacha bo'lishi kerak.";
+    if (!d.reason) e.reason = "Vakansiya sababini tanlang.";
+    else if (needsReplacing(d.reason) && d.replacing.length < 2) e.replacing = "Kimning o'rniga ekanini yozing.";
+    if (!d.salaryNegotiable) {
+      if (d.salaryFrom === "" && d.salaryTo === "") e.salary = "Ish haqini kiriting yoki \"Kelishiladi\"ni belgilang.";
+      else if (d.salaryFrom !== "" && d.salaryTo !== "" && d.salaryTo < d.salaryFrom) e.salaryTo = "\"Gacha\" summa \"dan\" summadan kam bo'lmasligi kerak.";
+    }
+    return e;
+  },
+  function (d) {
+    const e = {};
+    if (d.duties.length < 15) e.duties = "Vazifalarni batafsilroq yozing (kamida 15 ta belgi, hozir " + d.duties.length + " ta).";
+    return e;
+  },
+  function (d) {
+    const e = {};
+    const dt = parseISO(d.deadline);
+    if (!d.deadline) e.deadline = "Sanani tanlang yoki tezkor tugmalardan birini bosing.";
+    else if (!dt) e.deadline = "Sana noto'g'ri kiritilgan.";
+    else if (dt < minDeadline()) e.deadline = "Muddat kamida 3 kundan keyin bo'lishi kerak (eng erta: " + toDMY(minDeadline()) + ").";
+    return e;
+  },
+  function () { return {}; }
+];
+
+// ====== BOSQICHLAR ======
+function go(n) {
+  step = n;
+  qsa(".step").forEach((s) => { s.hidden = Number(s.dataset.step) !== n; });
+  qsa("#stepsList li").forEach((li) => {
+    const i = Number(li.dataset.i);
+    li.classList.toggle("active", i === n);
+    li.classList.toggle("done", i < n);
+    li.querySelector(".dot").textContent = i < n ? "✓" : String(i + 1);
+  });
+  $("barFill").style.width = ((n + 1) / STEP_LABELS.length * 100) + "%";
+  const pr = $("progress");
+  pr.setAttribute("aria-valuenow", String(n + 1));
+  pr.setAttribute("aria-valuetext", (n + 1) + "-qadam, 5 tadan: " + STEP_LABELS[n]);
+  $("stepNow").textContent = "";
+  $("stepNow").append("Qadam " + (n + 1) + " / 5 · ", h("b", { text: STEP_LABELS[n] }));
+  $("backBtn").hidden = n === 0;
+  $("nextBtn").hidden = n === 4;
+  $("submitBtn").hidden = n !== 4;
+  $("nextBtn").textContent = editReturn ? "Tekshirishga qaytish" : "Keyingisi →";
+  hideBanner();
+  if (n === 4) renderSummary();
+  saveDraftSoon();
+  const title = $("t" + n);
+  const top = $("card").getBoundingClientRect().top + window.scrollY - 12;
+  window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  if (title) title.focus({ preventScroll: true });
+}
+function next() {
+  if (step >= 4) return;
+  const errs = VALIDATORS[step](collect());
+  if (Object.keys(errs).length) { showErrors(errs); return; }
+  clearAllErrors();
+  if (step === 0) saveRequester();
+  if (editReturn) { editReturn = false; go(4); return; }
+  go(step + 1);
+}
+function back() {
+  editReturn = false;
+  clearAllErrors();
+  if (step > 0) go(step - 1);
+}
+function editStep(n) { editReturn = true; go(n); }
+
+// ====== XULOSA ======
+function renderSummary() {
+  const d = collect();
+  const co = companyById(d.company);
+  const sal = d.salaryNegotiable ? "Kelishiladi" :
+    [d.salaryFrom !== "" ? "dan " + fmtMoney(d.salaryFrom) : "", d.salaryTo !== "" ? "gacha " + fmtMoney(d.salaryTo) : ""].filter(Boolean).join(" ") + " so'm";
+  const dt = parseISO(d.deadline);
+  const groups = [
+    ["Siz haqingizda", 0, [
+      ["Kompaniya", co ? co.name : ""], ["Filial", d.branch], ["F.I.Sh", d.requesterName],
+      ["Lavozimingiz", d.requesterRole], ["Telefon", d.phone], ["Telegram", d.telegram]]],
+    ["Vakansiya", 1, [
+      ["Lavozim", d.position], ["Xodimlar soni", String(d.headcount)], ["Sabab", d.reason],
+      needsReplacing(d.reason) ? ["Kim o'rniga", d.replacing] : null,
+      ["Bandlik turi", d.employmentType], ["Ish jadvali", d.schedule], ["Ish haqi", sal]]],
+    ["Talablar", 2, [
+      ["Vazifalar", d.duties], ["Tajriba", d.experience], ["Ma'lumoti", d.education],
+      ["Tillar", d.languages.join(", ")], ["Qo'shimcha", d.extraRequirements]]],
+    ["Muddat", 3, [
+      ["Sana", dt ? toDMY(dt) + " (" + daysUntil(dt) + " kundan keyin)" : ""], ["Ustuvorlik", d.priority],
+      ["Suhbatda", d.interviewers], ["Izoh", d.comment]]]
+  ];
+  const root = $("summary");
+  root.textContent = "";
+  groups.forEach((g) => {
+    const dl = h("dl");
+    g[2].filter(Boolean).forEach((r) => {
+      dl.append(h("div", { class: "sum-row" },
+        h("dt", { text: r[0] }),
+        h("dd", { class: r[1] ? "" : "empty", text: r[1] || "—" })));
+    });
+    const edit = h("button", { type: "button", class: "linkbtn", "aria-label": g[0] + " bo'limini tahrirlash", text: "Tahrirlash" });
+    edit.addEventListener("click", () => editStep(g[1]));
+    root.append(h("div", { class: "sum-group" },
+      h("div", { class: "sum-head" }, h("h3", { text: g[0] }), edit), dl));
+  });
+}
+
+// ====== BANNER ======
+function showBanner(msg, retry) {
+  $("bannerText").textContent = msg;
+  $("bannerRetry").hidden = !retry;
+  $("banner").hidden = false;
+}
+function hideBanner() { $("banner").hidden = true; }
+
+// ====== YUBORISH ======
+function setSending(on) {
+  sending = on;
+  const b = $("submitBtn");
+  b.disabled = on;
+  b.textContent = "";
+  if (on) b.append(h("span", { class: "spin", "aria-hidden": "true" }), "Yuborilmoqda…");
+  else b.append("So'rovni yuborish");
+  $("backBtn").disabled = on;
+}
+async function submit() {
+  if (sending) return;
+  const data = collect();
+  for (let i = 0; i < 4; i++) {
+    const errs = VALIDATORS[i](data);
+    if (Object.keys(errs).length) { editReturn = true; go(i); showErrors(errs); return; }
+  }
+  if (!apiReady()) {
+    showBanner("Dasturchi uchun xabar: API_URL sozlanmagan. assets/config.js dagi sorovEndpoint ga Apps Script manzilini yozing. Ma'lumotlar saqlanib turibdi.", false);
+    return;
+  }
+  saveRequester();
+  data.website = $("website").value;
+  hideBanner();
+  setSending(true);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 30000);
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" }, // preflight (CORS) bo'lmasligi uchun
+      body: JSON.stringify(data),
+      signal: ctrl.signal
+    });
+    let j = null;
+    try { j = await res.json(); } catch (e) { j = null; }
+    if (j && j.ok && j.id) onSuccess(String(j.id));
+    else showBanner((j && j.error) || "Server kutilmagan javob qaytardi. Qayta urinib ko'ring.", true);
+  } catch (e) {
+    showBanner("So'rovni yuborib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring. Kiritgan ma'lumotlaringiz saqlanib turibdi.", true);
+  } finally {
+    clearTimeout(timer);
+    setSending(false);
+  }
+}
+function onSuccess(id) {
+  clearDraft();
+  $("app").hidden = true;
+  $("successId").textContent = id;
+  $("success").hidden = false;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  $("successTitle").focus({ preventScroll: true });
+}
+function again() {
+  draftOff = false;
+  dirty = false;
+  editReturn = false;
+  resetVacancy();
+  $("success").hidden = true;
+  $("app").hidden = false;
+  go(1);
+}
+function restart() {
+  clearDraft();
+  draftOff = false;
+  dirty = false;
+  editReturn = false;
+  resetVacancy();
+  ["requesterName", "requesterRole", "phone", "telegram"].forEach((k) => { $(k).value = ""; });
+  setRadio("company", "");
+  onCompanyChange();
+  prefillRequester();
+  $("restoreBar").hidden = true;
+  go(0);
+}
+
+// ====== HODISALAR ======
+function bind() {
+  const form = $("form");
+  form.addEventListener("submit", (e) => e.preventDefault());
+
+  const touch = (e) => { dirty = true; if (e.target && e.target.closest) clearErrFor(e.target); saveDraftSoon(); };
+  form.addEventListener("input", touch);
+  form.addEventListener("change", touch);
+
+  // Enter — keyingi bosqichga
+  form.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    const t = e.target;
+    if (t.tagName === "TEXTAREA" || t.tagName === "BUTTON") return;
+    e.preventDefault();
+    if (step < 4) next();
+  });
+
+  $("company").addEventListener("change", onCompanyChange);
+  $("reason").addEventListener("change", updateReplacing);
+  $("priority").addEventListener("change", () => { priorityTouched = true; });
+  $("salaryNegotiable").addEventListener("change", updateSalaryState);
+  $("deadline").addEventListener("input", onDeadlineChange);
+  $("deadline").addEventListener("change", onDeadlineChange);
+
+  // Telefon maskasi
+  const ph = $("phone");
+  ph.addEventListener("focus", () => { if (!ph.value) ph.value = "+998 "; });
+  ph.addEventListener("input", () => { ph.value = fmtPhone(ph.value); });
+  ph.addEventListener("blur", () => { if (!phoneLocal(ph.value)) ph.value = ""; });
+
+  // Telegram
+  const tg = $("telegram");
+  tg.addEventListener("blur", () => { tg.value = normTg(tg.value); });
+
+  // Maosh
+  ["salaryFrom", "salaryTo"].forEach((id) => $(id).addEventListener("input", (e) => moneyMask(e.target)));
+
+  // Xodimlar soni
+  const hc = $("headcount");
+  hc.addEventListener("input", () => {
+    hc.value = onlyDigits(hc.value).slice(0, 2);
+    const n = parseInt(hc.value, 10);
+    if (n) { $("hcMinus").disabled = n <= 1; $("hcPlus").disabled = n >= 20; }
+  });
+  hc.addEventListener("blur", () => setHeadcount(parseInt(hc.value, 10) || 1));
+  const bump = (k) => () => { dirty = true; setHeadcount((parseInt(hc.value, 10) || 1) + k); clearErrFor(hc); saveDraftSoon(); };
+  $("hcMinus").addEventListener("click", bump(-1));
+  $("hcPlus").addEventListener("click", bump(1));
+
+  // Tezkor sana tugmalari
+  qsa("#quickDates .qbtn").forEach((b) => b.addEventListener("click", () => {
+    const t = today0();
+    const d = b.dataset.q === "w1" ? addDays(t, 7) : b.dataset.q === "w2" ? addDays(t, 14) : addMonths(t, 1);
+    $("deadline").value = toISO(d);
+    dirty = true;
+    clearErrFor($("deadline"));
+    onDeadlineChange();
+    saveDraftSoon();
+  }));
+
+  $("nextBtn").addEventListener("click", next);
+  $("backBtn").addEventListener("click", back);
+  $("submitBtn").addEventListener("click", submit);
+  $("bannerRetry").addEventListener("click", submit);
+  $("againBtn").addEventListener("click", again);
+  $("restartBtn").addEventListener("click", restart);
+}
+
+// ====== BOSHLASH ======
+async function init() {
+  buildStatic();
+  CONFIG = await loadConfig();
+  renderCompanies();
+  onCompanyChange();
+  bind();
+  setHeadcount(1);
+  const draft = store.get(DRAFT_KEY);
+  if (draft && draft.data && draft.ts && Date.now() - draft.ts < DRAFT_TTL) {
+    apply(draft.data);
+    priorityTouched = !!draft.touched;
+    dirty = true;
+    $("restoreBar").hidden = false;
+    go(Math.min(Number(draft.step) || 0, 3));
+  } else {
+    if (draft) store.del(DRAFT_KEY);
+    prefillRequester();
+    go(0);
+  }
+  $("loading").hidden = true;
+  $("app").hidden = false;
+  window.scrollTo(0, 0);
+}
+init();
+</script>
+</body>
+</html>
