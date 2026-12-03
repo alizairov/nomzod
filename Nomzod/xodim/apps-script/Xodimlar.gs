@@ -18,13 +18,18 @@
  */
 var SHEET_NAME = 'Xodimlar';
 var TZ = 'Asia/Tashkent';
-var HEADERS = ['№', 'Yuborilgan sana', 'F.I.Sh', 'Jinsi', "Tug'ilgan sana", 'Telefon', 'Telegram', 'Kompaniya', 'Filial',
+var HEADERS = ['№', 'Yuborilgan sana', 'F.I.Sh', 'Jinsi', "Tug'ilgan sana", 'Telefon', 'Telegram', 'Yashash tumani', 'Oilaviy holati', 'Farzandlar soni', 'Talaba', 'Kompaniya', 'Filial',
   "Bo'lim", 'Lavozim', 'Ishga kirgan sana', 'Ish kunlari', 'Ish vaqti', 'Tushlik vaqti', 'Grafik izohi', 'Holat', 'HR izohi'];
-var COL = { NUM: 1, SENT: 2, PHONE: 6, STATUS: 17, NOTE: 18 };
-var WIDTHS = [50, 130, 240, 80, 110, 140, 140, 160, 230, 170, 190, 120, 170, 120, 130, 220, 110, 240];
+var COL = { NUM: 1, SENT: 2, PHONE: 6, STATUS: 21, NOTE: 22 };
+var WIDTHS = [50, 130, 240, 80, 110, 140, 140, 170, 110, 110, 260, 160, 230, 170, 190, 120, 170, 120, 130, 220, 110, 240];
 var STATUSES = ['Yangi', 'Tekshirildi', 'Xato bor'];
 var COMPANIES = ["Savod O'quv Markazi", 'Avto Akbar'];
 var DAYS = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'];
+var DISTRICTS = ['Bektemir', 'Chilonzor', 'Mirobod', "Mirzo Ulug'bek", 'Olmazor', 'Sergeli', 'Shayxontohur', 'Uchtepa', 'Yakkasaroy', 'Yangihayot', 'Yashnobod', 'Yunusobod'];
+var DIST_OUT = ['Toshkent viloyati', 'Boshqa viloyat'];
+var MARITAL = ['Oilali', 'Oilasiz'];
+var YEARS = ['1', '2', '3', '4', '5', 'Magistratura'];
+var FORMS = ['Kunduzgi', 'Kechki', 'Sirtqi', 'Masofaviy'];
 var OTHER_BRANCH = "Boshqa (o'zim yozaman)";
 
 function onOpen() {
@@ -65,7 +70,7 @@ function doPost(e) {
     var sh = getSheet_();
     var now = Utilities.formatDate(new Date(), TZ, 'dd.MM.yyyy HH:mm');
     // sanalar va telefon boshidagi ' — Sheets ularni sana/formula deb o'zgartirmasligi uchun (matn bo'lib qoladi)
-    var row = [null, now, d.fullName, d.gender, "'" + d.birthDate, d.phone, d.telegram, d.company, d.branch,
+    var row = [null, now, d.fullName, d.gender, "'" + d.birthDate, d.phone, d.telegram, d.district, d.marital, d.kids, d.student, d.company, d.branch,
       d.department, d.position, "'" + d.startDate, d.workDays, d.workTime, d.lunchTime, d.note];
     var updated = false, r = findByPhone_(sh, d.phone);
     if (r) {
@@ -124,6 +129,30 @@ function parse_(p) {
   if (!sd) return { error: 'Ishga kirgan sana noto\'g\'ri' };
   if (!days.length) return { error: 'Ish kunlari tanlanmagan' };
   if (!flexible && (!T.test(ws) || !T.test(we) || ws === we)) return { error: 'Ish vaqti noto\'g\'ri' };
+  // yashash joyi va oila
+  var distRaw = s('district', 160), distOther = '', distBase = distRaw;
+  var di = distRaw.indexOf(' — ');
+  if (di >= 0) { distBase = distRaw.slice(0, di).trim(); distOther = distRaw.slice(di + 3).trim(); }
+  var district;
+  if (DISTRICTS.indexOf(distBase) >= 0 && di < 0) district = distBase;
+  else if (DIST_OUT.indexOf(distBase) >= 0) {
+    if (distOther.length < 2) return { error: 'Tuman yoki shahar nomi kiritilmagan' };
+    district = distBase + ' — ' + distOther;
+  } else return { error: 'Yashash tumani noto\'g\'ri' };
+  var marital = s('marital', 20);
+  if (MARITAL.indexOf(marital) < 0) return { error: 'Oilaviy holati noto\'g\'ri' };
+  var kidsRaw = String(p.kids === undefined ? '' : p.kids).trim();
+  if (!/^\d{1,2}$/.test(kidsRaw) || Number(kidsRaw) > 15) return { error: 'Farzandlar soni noto\'g\'ri' };
+  var kids = Number(kidsRaw);
+  var studentRaw = s('student', 10), student;
+  if (studentRaw === "Yo'q") student = "Yo'q";
+  else if (studentRaw === 'Ha') {
+    var sp = s('studyPlace', 120), sy = s('studyYear', 20), sf = s('studyForm', 20);
+    if (sp.length < 2) return { error: "O'qish joyi kiritilmagan" };
+    if (YEARS.indexOf(sy) < 0) return { error: 'Kurs noto\'g\'ri' };
+    if (FORMS.indexOf(sf) < 0) return { error: "Ta'lim shakli noto'g'ri" };
+    student = 'Ha — ' + sp + ', ' + (sy === 'Magistratura' ? 'magistratura' : sy + '-kurs') + ', ' + sf.toLowerCase();
+  } else return { error: 'Talaba maydoni noto\'g\'ri' };
   var lunchTime = '—';
   if (lunchNone) lunchTime = 'Belgilanmagan';
   else if (ls || le || !flexible) {
@@ -135,7 +164,8 @@ function parse_(p) {
   var pretty = digits.slice(0, 2) + ' ' + digits.slice(2, 5) + ' ' + digits.slice(5, 7) + ' ' + digits.slice(7, 9);
   return {
     fullName: clean_(fullName), gender: gender, birthDate: bd, phone: "'+998 " + pretty,
-    telegram: tg ? clean_('@' + tg) : '—', company: company,
+    telegram: tg ? clean_('@' + tg) : '—',
+    district: clean_(district), marital: marital, kids: kids, student: clean_(student), company: company,
     branch: clean_(branch === OTHER_BRANCH ? branchOther : branch), department: clean_(dep), position: clean_(pos),
     startDate: sd, workDays: days.join(', '),
     workTime: flexible ? 'Smenali' : ws + '–' + we,
@@ -185,6 +215,7 @@ function notifyTelegram_(d, updated) {
   if (!token || !chat) return;
   var text = (updated ? 'Xodim ma\'lumoti yangilandi' : 'Yangi xodim anketasi') + '\n\n' +
     'F.I.Sh: ' + d.fullName + '\nTelefon: ' + String(d.phone).replace(/^'/, '') +
+    '\nTuman: ' + d.district + '\nOilaviy holati: ' + d.marital + '\nFarzandlar: ' + d.kids + '\nTalaba: ' + d.student +
     '\nKompaniya: ' + d.company + '\nFilial: ' + d.branch + "\nBo'lim: " + d.department + '\nLavozim: ' + d.position +
     '\nIsh vaqti: ' + d.workTime + '\nTushlik: ' + d.lunchTime;
   try {

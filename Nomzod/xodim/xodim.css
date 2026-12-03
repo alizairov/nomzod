@@ -37,7 +37,7 @@ body[data-brand=savod] .lg-avto,body[data-brand=avtoakbar] .lg-savod{opacity:.45
 .xd-progress{margin-bottom:24px}
 .xd-progress__label{font-weight:600;font-size:1rem;margin-bottom:10px}
 .xd-progress__track{height:8px;border-radius:99px;background:var(--soft);overflow:hidden;transition:background-color .3s}
-.xd-progress__track span{display:block;height:100%;width:33.33%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:99px;transition:width .3s ease}
+.xd-progress__track span{display:block;height:100%;width:25%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:99px;transition:width .3s ease}
 
 .xd-h{font-size:1.5rem;font-weight:700;letter-spacing:-.01em;margin-bottom:18px!important;outline:none}
 .xd-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
@@ -159,3 +159,25 @@ body[data-brand=savod] .lg-avto,body[data-brand=avtoakbar] .lg-savod{opacity:.45
 .xd-co input:checked+.xd-co__in .xd-co__tick{background:var(--accent);border-color:var(--accent)}
 .xd-co input:checked+.xd-co__in .xd-co__tick::after{content:"";width:7px;height:12px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translateY(-2px) rotate(45deg)}
 .xd-co input:focus-visible+.xd-co__in{outline:3px solid var(--accent);outline-offset:3px}
+
+/* 2-qadam: tuman chiplari, shartli bloklar, stepper */
+.xd-cap{font-size:.9rem;font-weight:600;color:var(--muted);margin:0 0 8px!important}
+.xd-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(min-width:560px){.xd-grid{grid-template-columns:repeat(3,1fr)}}
+.xd-grid .xd-chip{padding:8px 10px;font-size:.98rem;line-height:1.2}
+.xd-grid .xd-chip--wide{grid-column:1/-1}
+.xd-opts{display:grid;gap:8px}
+.xd-opts--year{grid-template-columns:repeat(3,1fr)}
+.xd-opts--form{grid-template-columns:1fr 1fr}
+.xd-opts .xd-chip{padding:8px 10px}
+.xd .field.invalid .xd-grid .xd-chip,.xd .field.invalid .xd-opts .xd-chip{border-color:var(--err)}
+.xd-cond{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .3s ease,opacity .25s ease,visibility 0s linear .3s}
+.xd-cond.is-open{grid-template-rows:1fr;opacity:1;visibility:visible;transition:grid-template-rows .3s ease,opacity .3s ease .05s,visibility 0s}
+.xd-cond__in{overflow:hidden;min-height:0;margin:0 -6px;padding:0 6px}
+.xd-step-n{display:flex;align-items:stretch;gap:10px}
+.xd-stp{flex:none;width:64px;min-height:64px;border:2px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font:inherit;font-size:2rem;font-weight:600;line-height:1;cursor:pointer;transition:all .2s}
+.xd-stp:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.xd-stp:active:not(:disabled){transform:translateY(1px)}
+.xd-stp:disabled{opacity:.4;cursor:not-allowed}
+.xd-stp:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.xd .xd-step-n input[type=text]{flex:1;min-width:0;min-height:64px;text-align:center;font-size:1.8rem;font-weight:700;background:var(--soft);border-color:var(--soft);cursor:default;caret-color:transparent}

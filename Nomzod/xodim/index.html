@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Xodimlar anketasi — Savod va Avto Akbar HR bo'limi</title>
-<meta name="description" content="Savod va Avto Akbar xodimlari uchun anketa. 2 daqiqa vaqt oladi.">
+<meta name="description" content="Savod va Avto Akbar xodimlari uchun anketa. 3–4 daqiqa vaqt oladi.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#131815">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23131815'/%3E%3Ccircle cx='16' cy='12' r='5' fill='%23fff'/%3E%3Cpath d='M6 26c1-6 5-8 10-8s9 2 10 8z' fill='%23fff'/%3E%3C/svg%3E">
@@ -33,15 +33,15 @@
     </div>
     <p class="xd-kicker">HR BO'LIMI</p>
     <h1>Xodimlar anketasi</h1>
-    <p class="xd-lead">HR bo'limi xodimlar bazasini shakllantirmoqda. Anketa 2 daqiqa vaqt oladi.</p>
+    <p class="xd-lead">HR bo'limi xodimlar bazasini shakllantirmoqda. Anketa 3–4 daqiqa vaqt oladi.</p>
   </div>
 </header>
 
 <main id="asosiy">
 <div class="xd-wrap xd-main">
   <form id="xd-form" class="xd-card" novalidate autocomplete="on">
-    <div class="xd-progress" id="xd-progress" role="progressbar" aria-valuemin="0" aria-valuemax="3" aria-valuenow="1" aria-labelledby="xd-plabel">
-      <p class="xd-progress__label" id="xd-plabel">1/3 Shaxsiy ma'lumotlar</p>
+    <div class="xd-progress" id="xd-progress" role="progressbar" aria-valuemin="0" aria-valuemax="4" aria-valuenow="1" aria-labelledby="xd-plabel">
+      <p class="xd-progress__label" id="xd-plabel">1/4 Shaxsiy ma'lumotlar</p>
       <div class="xd-progress__track"><span id="xd-bar"></span></div>
     </div>
 
@@ -95,7 +95,84 @@
 
     <!-- 2-qadam -->
     <section class="xd-step" data-step="2" aria-labelledby="h-2" hidden>
-      <h2 class="xd-h" id="h-2" tabindex="-1">Ish joyi</h2>
+      <h2 class="xd-h" id="h-2" tabindex="-1">Yashash joyi va oila</h2>
+
+      <fieldset class="field" data-field="district" aria-describedby="err-district">
+        <legend>Qaysi tumanda yashaysiz? <span class="req" aria-hidden="true">*</span></legend>
+        <p class="xd-cap">Toshkent shahri</p>
+        <div class="xd-grid" id="xd-district"></div>
+        <small class="err" id="err-district" aria-live="polite"></small>
+      </fieldset>
+
+      <div class="xd-cond" id="cond-districtOther"><div class="xd-cond__in">
+        <div class="field" data-field="districtOther">
+          <label for="f-districtOther" id="lab-districtOther">Tuman / shahar nomini yozing <span class="req" aria-hidden="true">*</span></label>
+          <input type="text" id="f-districtOther" name="districtOther" data-ctl maxlength="120" aria-describedby="err-districtOther">
+          <small class="err" id="err-districtOther" aria-live="polite"></small>
+        </div>
+      </div></div>
+
+      <fieldset class="field" data-field="marital" aria-describedby="err-marital">
+        <legend>Oilaviy holati <span class="req" aria-hidden="true">*</span></legend>
+        <div class="xd-seg">
+          <label><input type="radio" name="marital" value="Oilali"><span>Oilali</span></label>
+          <label><input type="radio" name="marital" value="Oilasiz"><span>Oilasiz</span></label>
+        </div>
+        <small class="err" id="err-marital" aria-live="polite"></small>
+      </fieldset>
+
+      <fieldset class="field" data-field="hasKids" aria-describedby="err-hasKids">
+        <legend>Farzandlaringiz bormi? <span class="req" aria-hidden="true">*</span></legend>
+        <div class="xd-seg">
+          <label><input type="radio" name="hasKids" value="Bor"><span>Bor</span></label>
+          <label><input type="radio" name="hasKids" value="Yo'q"><span>Yo'q</span></label>
+        </div>
+        <small class="err" id="err-hasKids" aria-live="polite"></small>
+      </fieldset>
+
+      <div class="xd-cond" id="cond-kids"><div class="xd-cond__in">
+        <div class="field" data-field="kidsCount">
+          <label for="f-kidsCount">Nechta farzandingiz bor? <span class="req" aria-hidden="true">*</span></label>
+          <div class="xd-step-n">
+            <button type="button" class="xd-stp" id="kids-minus" aria-label="Kamaytirish">&minus;</button>
+            <input type="text" id="f-kidsCount" name="kidsCount" data-ctl readonly inputmode="none" aria-describedby="err-kidsCount">
+            <button type="button" class="xd-stp" id="kids-plus" aria-label="Ko'paytirish">+</button>
+          </div>
+          <small class="err" id="err-kidsCount" aria-live="polite"></small>
+        </div>
+      </div></div>
+
+      <fieldset class="field" data-field="student" aria-describedby="err-student">
+        <legend>Hozir talabamisiz? <span class="req" aria-hidden="true">*</span></legend>
+        <div class="xd-seg">
+          <label><input type="radio" name="student" value="Ha"><span>Ha</span></label>
+          <label><input type="radio" name="student" value="Yo'q"><span>Yo'q</span></label>
+        </div>
+        <small class="err" id="err-student" aria-live="polite"></small>
+      </fieldset>
+
+      <div class="xd-cond" id="cond-student"><div class="xd-cond__in">
+        <div class="field" data-field="studyPlace">
+          <label for="f-studyPlace">O'qish joyi (OTM yoki kollej) <span class="req" aria-hidden="true">*</span></label>
+          <input type="text" id="f-studyPlace" name="studyPlace" data-ctl placeholder="Masalan: TATU" maxlength="120" aria-describedby="err-studyPlace">
+          <small class="err" id="err-studyPlace" aria-live="polite"></small>
+        </div>
+        <fieldset class="field" data-field="studyYear" aria-describedby="err-studyYear">
+          <legend>Kursi <span class="req" aria-hidden="true">*</span></legend>
+          <div class="xd-opts xd-opts--year" id="xd-year"></div>
+          <small class="err" id="err-studyYear" aria-live="polite"></small>
+        </fieldset>
+        <fieldset class="field" data-field="studyForm" aria-describedby="err-studyForm">
+          <legend>Ta'lim shakli <span class="req" aria-hidden="true">*</span></legend>
+          <div class="xd-opts xd-opts--form" id="xd-form-t"></div>
+          <small class="err" id="err-studyForm" aria-live="polite"></small>
+        </fieldset>
+      </div></div>
+    </section>
+
+    <!-- 3-qadam -->
+    <section class="xd-step" data-step="3" aria-labelledby="h-3" hidden>
+      <h2 class="xd-h" id="h-3" tabindex="-1">Ish joyi</h2>
 
       <fieldset class="field" data-field="company" aria-describedby="err-company">
         <legend>Kompaniya <span class="req" aria-hidden="true">*</span></legend>
@@ -142,9 +219,9 @@
       </div>
     </section>
 
-    <!-- 3-qadam -->
-    <section class="xd-step" data-step="3" aria-labelledby="h-3" hidden>
-      <h2 class="xd-h" id="h-3" tabindex="-1">Ish grafigi</h2>
+    <!-- 4-qadam -->
+    <section class="xd-step" data-step="4" aria-labelledby="h-4" hidden>
+      <h2 class="xd-h" id="h-4" tabindex="-1">Ish grafigi</h2>
 
       <fieldset class="field" data-field="workDays" aria-describedby="err-workDays">
         <legend>Ish kunlari <span class="req" aria-hidden="true">*</span></legend>

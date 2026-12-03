@@ -1,4 +1,4 @@
-/* Xodimlar anketasi — 3 qadamli forma. Server: apps-script/Xodimlar.gs (config.js: endpoint). */
+/* Xodimlar anketasi — 4 qadamli forma. Server: apps-script/Xodimlar.gs (config.js: endpoint). */
 (function () {
   'use strict';
 
@@ -11,8 +11,14 @@
     'Chorsu filiali (IYMAN)', 'Chorsu filiali (AZHAR)', 'Chorsu filiali (TABAYYUN)', 'Bosh ofis', "Boshqa (o'zim yozaman)"
   ];
   var OTHER = BRANCHES[BRANCHES.length - 1];
+  /* ===== Tumanlar (Toshkent shahri) — tartib saqlanadi ===== */
+  var DISTRICTS = ['Bektemir', 'Chilonzor', 'Mirobod', "Mirzo Ulug'bek", 'Olmazor', 'Sergeli', 'Shayxontohur', 'Uchtepa', 'Yakkasaroy', 'Yangihayot', 'Yashnobod', 'Yunusobod', 'Toshkent viloyati', 'Boshqa viloyat'];
+  var DIST_REGION = 'Toshkent viloyati', DIST_OTHER = 'Boshqa viloyat';
+  var DIST_PH = { 'Toshkent viloyati': 'Masalan: Zangiota tumani', 'Boshqa viloyat': 'Masalan: Samarqand shahri' };
+  var YEARS = ['1', '2', '3', '4', '5', 'Magistratura'];
+  var FORMS = ['Kunduzgi', 'Kechki', 'Sirtqi', 'Masofaviy'];
   var DAYS = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'];
-  var KEY = 'xodim-anketa-v2';
+  var KEY = 'xodim-anketa-v3';
   var BRAND = { "Savod O'quv Markazi": 'savod', 'Avto Akbar': 'avtoakbar' };
   var KPARAM = { savod: "Savod O'quv Markazi", avtoakbar: 'Avto Akbar', avto: 'Avto Akbar' };
   var HOURS = [], MINS = ['00', '10', '15', '20', '30', '40', '45', '50'];
@@ -33,6 +39,7 @@
   /* ===== holat ===== */
   function blank() {
     return { step: 1, fullName: '', gender: '', birthDate: '', phone: '', telegram: '', noTelegram: false,
+      district: '', districtOther: '', marital: '', hasKids: '', kidsCount: 1, student: '', studyPlace: '', studyYear: '', studyForm: '',
       company: '', branch: '', branchOther: '', department: '', position: '', startDate: '',
       workDays: [], workStart: '', workEnd: '', flexible: false, scheduleNote: '', lunchStart: '', lunchEnd: '', lunchNone: false, consent: false };
   }
@@ -41,9 +48,9 @@
   function load() {
     try {
       var r = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (r && typeof r === 'object') { var b = blank(); Object.keys(b).forEach(function (k) { if (r[k] !== undefined && r[k] !== null) b[k] = r[k]; }); if (!Array.isArray(b.workDays)) b.workDays = []; S = b; }
+      if (r && typeof r === 'object') { var b = blank(); Object.keys(b).forEach(function (k) { if (r[k] !== undefined && r[k] !== null) b[k] = r[k]; }); if (!Array.isArray(b.workDays)) b.workDays = []; b.kidsCount = Math.min(15, Math.max(1, parseInt(b.kidsCount, 10) || 1)); S = b; }
     } catch (e) {}
-    if (!(S.step >= 1 && S.step <= 3)) S.step = 1;
+    if (!(S.step >= 1 && S.step <= 4)) S.step = 1;
   }
   function save() { if (done) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   function clearDraft() { try { localStorage.removeItem(KEY); } catch (e) {} }
@@ -77,7 +84,7 @@
   function clearErrs() { Array.prototype.forEach.call(form.querySelectorAll('[data-field]'), function (f) { setErr(f.getAttribute('data-field'), ''); }); }
 
   /* ===== oddiy maydonlar <-> holat ===== */
-  var TEXT = ['fullName', 'birthDate', 'department', 'position', 'startDate', 'branchOther', 'scheduleNote'];
+  var TEXT = ['fullName', 'birthDate', 'department', 'position', 'startDate', 'branchOther', 'scheduleNote', 'districtOther', 'studyPlace'];
   TEXT.forEach(function (n) {
     var el = $('f-' + n);
     el.value = S[n] || '';
@@ -87,6 +94,53 @@
     r.checked = S[r.name] === r.value;
     r.addEventListener('change', function () { S[r.name] = r.value; setErr(r.name, ''); save(); });
   });
+  /* ===== 2-qadam: yashash joyi va oila ===== */
+  function condSet(id, on) {
+    var c = $(id), was = c.classList.contains('is-open');
+    c.classList.toggle('is-open', on);
+    if (on) c.removeAttribute('inert'); else c.setAttribute('inert', '');
+    return was !== on;
+  }
+  function chipGroup(box, list, key, label, wideFrom) {
+    list.forEach(function (v, i) {
+      var b = doc.createElement('button');
+      b.type = 'button'; b.className = 'xd-chip' + (wideFrom !== undefined && i >= wideFrom ? ' xd-chip--wide' : '');
+      b.textContent = label ? label(v) : v; b.setAttribute('data-ctl', ''); b.dataset.v = v;
+      box.appendChild(b);
+    });
+    function paint() { Array.prototype.forEach.call(box.children, function (b) { b.setAttribute('aria-pressed', S[key] === b.dataset.v ? 'true' : 'false'); }); }
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('.xd-chip'); if (!b) return;
+      S[key] = b.dataset.v; paint(); setErr(key, ''); paintRes(); save();
+    });
+    return paint;
+  }
+  var paintDist = chipGroup($('xd-district'), DISTRICTS, 'district', null, DISTRICTS.indexOf(DIST_REGION));
+  var paintYear = chipGroup($('xd-year'), YEARS, 'studyYear', function (v) { return v === 'Magistratura' ? v : v + '-kurs'; });
+  var paintForm = chipGroup($('xd-form-t'), FORMS, 'studyForm');
+  var kMinus = $('kids-minus'), kPlus = $('kids-plus'), kIn = $('f-kidsCount');
+  function paintKids() { kIn.value = S.kidsCount; kMinus.disabled = S.kidsCount <= 1; kPlus.disabled = S.kidsCount >= 15; }
+  kMinus.addEventListener('click', function () { if (S.kidsCount > 1) { S.kidsCount--; paintKids(); setErr('kidsCount', ''); save(); } });
+  kPlus.addEventListener('click', function () { if (S.kidsCount < 15) { S.kidsCount++; paintKids(); setErr('kidsCount', ''); save(); } });
+  function paintRes() {
+    var reg = S.district === DIST_REGION || S.district === DIST_OTHER;
+    condSet('cond-districtOther', reg);
+    if (reg) $('f-districtOther').placeholder = DIST_PH[S.district]; else setErr('districtOther', '');
+    condSet('cond-kids', S.hasKids === 'Bor');
+    if (S.hasKids !== 'Bor') setErr('kidsCount', '');
+    var st = S.student === 'Ha';
+    condSet('cond-student', st);
+    if (!st) { setErr('studyPlace', ''); setErr('studyYear', ''); setErr('studyForm', ''); }
+  }
+  function syncRes() {
+    paintDist(); paintYear(); paintForm(); paintKids(); paintRes();
+    Array.prototype.forEach.call(form.querySelectorAll('input[type=radio]'), function (r) { r.checked = S[r.name] === r.value; });
+  }
+  Array.prototype.forEach.call(form.querySelectorAll('input[name=marital],input[name=hasKids],input[name=student]'), function (r) {
+    r.addEventListener('change', function () { paintRes(); });
+  });
+  syncRes();
+
   /* kompaniya: bir yoki ikkala kompaniya belgilanishi mumkin (S.company = "A, B") */
   var coBoxes = form.querySelectorAll('input[name=company]');
   function paintCo() { Array.prototype.forEach.call(coBoxes, function (c) { c.checked = S.company.split(', ').indexOf(c.value) >= 0; }); }
@@ -307,6 +361,20 @@
     return L[0] || null;
   }
   function v2() {
+    var L = [], reg = S.district === DIST_REGION || S.district === DIST_OTHER;
+    bad(L, 'district', DISTRICTS.indexOf(S.district) >= 0 ? '' : 'Yashash tumaningizni tanlang', $('xd-district').firstChild);
+    bad(L, 'districtOther', reg && S.districtOther.trim().length < 2 ? 'Tuman yoki shahar nomini yozing' : '', $('f-districtOther'));
+    bad(L, 'marital', S.marital ? '' : 'Oilaviy holatingizni tanlang', form.querySelector('input[name=marital]'));
+    bad(L, 'hasKids', S.hasKids ? '' : 'Farzandlaringiz borligini tanlang', form.querySelector('input[name=hasKids]'));
+    bad(L, 'kidsCount', S.hasKids === 'Bor' && !(S.kidsCount >= 1 && S.kidsCount <= 15) ? 'Farzandlar sonini tanlang (1–15)' : '', kPlus);
+    bad(L, 'student', S.student ? '' : 'Talabaligingizni tanlang', form.querySelector('input[name=student]'));
+    var st = S.student === 'Ha';
+    bad(L, 'studyPlace', st && S.studyPlace.trim().length < 2 ? "O'qish joyini yozing" : '', $('f-studyPlace'));
+    bad(L, 'studyYear', st && YEARS.indexOf(S.studyYear) < 0 ? 'Kursni tanlang' : '', $('xd-year').firstChild);
+    bad(L, 'studyForm', st && FORMS.indexOf(S.studyForm) < 0 ? "Ta'lim shaklini tanlang" : '', $('xd-form-t').firstChild);
+    return L[0] || null;
+  }
+  function v3() {
     var L = [];
     bad(L, 'company', S.company ? '' : 'Kompaniyani tanlang', form.querySelector('input[name=company]'));
     bad(L, 'branch', BRANCHES.indexOf(S.branch) >= 0 ? '' : "Filialni ro'yxatdan tanlang", bIn);
@@ -320,7 +388,7 @@
     bad(L, 'startDate', sm, $('f-startDate'));
     return L[0] || null;
   }
-  function v3() {
+  function v4() {
     var L = [];
     bad(L, 'workDays', S.workDays.length ? '' : 'Kamida bitta ish kunini tanlang', daysBox.firstChild);
     var m = '', el = TP.workStart.h, ws = S.workStart, we = S.workEnd;
@@ -344,13 +412,23 @@
     bad(L, 'consent', S.consent ? '' : 'Davom etish uchun rozilik bering', consent);
     return L[0] || null;
   }
-  var VALID = { 1: v1, 2: v2, 3: v3 };
+  var VALID = { 1: v1, 2: v2, 3: v3, 4: v4 };
 
   /* ===== xulosa ===== */
   function eh(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function tgVal() { var t = S.noTelegram ? '' : cleanTg(S.telegram); return t ? '@' + t : '—'; }
   function timeVal() { return S.flexible ? 'Smenali' : (S.workStart && S.workEnd ? S.workStart + '–' + S.workEnd : '—'); }
   function lunchVal() { return S.lunchNone ? 'Belgilanmagan' : (S.lunchStart && S.lunchEnd ? S.lunchStart + '–' + S.lunchEnd : '—'); }
+  function distVal() {
+    if (S.district === DIST_REGION || S.district === DIST_OTHER) { var o = S.districtOther.trim(); return o ? S.district + ' — ' + o : S.district; }
+    return S.district;
+  }
+  function kidsVal() { return S.hasKids === 'Bor' ? S.kidsCount + ' ta' : (S.hasKids ? "Yo'q" : ''); }
+  function studentVal() {
+    if (S.student !== 'Ha') return S.student ? "Yo'q" : '';
+    var y = S.studyYear === 'Magistratura' ? 'magistratura' : (S.studyYear ? S.studyYear + '-kurs' : '');
+    return 'Ha — ' + [S.studyPlace.trim(), y, S.studyForm.toLowerCase()].filter(String).join(', ');
+  }
   function branchVal() { return S.branch === OTHER ? (S.branchOther.trim() || '—') : (S.branch || '—'); }
   function renderSummary() {
     function box(step, title, rows) {
@@ -360,29 +438,30 @@
     var ph = S.phone.replace(/\D/g, '');
     $('xd-sum').innerHTML = '<h3 class="xd-sum__h">Ma\'lumotlarni tekshiring</h3>' +
       box(1, "Shaxsiy ma'lumotlar", [["F.I.Sh", S.fullName.trim().replace(/\s+/g, ' ')], ['Jinsi', S.gender], ["Tug'ilgan sana", fmtDate(S.birthDate)], ['Telefon', ph ? '+998 ' + fmtPhone(ph) : ''], ['Telegram', tgVal()]]) +
-      box(2, 'Ish joyi', [['Kompaniya', S.company], ['Filial', branchVal()], ["Bo'lim", S.department.trim()], ['Lavozim', S.position.trim()], ['Ishga kirgan sana', fmtDate(S.startDate)]]) +
-      box(3, 'Ish grafigi', [['Ish kunlari', S.workDays.join(', ')], ['Ish vaqti', timeVal()], ['Tushlik vaqti', lunchVal()]].concat(S.flexible && S.scheduleNote.trim() ? [['Grafik izohi', S.scheduleNote.trim()]] : []));
+      box(2, 'Yashash joyi va oila', [['Tuman', distVal()], ['Oilaviy holati', S.marital], ['Farzandlar', kidsVal()], ['Talaba', studentVal()]]) +
+      box(3, 'Ish joyi', [['Kompaniya', S.company], ['Filial', branchVal()], ["Bo'lim", S.department.trim()], ['Lavozim', S.position.trim()], ['Ishga kirgan sana', fmtDate(S.startDate)]]) +
+      box(4, 'Ish grafigi', [['Ish kunlari', S.workDays.join(', ')], ['Ish vaqti', timeVal()], ['Tushlik vaqti', lunchVal()]].concat(S.flexible && S.scheduleNote.trim() ? [['Grafik izohi', S.scheduleNote.trim()]] : []));
   }
   $('xd-sum').addEventListener('click', function (e) { var b = e.target.closest('[data-goto]'); if (b) go(+b.getAttribute('data-goto')); });
-  // 3-qadamda kiritilgan qiymatlar o'zgarsa xulosa yangilansin
-  form.addEventListener('input', function () { if (S.step === 3) renderSummary(); });
-  form.addEventListener('change', function () { if (S.step === 3) renderSummary(); });
-  form.addEventListener('click', function () { if (S.step === 3) setTimeout(renderSummary, 0); });
+  // 4-qadamda kiritilgan qiymatlar o'zgarsa xulosa yangilansin
+  form.addEventListener('input', function () { if (S.step === 4) renderSummary(); });
+  form.addEventListener('change', function () { if (S.step === 4) renderSummary(); });
+  form.addEventListener('click', function () { if (S.step === 4) setTimeout(renderSummary, 0); });
 
   /* ===== navigatsiya ===== */
-  var NAMES = ['', "Shaxsiy ma'lumotlar", 'Ish joyi', 'Ish grafigi'];
+  var NAMES = ['', "Shaxsiy ma'lumotlar", 'Yashash joyi va oila', 'Ish joyi', 'Ish grafigi'];
   var steps = Array.prototype.slice.call(form.querySelectorAll('.xd-step'));
   var alertBox = $('xd-alert'), back = $('xd-back'), next = $('xd-next'), nextT = $('xd-next-t');
   var sending = false;
   function go(n, quiet) {
     S.step = n; alertBox.hidden = true;
     steps.forEach(function (s) { s.hidden = +s.getAttribute('data-step') !== n; });
-    $('xd-plabel').textContent = n + '/3 ' + NAMES[n];
-    $('xd-bar').style.width = (n / 3 * 100) + '%';
+    $('xd-plabel').textContent = n + '/4 ' + NAMES[n];
+    $('xd-bar').style.width = (n / 4 * 100) + '%';
     $('xd-progress').setAttribute('aria-valuenow', String(n));
     back.hidden = n === 1;
-    nextT.textContent = n === 3 ? 'Yuborish' : 'Keyingi';
-    if (n === 3) renderSummary();
+    nextT.textContent = n === 4 ? 'Yuborish' : 'Keyingi';
+    if (n === 4) renderSummary();
     save();
     if (!quiet) { form.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' }); $('h-' + n).focus({ preventScroll: true }); }
   }
@@ -397,9 +476,9 @@
     if (sending) return;
     var bad1 = VALID[S.step]();
     if (bad1) { focusEl(bad1); return; }
-    if (S.step < 3) { go(S.step + 1); return; }
+    if (S.step < 4) { go(S.step + 1); return; }
     // yakuniy: barcha qadamlarni qayta tekshirish
-    for (var i = 1; i <= 2; i++) { var b = VALID[i](); if (b) { go(i, true); focusEl(b); return; } }
+    for (var i = 1; i <= 3; i++) { var b = VALID[i](); if (b) { go(i, true); focusEl(b); return; } }
     submit();
   });
 
@@ -416,6 +495,13 @@
     p.set('birthDate', S.birthDate);
     p.set('phone', '+998 ' + fmtPhone(S.phone));
     p.set('telegram', t ? '@' + t : '');
+    p.set('district', distVal());
+    p.set('marital', S.marital);
+    p.set('kids', S.hasKids === 'Bor' ? String(S.kidsCount) : '0');
+    p.set('student', S.student);
+    p.set('studyPlace', S.student === 'Ha' ? S.studyPlace.trim() : '');
+    p.set('studyYear', S.student === 'Ha' ? S.studyYear : '');
+    p.set('studyForm', S.student === 'Ha' ? S.studyForm : '');
     p.set('company', S.company);
     p.set('branch', S.branch);
     p.set('branchOther', S.branch === OTHER ? S.branchOther.trim() : '');
@@ -458,8 +544,7 @@
     Object.keys(TP).forEach(function (k) { TP[k].set(''); });
     paintFlex(); consent.checked = false; paintDays();
     Array.prototype.forEach.call(form.querySelectorAll('input[type=radio]'), function (r) { r.checked = S[r.name] === r.value; });
-    paintCo(); paintBrand();
-    paintBrand();
+    syncRes(); paintCo(); paintBrand();
     $('xd-done').hidden = true; form.hidden = false;
     go(1);
   });
