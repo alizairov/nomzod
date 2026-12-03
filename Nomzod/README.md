@@ -21,17 +21,7 @@ Bir sahifali statik sayt (HTML/CSS/JS, build kerak emas).
 
 Xodimlar anketasi (/xodim/) — Savod va Avto Akbar uchun alohida, mustaqil papka; tafsilotlar xodim/README.md da.
 
-## Vakansiya so'rovi (/sorov/)
-Filial rahbarlari HRga yangi xodim so'rovini yuboradigan forma: https://nmzd.uz/sorov/ (menyuga qo'shilmagan, qidiruvdan yopiq). Fayllar: `sorov/index.html` (o'zi to'liq: CSS va JS ichida), `apps-script/VakansiyaSorovi.gs`. Baza: Google Sheet "HR Group — Vakansiya so'rovlari".
-1. Jadvalni oching: Extensions > Apps Script.
-2. `apps-script/VakansiyaSorovi.gs` mazmunini qo'ying va saqlang.
-3. `setup` funksiyasini bir marta Run qiling (ruxsat bering): "So'rovlar" (Holat ro'yxati, ranglar, "Qolgan kun") va "Sozlamalar" varaqlari tayyor bo'ladi.
-4. Deploy > New deployment > Web app. Execute as: Me; Who has access: **Anyone**.
-5. Olingan URL ni `assets/config.js` dagi `sorovEndpoint` ga yozing.
-6. (Ixtiyoriy, Telegram) Script Properties: `TG_BOT_TOKEN` va `TG_CHAT_ID`; tekshirish uchun `testTelegram` ni Run qiling.
-7. Kod o'zgarsa: Manage deployments > Edit > New version (URL o'zgarmaydi).
-
-Filiallar va lavozimlar ro'yxatini HR "Sozlamalar" varag'ida o'zgartiradi — forma ularni avtomatik oladi (kodni o'zgartirish shart emas). `sorovEndpoint` bo'sh bo'lsa, forma ichki ro'yxat bilan ochiladi, lekin yubormaydi.
+Vakansiya so'rovi (/sorov/) — Savod va Avto Akbar filial rahbarlari uchun alohida, mustaqil papka; tafsilotlar sorov/README.md da.
 
 ## nmzd.uz ni ulash (GitHub Pages)
 1. Repozitoriy Settings > Pages da branch'ni tanlang.

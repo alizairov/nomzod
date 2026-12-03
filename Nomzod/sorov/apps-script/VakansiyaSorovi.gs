@@ -9,20 +9,42 @@ const SHEET_REQUESTS = "So'rovlar";
 const SHEET_SETTINGS = "Sozlamalar";
 const TZ_DEFAULT = "Asia/Tashkent";
 
-// So'rovlar jadvali ustunlari (tartib o'zgarmasin: formula va ranglar shu raqamlarga bog'liq)
+// So'rovlar jadvali ustunlari. Ustun raqami va harfi shu ro'yxatdan avtomatik hisoblanadi
+// (col_ va colLetter_), shuning uchun ustun qo'shsangiz yoki olib tashlasangiz, boshqa joyni o'zgartirish shart emas.
 const HEADERS = [
-  "ID", "Yuborilgan", "Kompaniya", "Filial", "So'rovchi", "So'rovchi lavozimi", "Telefon", "Telegram",
+  "ID", "Yuborilgan", "Kompaniya", "Filial", "So'rovchi", "So'rovchi lavozimi",
   "Vakansiya", "Soni", "Sabab", "Kim o'rniga", "Bandlik turi", "Ish jadvali", "Maosh (dan)", "Maosh (gacha)",
   "Vazifalar", "Tajriba", "Ma'lumoti", "Tillar", "Qo'shimcha talablar", "Deadline", "Ustuvorlik",
   "Suhbatda qatnashadi", "Izoh", "Holat", "Mas'ul HR", "Qolgan kun", "HR izohi"
 ];
-// 1-asosli ustun raqamlari: Z = 26 (Holat), V = 22 (Deadline), AB = 28 (Qolgan kun)
-const COL_DEADLINE = 22, COL_STATUS = 26, COL_REMAIN = 28;
-const COL_WIDTHS = [80, 130, 170, 90, 150, 140, 130, 120, 160, 55, 140, 140, 120, 150, 95, 95,
-  300, 110, 110, 130, 260, 100, 120, 170, 240, 150, 130, 85, 260];
-const WRAP_COLS = [3, 9, 11, 12, 14, 17, 18, 20, 21, 24, 25, 29];
-// Matn sifatida saqlanadigan ustunlar (Sheets "9:00" ni vaqtga, "+998.." ni formulaga aylantirmasligi uchun)
-const TEXT_COLS = [1, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 17, 18, 19, 20, 21, 23, 24, 25, 27, 29];
+// Sarlavha nomi -> 1-asosli ustun raqami
+function col_(name) {
+  const i = HEADERS.indexOf(name);
+  if (i < 0) throw new Error("Ustun topilmadi: " + name);
+  return i + 1;
+}
+// 1-asosli ustun raqami -> harf (1 = A, 27 = AA)
+function colLetter_(n) {
+  let s = "";
+  while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+const COL_DEADLINE = col_("Deadline"), COL_STATUS = col_("Holat"), COL_REMAIN = col_("Qolgan kun");
+// Ustun kengligi (sarlavha nomi bo'yicha; ko'rsatilmagan ustun 120 px)
+const WIDTHS = {
+  "ID": 80, "Yuborilgan": 130, "Kompaniya": 170, "Filial": 90, "So'rovchi": 150, "So'rovchi lavozimi": 140,
+  "Vakansiya": 160, "Soni": 55, "Sabab": 140, "Kim o'rniga": 140, "Bandlik turi": 120, "Ish jadvali": 150,
+  "Maosh (dan)": 95, "Maosh (gacha)": 95, "Vazifalar": 300, "Tajriba": 110, "Ma'lumoti": 110, "Tillar": 130,
+  "Qo'shimcha talablar": 260, "Deadline": 100, "Ustuvorlik": 120, "Suhbatda qatnashadi": 170, "Izoh": 240,
+  "Holat": 150, "Mas'ul HR": 130, "Qolgan kun": 85, "HR izohi": 260
+};
+// Matn qatlamli (wrap) ustunlar
+const WRAP_COLS = ["Kompaniya", "Vakansiya", "Kim o'rniga", "Bandlik turi", "Ish jadvali", "Vazifalar", "Tajriba", "Tillar", "Qo'shimcha talablar",
+  "Suhbatda qatnashadi", "Izoh", "HR izohi"].map(col_);
+// Matn sifatida saqlanadigan ustunlar (Sheets "9:00" ni vaqtga, "=..." ni formulaga aylantirmasligi uchun)
+const TEXT_COLS = ["ID", "Kompaniya", "Filial", "So'rovchi", "So'rovchi lavozimi", "Vakansiya", "Sabab", "Kim o'rniga", "Bandlik turi",
+  "Ish jadvali", "Vazifalar", "Tajriba", "Ma'lumoti", "Tillar", "Qo'shimcha talablar", "Ustuvorlik", "Suhbatda qatnashadi", "Izoh",
+  "Mas'ul HR", "HR izohi"].map(col_);
 
 const STATUSES = ["Yangi", "Ishda", "Nomzodlar yuborildi", "Suhbat bosqichida", "Yopildi", "To'xtatildi", "Bekor qilindi"];
 const STATUS_COLORS = {
@@ -37,7 +59,7 @@ const STATUS_COLORS = {
 
 // Boshlang'ich ro'yxatlar (Sozlamalar bo'sh bo'lsa shu yoziladi; index.html bilan bir xil)
 // Filiallar (xodimlar anketasidagi ro'yxat). Kompaniyaga xos qilish uchun "Sozlamalar" varag'ida tahrirlang.
-const BR = ["MINOR filiali", "INTEGRO filiali", "PARKETSKIY filiali", "UCHTEPA filiali", "QORASUV 6 filiali", "IBN SINO filiali", "YUNUSOBOD filiali", "KADISHEVA filiali", "TTZ filiali", "Yunusobod tumani Bog'ishamol filiali", "OHUNBOBOYEV filiali", "SERGELI filiali", "KO'KCHA filiali", "CHILONZOR 19 filiali", "QORAQAMISH filiali", "QATORTOL BOZOR filiali", "RISIVIY filiali", "ANGREN filiali", "Chorsu filiali (IYMAN)", "Chorsu filiali (AZHAR)", "Bosh ofis"];
+const BR = ["MINOR filiali", "INTEGRO filiali", "PARKETSKIY filiali", "UCHTEPA filiali", "QORASUV 6 filiali", "IBN SINO filiali", "YUNUSOBOD filiali", "KADISHEVA filiali", "TTZ filiali", "Yunusobod tumani Bog'ishamol filiali", "OHUNBOBOYEV filiali", "SERGELI filiali", "KO'KCHA filiali", "CHILONZOR 19 filiali", "QORAQAMISH filiali", "QATORTOL BOZOR filiali", "RISIVIY filiali", "ANGREN filiali", "Chorsu filiali (IYMAN)", "Chorsu filiali (AZHAR)", "Chorsu filiali (TABAYYUN)", "Bosh ofis"];
 const DEFAULTS = {
   companies: [
     { id: "savod", name: "Savod o'quv markazi", branches: BR },
@@ -79,14 +101,14 @@ function setupRequests_(ss) {
   sh.setFrozenRows(1);
 
   // Ustun kengligi
-  COL_WIDTHS.forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  HEADERS.forEach(function (h, i) { sh.setColumnWidth(i + 1, WIDTHS[h] || 120); });
 
   // Formatlar: avval matn ustunlari, keyin sana va raqamlar
   TEXT_COLS.forEach(function (c) { sh.getRange(2, c, rows, 1).setNumberFormat("@"); });
-  sh.getRange(2, 2, rows, 1).setNumberFormat("dd.mm.yyyy hh:mm");
+  sh.getRange(2, col_("Yuborilgan"), rows, 1).setNumberFormat("dd.mm.yyyy hh:mm");
   sh.getRange(2, COL_DEADLINE, rows, 1).setNumberFormat("dd.mm.yyyy");
   sh.getRange(2, COL_REMAIN, rows, 1).setNumberFormat("0");
-  sh.getRange(2, 15, rows, 2).setNumberFormat("#,##0");
+  sh.getRange(2, col_("Maosh (dan)"), rows, 2).setNumberFormat("#,##0"); // dan + gacha yonma-yon turadi
   sh.getRange(2, 1, rows, n).setVerticalAlignment("top");
   WRAP_COLS.forEach(function (c) { sh.getRange(2, c, rows, 1).setWrap(true); });
 
@@ -99,12 +121,13 @@ function setupRequests_(ss) {
   const statusRange = sh.getRange(2, COL_STATUS, rows, 1);
   const remainRange = sh.getRange(2, COL_REMAIN, rows, 1);
   const rules = [];
+  const R = "$" + colLetter_(COL_REMAIN) + "2", H = "$" + colLetter_(COL_STATUS) + "2";
   // Qolgan kun: qizil (<=3) va sariq (<=7), faqat yopilmagan so'rovlar uchun
   rules.push(SpreadsheetApp.newConditionalFormatRule()
-    .whenFormulaSatisfied('=AND(ISNUMBER($AB2),$AB2<=3,$Z2<>"Yopildi",$Z2<>"Bekor qilindi")')
+    .whenFormulaSatisfied('=AND(ISNUMBER(' + R + '),' + R + '<=3,' + H + '<>"Yopildi",' + H + '<>"Bekor qilindi")')
     .setBackground("#F4C7C3").setFontColor("#8E1B14").setBold(true).setRanges([remainRange]).build());
   rules.push(SpreadsheetApp.newConditionalFormatRule()
-    .whenFormulaSatisfied('=AND(ISNUMBER($AB2),$AB2>3,$AB2<=7,$Z2<>"Yopildi",$Z2<>"Bekor qilindi")')
+    .whenFormulaSatisfied('=AND(ISNUMBER(' + R + '),' + R + '>3,' + R + '<=7,' + H + '<>"Yopildi",' + H + '<>"Bekor qilindi")')
     .setBackground("#FCE8B2").setFontColor("#7A5600").setRanges([remainRange]).build());
   // Holat ranglari
   STATUSES.forEach(function (s) {
@@ -236,42 +259,28 @@ function doPost(e) {
     n += 1;
     const id = "VS-" + String(n).padStart(4, "0");
 
-    const row = new Array(HEADERS.length).fill("");
-    row[0] = id;
-    row[1] = new Date();
-    row[2] = d.companyName;
-    row[3] = d.branch;
-    row[4] = d.requesterName;
-    row[5] = d.requesterRole;
-    row[6] = d.phone;
-    row[7] = d.telegram;
-    row[8] = d.position;
-    row[9] = d.headcount;
-    row[10] = d.reason;
-    row[11] = d.replacing;
-    row[12] = d.employmentType;
-    row[13] = d.schedule;
-    row[14] = d.salaryNegotiable ? "Kelishiladi" : d.salaryFrom;
-    row[15] = d.salaryNegotiable ? "Kelishiladi" : d.salaryTo;
-    row[16] = d.duties;
-    row[17] = d.experience;
-    row[18] = d.education;
-    row[19] = d.languages;
-    row[20] = d.extraRequirements;
-    row[21] = d.deadlineDate;
-    row[22] = d.priority;
-    row[23] = d.interviewers;
-    row[24] = d.comment;
-    row[COL_STATUS - 1] = "Yangi";
+    const values = {
+      "ID": id, "Yuborilgan": new Date(), "Kompaniya": d.companyName, "Filial": d.branch,
+      "So'rovchi": d.requesterName, "So'rovchi lavozimi": d.requesterRole,
+      "Vakansiya": d.position, "Soni": d.headcount, "Sabab": d.reason, "Kim o'rniga": d.replacing,
+      "Bandlik turi": d.employmentType, "Ish jadvali": d.schedule,
+      "Maosh (dan)": d.salaryNegotiable ? "Kelishiladi" : d.salaryFrom,
+      "Maosh (gacha)": d.salaryNegotiable ? "Kelishiladi" : d.salaryTo,
+      "Vazifalar": d.duties, "Tajriba": d.experience, "Ma'lumoti": d.education, "Tillar": d.languages,
+      "Qo'shimcha talablar": d.extraRequirements, "Deadline": d.deadlineDate, "Ustuvorlik": d.priority,
+      "Suhbatda qatnashadi": d.interviewers, "Izoh": d.comment, "Holat": "Yangi"
+    };
+    const row = HEADERS.map(function (h) { return values[h] === undefined ? "" : values[h]; });
 
     sh.appendRow(row);
     let r = sh.getLastRow();
-    if (sh.getRange(r, 1).getValue() !== id) { // ehtiyot chorasi: qatorni ID bo'yicha topamiz
+    if (sh.getRange(r, 1).getValue() !== id) { // ehtiyot chorasi: qatorni ID bo'yicha topamiz (ID — 1-ustun)
       const f = sh.getRange("A:A").createTextFinder(id).matchEntireCell(true).findNext();
       if (f) r = f.getRow();
     }
-    // Qolgan kun: V = Deadline, Z = Holat
-    sh.getRange(r, COL_REMAIN).setFormula('=IF(OR(Z' + r + '="Yopildi",Z' + r + '="Bekor qilindi"),"",V' + r + '-TODAY())');
+    // Qolgan kun = Deadline - bugun (Holat "Yopildi"/"Bekor qilindi" bo'lsa bo'sh); harflar HEADERS dan olinadi
+    const hc_ = colLetter_(COL_STATUS) + r, dc_ = colLetter_(COL_DEADLINE) + r;
+    sh.getRange(r, COL_REMAIN).setFormula('=IF(OR(' + hc_ + '="Yopildi",' + hc_ + '="Bekor qilindi"),"",' + dc_ + '-TODAY())');
     props.setProperty("REQ_COUNTER", String(n));
 
     result = { id: id, d: d, ssUrl: ss.getUrl(), tz: tz };
@@ -307,15 +316,6 @@ function validate_(raw, config, tz) {
   if (d.requesterName.length < 3) return fail("F.I.Sh ni kiriting.");
   d.requesterRole = clean_(raw.requesterRole, 80);
   if (!d.requesterRole) return fail("Lavozimingizni kiriting.");
-
-  let digits = String(raw.phone == null ? "" : raw.phone).replace(/\D/g, "");
-  if (digits.indexOf("998") === 0) digits = digits.slice(3);
-  if (digits.length !== 9) return fail("Telefon raqam noto'g'ri.");
-  d.phone = "+998 " + digits.slice(0, 2) + " " + digits.slice(2, 5) + " " + digits.slice(5, 7) + " " + digits.slice(7, 9);
-
-  let tg = String(raw.telegram == null ? "" : raw.telegram).trim().replace(/^@+/, "");
-  if (tg && !/^[A-Za-z0-9_]{5,32}$/.test(tg)) return fail("Telegram nomi noto'g'ri.");
-  d.telegram = tg ? "@" + tg : "";
 
   d.position = clean_(raw.position, 100);
   if (!d.position) return fail("Lavozim nomini kiriting.");
@@ -415,7 +415,6 @@ function buildTelegramText_(id, d, ssUrl, tz) {
     "Deadline: <b>" + esc_(dl) + "</b> · " + esc_(d.priority),
     "",
     "So'rovchi: " + esc_(d.requesterName) + ", " + esc_(d.requesterRole),
-    "Tel: " + esc_(d.phone) + (d.telegram ? " · " + esc_(d.telegram) : ""),
     "",
     '<a href="' + esc_(ssUrl) + '">Jadvalni ochish</a>'
   ];
@@ -453,8 +452,7 @@ function testTelegram() {
   const demo = {
     companyName: "Savod o'quv markazi", branch: "Filial 1", position: "Test lavozim", headcount: 1,
     reason: "Yangi o'rin", replacing: "", salaryNegotiable: true, salaryFrom: "", salaryTo: "",
-    deadlineDate: new Date(), priority: "Oddiy", requesterName: "Test Foydalanuvchi", requesterRole: "Menejer",
-    phone: "+998 90 123 45 67", telegram: ""
+    deadlineDate: new Date(), priority: "Oddiy", requesterName: "Test Foydalanuvchi", requesterRole: "Menejer"
   };
   const ok = sendTelegram_(buildTelegramText_("VS-TEST", demo, ss.getUrl(), tz));
   Logger.log(ok ? "Telegramga test xabar yuborildi." : "Yuborilmadi. Token va chat ID ni tekshiring (Ijro jurnaliga qarang).");
