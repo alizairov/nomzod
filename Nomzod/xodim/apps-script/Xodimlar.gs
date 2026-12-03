@@ -17,6 +17,10 @@
  * (№, HR izohi saqlanadi, Holat "Yangilandi" bo'ladi).
  */
 var SHEET_NAME = 'Xodimlar';
+// Jadval ID'si (havoladagi /d/ dan keyingi qism). Skript jadvalga bog'langan bo'lsa ham, alohida bo'lsa ham ishlaydi.
+// Boshqa jadvalga ko'chirilsa, shu ID ni almashtiring.
+var SPREADSHEET_ID = '1WH7pX8xe163V2J-NJjtQR0I2w17IpaV4eRAjPx-sdYI';
+function ss_() { return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SPREADSHEET_ID); }
 var TZ = 'Asia/Tashkent';
 var HEADERS = ['№', 'Yuborilgan sana', 'F.I.Sh', 'Jinsi', "Tug'ilgan sana", 'Telefon', 'Telegram', 'Yashash tumani', 'Oilaviy holati', 'Farzandlar soni', 'Talaba', 'Kompaniya', 'Filial',
   "Bo'lim", 'Lavozim', 'Ishga kirgan sana', 'Ish kunlari', 'Ish vaqti', 'Tushlik vaqti', 'Grafik izohi', 'Holat', 'HR izohi'];
@@ -38,7 +42,7 @@ function onOpen() {
 
 // Varaqni yaratadi/formatlaydi (qayta ishga tushirish xavfsiz, ma'lumot o'chmaydi)
 function setup() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = ss_();
   var sh = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
   var n = HEADERS.length;
   sh.getRange(1, 1, 1, n).setValues([HEADERS])
@@ -54,7 +58,7 @@ function setup() {
 }
 
 function getSheet_() {
-  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  var sh = ss_().getSheetByName(SHEET_NAME);
   if (!sh || sh.getLastRow() < 1) sh = setup();
   return sh;
 }
