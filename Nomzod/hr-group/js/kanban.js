@@ -106,6 +106,7 @@
         HRG.data.settleEvents(c.id, evs);
         HRG.data.recount(); refreshBoard();
         if (from !== to) HRG.toast('«' + c.fio + '» — ' + HRG.stageLabel(to));
+        if (from !== to && to === 'qabul' && HRG.afterQabul) HRG.afterQabul(c);   // Onboarding taklifi (js/onboarding.js)
       }, function (e) { HRG.data.restore(snap); refreshBoard(); HRG.toast(e.message, 'err'); });
     }
     if (from === to) { send(null); return; }

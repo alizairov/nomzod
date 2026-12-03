@@ -1,0 +1,67 @@
+/* Onboarding — xodim sahifasi (mobil birinchi). ../app.css ning o'zgaruvchilari va tugmalari ishlatiladi. */
+body{background:var(--page)}
+.xd-top{background:#131815;color:#fff;padding:12px 16px}
+.xd-top-in{max-width:680px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.xd-top img{height:28px;width:auto;display:block}
+.xd-top span{font-size:.85rem;color:#B9C3BD}
+.xd-wrap{max-width:680px;margin:0 auto;padding:16px 14px 56px;display:flex;flex-direction:column;gap:14px}
+.xd-hero{background:linear-gradient(135deg,var(--accent) 0%,var(--accent-d) 100%);color:#fff;border-radius:18px;padding:20px 18px;box-shadow:var(--sh)}
+.xd-hero h1{font-size:1.5rem;font-weight:700;letter-spacing:-.01em}
+.xd-hero p{opacity:.9;margin-top:2px}
+.xd-bar{height:10px;border-radius:99px;background:rgba(255,255,255,.28);overflow:hidden;margin-top:16px}
+.xd-bar i{display:block;height:100%;background:#fff;border-radius:99px;transition:width .3s}
+.xd-prog{display:flex;justify-content:space-between;font-size:.88rem;margin-top:6px}
+.xd-facts{display:flex;gap:8px 18px;flex-wrap:wrap;margin-top:12px;font-size:.88rem}
+.xd-facts b{font-weight:600}
+.xd-sec h2{font-size:1.05rem;margin:4px 2px 8px;display:flex;align-items:center;gap:8px}
+.xd-list{display:flex;flex-direction:column;gap:10px}
+.xd-task{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--sh);display:flex;flex-direction:column;gap:8px}
+.xd-task.late{border-color:#F0B7B2;background:#FFFAF9}
+.xd-task.done{opacity:.8}
+.xd-task h3{font-size:1rem;line-height:1.3}
+.xd-task p{font-size:.9rem;color:#38413C;white-space:pre-wrap}
+.xd-meta{display:flex;gap:6px 10px;flex-wrap:wrap;align-items:center;font-size:.8rem}
+.xd-act{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.xd-act .btn{height:44px}
+.xd-ro{background:#F0F3F1;border-radius:10px;padding:8px 12px;font-size:.88rem;color:#4A544E}
+.xd-ok{color:#14683A;font-weight:600;font-size:.9rem}
+.xd-info{font-size:.84rem;color:var(--muted)}
+.xd-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--sh)}
+.xd-det summary{cursor:pointer;font-weight:600;padding:12px 14px;background:#fff;border:1px solid var(--line);border-radius:14px;list-style:none;display:flex;align-items:center;gap:8px}
+.xd-det summary::-webkit-details-marker{display:none}
+.xd-det summary::before{content:'▸';transition:transform .15s}
+.xd-det[open] summary::before{transform:rotate(90deg)}
+.xd-det .xd-list{margin-top:10px}
+.xd-empty{padding:18px;text-align:center;color:var(--muted);background:#fff;border:1px dashed #CBD3CE;border-radius:14px}
+.xd-err{max-width:480px;margin:12vh auto 0;text-align:center;padding:28px 22px}
+.xd-err h1{font-size:1.3rem;margin-bottom:8px}
+.xd-err p{color:var(--muted);margin-bottom:16px}
+.xd-survey .stars.edit .star{font-size:34px;padding:3px}
+.xd-survey textarea{margin:10px 0}
+.xd-demo{background:#FFF0C7;color:#7A5600;text-align:center;font-size:.8rem;font-weight:600;padding:4px 10px}
+/* Test */
+.xd-test{position:fixed;inset:0;z-index:90;background:var(--page);display:flex;flex-direction:column;overflow-y:auto}
+.xd-test-top{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:12px;z-index:2}
+.xd-test-top h2{font-size:1rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xd-timer{font-variant-numeric:tabular-nums;font-weight:700;font-size:1.05rem;background:#EEF1EF;border-radius:99px;padding:4px 12px}
+.xd-timer.low{background:#FBE0DD;color:#9B1C12}
+.xd-test-in{max-width:680px;width:100%;margin:0 auto;padding:16px 14px 40px;display:flex;flex-direction:column;gap:14px}
+.xd-dots{display:flex;gap:5px;flex-wrap:wrap}
+.xd-dots button{width:26px;height:26px;border-radius:8px;border:1px solid #CBD3CE;background:#fff;font-size:.75rem;font-weight:600;cursor:pointer;padding:0}
+.xd-dots button.ans{background:var(--soft);border-color:var(--accent);color:var(--accent-d)}
+.xd-dots button.cur{background:var(--accent);border-color:var(--accent);color:#fff}
+.xd-q{font-size:1.1rem;font-weight:600;line-height:1.35}
+.xd-opts{display:flex;flex-direction:column;gap:8px}
+.xd-opt{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:13px 14px;border-radius:12px;border:2px solid var(--line);background:#fff;cursor:pointer;font-size:1rem;line-height:1.35}
+.xd-opt:hover{border-color:#B8C3BD}
+.xd-opt.on{border-color:var(--accent);background:var(--soft)}
+.xd-opt i{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid #AEB9B3;margin-top:1px}
+.xd-opt.on i{border-color:var(--accent);background:radial-gradient(circle,var(--accent) 0 45%,#fff 50%)}
+.xd-nav{display:flex;gap:10px;justify-content:space-between}
+.xd-nav .btn{height:46px;min-width:110px}
+.xd-result{text-align:center;padding:30px 18px}
+.xd-score{font-size:3.4rem;font-weight:700;letter-spacing:-.03em;line-height:1}
+.xd-score.ok{color:#14683A}.xd-score.no{color:#9B1C12}
+.xd-result h2{margin:10px 0 6px}
+.xd-result p{color:var(--muted);margin-bottom:14px}
+@media (min-width:640px){.xd-wrap{padding-top:24px}.xd-hero h1{font-size:1.75rem}}

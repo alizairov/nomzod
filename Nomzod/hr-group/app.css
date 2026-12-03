@@ -357,3 +357,62 @@ table.mini td{padding:6px 8px;border-bottom:1px solid #EEF1EF;text-align:right}
 @keyframes hrgspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.sync .spin{animation-duration:2.4s}}
 .tl.pending{opacity:.55}
+
+/* ---------- Onboarding ---------- */
+.drawer.wide{width:min(900px,100%)}
+.ob-sub{font-size:.78rem;margin-top:2px}
+.ob-prog{min-width:190px}
+.ob-bar{height:8px;background:#E6EBE8;border-radius:99px;overflow:hidden}
+.ob-bar i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .25s}
+.ob-prog.bad .ob-bar i{background:var(--err)}
+.ob-prog-t{font-size:.82rem;margin-top:4px}
+.ob-late{font-size:.78rem;font-weight:700;color:var(--err);margin-top:2px}
+.ob-head{background:var(--soft);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.ob-head-top{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.ob-dl{margin-top:12px}
+.ob-pills{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.ob-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 12px 4px 5px;border-radius:99px;background:#EEF1EF;color:#5B6660;font-size:.82rem;font-weight:600}
+.ob-pill i{width:20px;height:20px;border-radius:50%;background:#D5DAD7;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:.72rem}
+.ob-pill.done{background:#DDF3E5;color:#14683A}.ob-pill.done i{background:var(--ok)}
+.ob-pill.cur{background:var(--accent);color:#fff}.ob-pill.cur i{background:#fff;color:var(--accent-d)}
+.ob-link-row{display:flex;gap:8px;align-items:center}
+.ob-link-row input{flex:1;min-width:0}
+.btn.disabled{opacity:.5;pointer-events:none}
+.ob-tasks{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.ob-task{display:flex;gap:12px;padding:10px 14px;border-top:1px solid var(--line);cursor:pointer;background:#fff;align-items:flex-start}
+.ob-task:first-child{border-top:0}
+.ob-task:hover{background:#F8FAF9}
+.ob-task input[type=checkbox]{width:20px;height:20px;margin-top:2px;accent-color:var(--accent);flex:none;cursor:pointer}
+.ob-task.done .ob-task-b>b{text-decoration:line-through;color:var(--muted)}
+.ob-task.over{background:#FFFAF9;box-shadow:inset 3px 0 0 var(--err)}
+.ob-task-b{min-width:0;flex:1}
+.ob-task-b p{font-size:.85rem;margin-top:2px}
+.ob-meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:6px;font-size:.8rem}
+.ob-fb{border-top:1px solid var(--line);padding:10px 0}
+.ob-fb:first-child{border-top:0}
+.ob-fb.pending{opacity:.55}
+.ob-fb-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ob-fb p{margin-top:4px;white-space:pre-wrap}
+.ob-fb-form{background:#F6F8F7;border-radius:12px;padding:12px;margin-top:10px}
+.ob-split{display:grid;grid-template-columns:270px minmax(0,1fr);gap:16px;align-items:start}
+.ob-side{padding:10px;display:flex;flex-direction:column;gap:4px;position:sticky;top:76px}
+.ob-side-g{font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:10px 8px 4px}
+.ob-item{display:flex;flex-direction:column;gap:2px;align-items:flex-start;text-align:left;width:100%;padding:8px 10px;border-radius:10px;border:1px solid transparent;background:transparent;cursor:pointer}
+.ob-item:hover{background:#F0F3F1}
+.ob-item.on{background:var(--soft);border-color:var(--accent)}
+.ob-item span{font-size:.78rem}
+.ob-main{display:flex;flex-direction:column;gap:12px;min-width:0}
+.ob-h3{font-size:1.02rem;margin-bottom:10px}
+.ob-g3{grid-template-columns:repeat(3,1fr)}
+.ob-check{justify-content:flex-end}
+.ob-stage-h{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;background:#F6F8F7;border-bottom:1px solid var(--line)}
+.ob-none{padding:12px 14px;font-size:.85rem}
+.ob-ttbl td{vertical-align:top}
+.ob-move{white-space:nowrap;width:1%}
+.icon-btn.sm{width:28px;height:28px;font-size:1.05rem}
+.icon-btn:disabled{opacity:.3;cursor:default}
+.ob-q{display:flex;flex-direction:column;gap:10px}
+.ob-opts{display:flex;flex-direction:column;gap:6px}
+.ob-opt{display:flex;gap:8px;align-items:center}
+.ob-opt input[type=radio]{width:18px;height:18px;accent-color:var(--accent);flex:none}
+@media (max-width:860px){.ob-split{grid-template-columns:1fr}.ob-side{position:static}.ob-g3{grid-template-columns:1fr}.ob-link-row{flex-wrap:wrap}}
