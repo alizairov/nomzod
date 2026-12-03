@@ -330,7 +330,9 @@ table.mini td{padding:6px 8px;border-bottom:1px solid #EEF1EF;text-align:right}
   .view{padding:16px 12px 60px}
 }
 @media (max-width:640px){
-  .top{flex-wrap:nowrap}.user{display:none}
+  .top{flex-wrap:nowrap;gap:6px}.user{display:none}
+  #sync-btn,.top .btn.sm{padding-left:9px;padding-right:9px}
+  .switch button{padding:6px 8px}
   .form-grid{grid-template-columns:1fr}
   .field.wide{grid-column:auto}
   .dl{grid-template-columns:1fr;gap:0}
@@ -346,3 +348,12 @@ table.mini td{padding:6px 8px;border-bottom:1px solid #EEF1EF;text-align:right}
   .kpis{grid-template-columns:1fr 1fr}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Sinxronlash ko'rsatkichi (yuqori panel) */
+.sync{display:flex;align-items:center;gap:6px;font-size:.78rem;color:var(--muted);white-space:nowrap}
+.sync .spin{display:none;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:hrgspin .8s linear infinite}
+.sync.busy .spin{display:inline-block}
+.sync.err{color:var(--err)}
+@keyframes hrgspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.sync .spin{animation-duration:2.4s}}
+.tl.pending{opacity:.55}

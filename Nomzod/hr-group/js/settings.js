@@ -17,7 +17,7 @@
       title: "Foydalanuvchi qo'shish", body: h('div', { class: 'form-grid' }, HRG.field('Login', login, { req: true, hint: 'kichik lotin harflari, raqam, nuqta, _' }), HRG.field('To\'liq ism', ism, { req: true }), HRG.field('Rol', rol, { wide: true }), err),
       actions: [{ label: 'Bekor qilish', kind: 'ghost', onClick: function (c) { c(); } }, { label: "Qo'shish", kind: 'primary', onClick: function (c, b) {
         err.textContent = ''; b.disabled = true;
-        HRG.api('users.add', { login: login.value, ism: ism.value, rol: rol.value }).then(function (r) { c(); done(); showPassword(r.login, r.parol, 'Foydalanuvchi yaratildi'); }, function (e) { b.disabled = false; err.textContent = e.message; });
+        HRG.api('users.add', { login: login.value, ism: ism.value, rol: rol.value }).then(function (r) { HRG.state.boot.users.push({ login: r.login, ism: ism.value.trim(), rol: rol.value }); HRG.data.touch(); c(); done(); showPassword(r.login, r.parol, 'Foydalanuvchi yaratildi'); }, function (e) { b.disabled = false; err.textContent = e.message; });
       } }]
     });
   }
@@ -44,7 +44,7 @@
             var rs = HRG.select(Object.keys(HRG.ROLES).map(function (k) { return { value: k, label: HRG.ROLES[k] }; }), u.rol, { 'aria-label': 'Rol: ' + u.login, disabled: self ? true : null });
             rs.addEventListener('change', function () { HRG.api('users.update', { login: u.login, rol: rs.value }).then(function () { HRG.toast('Rol yangilandi'); HRG.state.boot.users.forEach(function (x) { if (x.login === u.login) x.rol = rs.value; }); loadUsers(); }, function (e) { HRG.toast(e.message, 'err'); loadUsers(); }); });
             var tg = HRG.btn(u.faol ? "O'chirish" : 'Faollashtirish', 'ghost sm' + (u.faol ? ' danger' : ''), function () {
-              var go = function () { HRG.api('users.update', { login: u.login, faol: !u.faol }).then(function () { HRG.toast(u.faol ? 'Foydalanuvchi o\'chirildi' : 'Foydalanuvchi faollashtirildi'); loadUsers(); }, function (e) { HRG.toast(e.message, 'err'); }); };
+              var go = function () { HRG.api('users.update', { login: u.login, faol: !u.faol }).then(function () { var bu = HRG.state.boot.users; if (u.faol) { HRG.state.boot.users = bu.filter(function (x) { return x.login !== u.login; }); } else if (!bu.some(function (x) { return x.login === u.login; })) bu.push({ login: u.login, ism: u.ism, rol: u.rol }); HRG.data.touch(); HRG.toast(u.faol ? 'Foydalanuvchi o\'chirildi' : 'Foydalanuvchi faollashtirildi'); loadUsers(); }, function (e) { HRG.toast(e.message, 'err'); }); };
               if (u.faol) HRG.confirm('Foydalanuvchini o\'chirish', '«' + u.ism + '» tizimga kira olmaydi (ma\'lumotlari saqlanadi).', "O'chirish", true).then(function (ok) { if (ok) go(); }); else go();
             }, { disabled: self ? true : null });
             var rp = HRG.btn('Parolni tiklash', 'ghost sm', function () {

@@ -29,11 +29,21 @@
     s.addEventListener('change', function () { onChange(s.value, s); });
     return s;
   }
+  // Optimistik: o'zgarish darhol jadvalda; so'rov fonda; server javobi omborga qo'shiladi; xatoda qaytariladi.
   function update(v, patch, label) {
-    return HRG.api('vacancies.update', Object.assign({ id: v.id }, patch)).then(function (n) {
-      var i = vacs.findIndex(function (x) { return x.id === v.id; }); if (i >= 0) vacs[i] = n; HRG.data.set('vacancies', vacs);
-      HRG.toast(label || 'Saqlandi'); return n;
-    }, function (e) { HRG.toast(e.message, 'err'); renderTable(); throw e; });
+    var vac = HRG.data.list('vacancies').filter(function (x) { return x.id === v.id; })[0] || v;
+    var prev = { holat: vac.holat, qolgan_kun: vac.qolgan_kun, yopilgan: vac.yopilgan, masul: vac.masul, masul_matn: vac.masul_matn, hr_izohi: vac.hr_izohi };
+    if (patch.holat !== undefined) {
+      var closed = patch.holat === 'Yopildi' || patch.holat === 'Bekor qilindi';
+      vac.holat = patch.holat; vac.qolgan_kun = closed || !vac.deadline ? null : HRG.dayDiff(HRG.today(), vac.deadline);
+      if (patch.holat === 'Yopildi' && prev.holat !== 'Yopildi') vac.yopilgan = new Date().toISOString();
+    }
+    if (patch.masul !== undefined) { vac.masul = patch.masul; vac.masul_matn = patch.masul ? HRG.userName(patch.masul) : ''; }
+    if (patch.hr_izohi !== undefined) vac.hr_izohi = patch.hr_izohi;
+    HRG.data.touch(); renderTable();
+    return HRG.mutate('vacancies.update', Object.assign({ id: v.id }, patch)).then(function (n) {
+      HRG.data.upsert('vacancies', n); renderTable(); HRG.toast(label || 'Saqlandi'); return n;
+    }, function (e) { Object.assign(vac, prev); HRG.data.touch(); renderTable(); HRG.toast(e.message, 'err'); throw e; });
   }
 
   function filtered() {
@@ -83,8 +93,8 @@
     var ms = HRG.select([{ value: '', label: '—' }].concat(HRG.state.boot.users.map(function (u) { return { value: u.login, label: u.ism }; })), v.masul, { id: 'vd-m' });
     var note = h('textarea', { rows: 3, maxlength: 2000 }); note.value = v.hr_izohi || '';
     var save = HRG.btn('Saqlash', 'primary', function () {
-      save.disabled = true;
-      update(v, { holat: hs.value, masul: ms.value, hr_izohi: note.value }).then(function (n) { save.disabled = false; renderTable(); dr.close(); }, function () { save.disabled = false; });
+      update(v, { holat: hs.value, masul: ms.value, hr_izohi: note.value }).catch(noop);
+      dr.close();
     });
     dr.body.appendChild(h('div', { class: 'box-hr' }, h('h4', { text: 'HR boshqaruvi' }), h('div', { class: 'form-grid' }, HRG.field('Holat', hs), HRG.field("Mas'ul HR", ms), HRG.field('HR izohi', note, { wide: true })), h('p', { class: 'muted', text: "Faqat shu 3 ta maydon So'rovlar jadvaliga yoziladi." })));
     dr.body.appendChild(h('h4', { class: 'sec-sm', text: "So'rov tafsilotlari" }));
@@ -102,7 +112,7 @@
   }
 
   HRG.views.vakansiyalar = {
-    refresh: function () { HRG.data.get('vacancies', true).then(function (l) { vacs = l; renderTable(); }); },
+    refresh: function () { vacs = HRG.data.list('vacancies'); renderTable(); },
     render: function (root, tok) {
       root.appendChild(HRG.pageHead('Vakansiyalar', "Filial menejerlari yuborgan so'rovlar (Google Sheets: «So'rovlar»)"));
       var bar = h('div', { class: 'filters' });

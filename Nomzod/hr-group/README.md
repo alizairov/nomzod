@@ -12,7 +12,7 @@ hr-group/
   app.css           uslublar (Onest shrifti, Savod #047A3A, Avto Akbar #216BF4)
   config.js         endpoint (Apps Script web app URL)
   logos/            ikkala logotip
-  js/               util, api, mock (demo), charts, app, overview, kanban, vacancies, work, dashboard, settings
+  js/               util, api, mock (demo), store (ombor va sinxronlash), charts, app, overview, kanban, vacancies, work, dashboard, settings
   apps-script/HRGroup.gs   backend (bitta mustaqil Apps Script loyihasi)
   README.md
 ```
@@ -54,8 +54,19 @@ Barcha ruxsatlar serverda tekshiriladi, interfeysda esa mos tugmalar yashiriladi
 - Xodimning ish holati (Faol/Ta'tilda/Dekretda/Ishdan ketgan) «Xodim holatlari» varag'ida, telefon bo'yicha saqlanadi.
 - Foydalanuvchi kiritgan matn sahifaga xavfsiz (textContent) chiqariladi.
 
+## Tezlik
+Platforma tez ishlashi uchun bir nechta kesh qatlami bor. Bilib qo'yish kerak bo'lgan narsalar:
+- **Bitta so'rov bilan yuklash.** Kirgandan keyin brauzer `sync` amali orqali hamma ma'lumotni (nomzodlar, vakansiyalar, vazifalar, xodimlar) bir martada oladi. Bo'limlar orasida o'tish endi so'rovsiz, bir zumda.
+- **Tezkor ochilish.** Oxirgi yuklangan ma'lumot brauzerning `localStorage`'ida saqlanadi (faqat shu foydalanuvchi uchun, chiqishda va sessiya tugaganda o'chiriladi). Sahifa qayta ochilganda avval shu nusxa ko'rinadi, fonda yangisi yuklanadi. Umumiy kompyuterda ishlaganda albatta «Chiqish» tugmasini bosing.
+- **Fonda yangilanish.** Oyna qayta faollashganda (oxirgi yangilanishdan 60 soniya o'tgan bo'lsa) va ochiq turganda har 3 daqiqada ma'lumot o'zi yangilanadi. Yuqori paneldagi yozuv («Yangilanmoqda…» / «Yangilandi 14:32») holatni ko'rsatadi.
+- **Saqlash amallari kutdirmaydi.** Kartani sudrash, holat/mas'ul o'zgartirish, vazifa yoki nomzodni saqlash ekranda darhol ko'rinadi, server bilan almashinuv fonda ketadi. Xato bo'lsa o'zgarish qaytariladi va xabar chiqadi.
+- **Server keshi (Apps Script).** Platforma jadvallari (nomzodlar, vazifalar, tarix, foydalanuvchilar…) 6 soatgacha keshda turadi va har bir yozuvda avtomatik yangilanadi. **Tashqi jadvallar (So'rovlar, Xodimlar, Sozlamalar) keshi 2 daqiqa**: forma orqali yangi so'rov yoki xodim anketasi tushsa, platformada **2 daqiqagacha kechikib** ko'rinishi mumkin.
+- **«Yangilash» tugmasi** (yuqori panelda) keshni chetlab o'tib, hamma ma'lumotni jadvallardan qayta o'qiydi. Jadvalni to'g'ridan-to'g'ri qo'lda tahrirlagan bo'lsangiz ham shu tugmani bosing.
+- Foydalanuvchini o'chirish yoki rolini o'zgartirish (Sozlamalar sahifasida) darhol kuchga kiradi. Foydalanuvchilar jadvalini qo'lda tahrirlasangiz, sessiya kamida 15 daqiqada bir marta jadval bilan solishtiriladi.
+- Kod yangilanganda (Deploy > Manage deployments > New version) kesh kalitlari o'zgarmagani uchun alohida tozalash shart emas. Muammo bo'lsa «Yangilash» tugmasi yetarli.
+
 ## Demo rejimi
-`/hr-group/?demo=1` — brauzer ichidagi soxta backend (60 xodim, 8 so'rov, 35 nomzod, 10 vazifa). Rolni tanlab kirasiz, parol shart emas. Hech narsa saqlanmaydi, sahifa yangilansa ma'lumotlar tiklanadi. `endpoint` bo'sh bo'lsa, oddiy sahifa «Tizim hali ulanmagan» deb ko'rsatadi.
+`/hr-group/?demo=1` — brauzer ichidagi soxta backend (60 xodim, 8 so'rov, 35 nomzod, 10 vazifa). Rolni tanlab kirasiz, parol shart emas. Hech narsa saqlanmaydi, sahifa yangilansa ma'lumotlar tiklanadi. Demo Apps Script kechikishini taqlid qiladi (har bir so'rov ~1,5 soniya; `&lat=100` bilan o'zgartiriladi), shuning uchun tezkor (optimistik) ishlash ko'rinib turadi. `endpoint` bo'sh bo'lsa, oddiy sahifa «Tizim hali ulanmagan» deb ko'rsatadi.
 
 ## PDF eksport
 Dashboard sahifalarida «PDF yuklab olish» (A4, ikkala logotip, filtrlar, sana, kim eksport qilgani; diagramma kartalari sahifa chegarasida kesilmaydi). html2pdf.js cdnjs'dan bosilganda yuklanadi; yuklanmasa, brauzerning chop etish oynasi ochiladi (PDF sifatida saqlash mumkin).

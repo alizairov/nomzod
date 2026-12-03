@@ -25,19 +25,7 @@
   };
   function applyBrand() { var c = HRG.state.company; if (c === 'all') document.body.removeAttribute('data-brand'); else document.body.setAttribute('data-brand', c); }
 
-  /* ---------- Ma'lumotlar keshi ---------- */
-  var ACT = { employees: 'employees.list', vacancies: 'vacancies.list', candidates: 'candidates.list', tasks: 'tasks.list', events: 'candidates.events' };
-  var cache = {};
-  HRG.data = {
-    get: function (name, force) {
-      if (!force && cache[name]) return cache[name];
-      var p = HRG.api(ACT[name]).then(function (d) { return d; }, function (e) { delete cache[name]; throw e; });
-      cache[name] = p; return p;
-    },
-    set: function (name, val) { cache[name] = Promise.resolve(val); },
-    invalidate: function (name) { if (name) delete cache[name]; else cache = {}; },
-    all: function (names) { return Promise.all(names.map(function (n) { return HRG.data.get(n); })); }
-  };
+  /* ---------- Ma'lumotlar ombori: js/store.js (HRG.data, HRG.sync, HRG.mutate) ---------- */
 
   /* ---------- Ikonlar ---------- */
   var ICONS = {
@@ -112,8 +100,8 @@
       var l = roleSel ? roleSel.value : login.value.trim(), p = roleSel ? 'demo' : pass.value;
       if (!l || !p) { err.textContent = 'Login va parolni kiriting.'; return; }
       btn.disabled = true; btn.textContent = 'Kirilmoqda…';
-      HRG.api('login', { login: l, parol: p }).then(function (r) {
-        HRG.store.set('last_login', roleSel ? '' : l); HRG.setSession(r.token, r.user); start();
+      HRG.api('login', { login: l, parol: p, sync: true }).then(function (r) {
+        HRG.store.set('last_login', roleSel ? '' : l); HRG.data.reset(); HRG.setSession(r.token, r.user); start(r);
       }, function (ex) { err.textContent = ex.message || 'Xatolik'; btn.disabled = false; btn.textContent = 'Kirish'; if (pass) { pass.value = ''; pass.focus(); } });
     } },
       h('h2', { text: 'Tizimga kirish' }),
@@ -154,28 +142,42 @@
     var top = h('header', { class: 'top' },
       h('button', { class: 'icon-btn menu-btn', type: 'button', 'aria-label': 'Menyuni ochish', onclick: function () { side.classList.toggle('open'); document.body.classList.toggle('nav-open'); } }, HRG.icon('menu', 22)),
       sw, h('div', { class: 'grow' }),
+      h('div', { class: 'sync', id: 'sync-ind', role: 'status', 'aria-live': 'polite' }, h('i', { class: 'spin', 'aria-hidden': 'true' }), h('span', { class: 'sync-t hide-sm' })),
+      h('button', { class: 'btn ghost sm', id: 'sync-btn', type: 'button', title: "Ma'lumotlarni serverdan qayta yuklash", 'aria-label': 'Yangilash', onclick: function () { HRG.sync({ force: true, toast: true }).then(function () { HRG.toast('Yangilandi'); }, function () { }); } }, h('span', { 'aria-hidden': 'true', text: '↻' }), h('span', { class: 'hide-sm', text: ' Yangilash' })),
       h('div', { class: 'user' }, h('span', { class: 'avatar', text: HRG.initials(u.ism) }), h('div', { class: 'user-t' }, h('b', { text: u.ism }), h('span', { text: HRG.ROLES[u.rol] || u.rol }))),
       h('button', { class: 'btn ghost sm', type: 'button', onclick: logout }, HRG.icon('out', 16), h('span', { class: 'hide-sm', text: ' Chiqish' })));
     app.appendChild(h('div', { class: 'shell' }, side, h('div', { class: 'main' }, HRG.demo ? h('div', { class: 'demo-bar', text: "Demo rejimi — ma'lumotlar xayoliy va saqlanmaydi" }) : null, top, h('main', { id: 'view', tabindex: '-1' })),
       h('div', { class: 'nav-back', onclick: function () { side.classList.remove('open'); document.body.classList.remove('nav-open'); } })));
-    syncSwitcher(); applyBrand();
+    syncSwitcher(); applyBrand(); HRG.syncUI();
   }
+  HRG.rebuildShell = function () { buildShell(); HRG.go(); };
   function logout() {
-    HRG.api('logout').catch(function () { }).then(function () { HRG.setSession('', null); HRG.data.invalidate(); showLogin(); });
+    HRG.api('logout').catch(function () { });     // token so'rov yuborilishi bilanoq olingan; javobni kutmaymiz
+    HRG.setSession('', null); HRG.data.reset(); HRG.closeDrawer(); showLogin();
   }
   HRG.onUnauth = function () {
     if (!HRG.session.user && !document.getElementById('view')) return;
-    HRG.setSession('', null); HRG.data.invalidate(); HRG.closeDrawer(); showLogin('Sessiya tugagan. Qaytadan kiring.');
+    HRG.setSession('', null); HRG.data.reset(); HRG.closeDrawer(); showLogin('Sessiya tugagan. Qaytadan kiring.');
   };
 
   /* ---------- Ishga tushirish ---------- */
-  function start() {
-    var app = document.getElementById('app'); HRG.clear(app); app.appendChild(h('div', { class: 'boot' }, HRG.skeleton(3)));
-    HRG.api('bootstrap').then(function (b) {
-      HRG.state.boot = b; HRG.session.user = b.user; HRG.data.invalidate();
-      buildShell();
-      if (!location.hash) location.hash = '#/bosh'; else HRG.go();
-    }, function (e) {
+  function enter() {
+    buildShell();
+    if (!location.hash) location.hash = '#/bosh'; else HRG.go();
+    HRG.startBackground();
+  }
+  // r — login javobi ({user, sync}); bo'lmasa mavjud token bilan sahifa ochilgan.
+  function start(r) {
+    var app = document.getElementById('app');
+    if (r && r.sync) { HRG.data.apply(r.sync); enter(); return; }          // kirish javobida hamma narsa bor: qo'shimcha so'rov yo'q
+    var snap = !r && HRG.snapshot.load();
+    if (snap) {                                                             // oldingi suratdan darhol chizamiz, fonda yangilaymiz
+      HRG.data.hydrate(snap); enter();
+      HRG.sync().catch(function () { });
+      return;
+    }
+    HRG.clear(app); app.appendChild(h('div', { class: 'boot' }, HRG.skeleton(3)));
+    HRG.sync().then(enter, function (e) {
       HRG.setSession('', null);
       if (e.code === 'UNAUTH') showLogin(''); else showLogin(e.message);
     });

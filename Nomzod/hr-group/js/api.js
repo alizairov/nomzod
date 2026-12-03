@@ -35,6 +35,6 @@
 
   HRG.setSession = function (token, user) {
     HRG.session.token = token || ''; HRG.session.user = user || null;
-    if (token) HRG.store.set(TKEY, token); else HRG.store.del(TKEY);
+    if (token) HRG.store.set(TKEY, token); else { HRG.store.del(TKEY); if (HRG.snapshot) HRG.snapshot.clear(); }
   };
 })();

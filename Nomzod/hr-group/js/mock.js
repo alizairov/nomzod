@@ -172,7 +172,7 @@
   /* ---------- Amallar ---------- */
   function fail(code, msg) { var e = new Error(msg); e.code = code; throw e; }
   var HRADM = ['admin', 'hr'], ALL = ['admin', 'hr', 'rekruter'], ADM = ['admin'];
-  var ROLE = { login: null, logout: ALL, me: ALL, bootstrap: ALL, 'candidates.list': ALL, 'candidates.save': ALL, 'candidates.move': ALL, 'candidates.addNote': ALL, 'candidates.history': ALL, 'candidates.events': ALL, 'candidates.archive': ALL, 'candidates.delete': HRADM, 'vacancies.list': ALL, 'vacancies.update': ALL, 'employees.list': HRADM, 'employees.updateStatus': HRADM, 'tasks.list': ALL, 'tasks.save': ALL, 'tasks.move': ALL, 'tasks.delete': ALL, 'users.list': ADM, 'users.add': ADM, 'users.resetPassword': ADM, 'users.update': ADM, 'journal.list': ADM };
+  var ROLE = { login: null, logout: ALL, me: ALL, bootstrap: ALL, sync: ALL, 'candidates.list': ALL, 'candidates.save': ALL, 'candidates.move': ALL, 'candidates.addNote': ALL, 'candidates.history': ALL, 'candidates.events': ALL, 'candidates.archive': ALL, 'candidates.delete': HRADM, 'vacancies.list': ALL, 'vacancies.update': ALL, 'employees.list': HRADM, 'employees.updateStatus': HRADM, 'tasks.list': ALL, 'tasks.save': ALL, 'tasks.move': ALL, 'tasks.delete': ALL, 'users.list': ADM, 'users.add': ADM, 'users.resetPassword': ADM, 'users.update': ADM, 'journal.list': ADM };
   var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
   var nowIso = function () { return new Date().toISOString(); };
   var pubU = function (u) { return { login: u.login, ism: u.ism, rol: u.rol, faol: u.faol, yaratilgan: u.yaratilgan, oxirgi_kirish: u.oxirgi_kirish }; };
@@ -194,7 +194,9 @@
       if (!user) fail('BAD_LOGIN', "Demo: login topilmadi (ali, hr, dilshod yoki rekruter).");
       if (!user.faol) fail('INACTIVE', 'Hisob faol emas. Administratorga murojaat qiling.');
       user.oxirgi_kirish = nowIso(); logA(user, 'login', '');
-      return { token: 'demo-' + user.login, user: pubU(user) };
+      var out = { token: 'demo-' + user.login, user: pubU(user) };
+      if (p.sync === true) out.sync = H.sync(user, p);
+      return out;
     },
     logout: function () { return true; },
     me: function (u) { return { user: pubU(u) }; },
@@ -205,6 +207,12 @@
         users: S.users.filter(function (x) { return x.faol; }).map(function (x) { return { login: x.login, ism: x.ism, rol: x.rol }; })
       };
       if (u.rol === 'admin') o.links = [{ name: 'Xodimlar anketasi', url: '#demo' }, { name: "Vakansiya so'rovlari", url: '#demo' }, { name: 'HR Group platformasi', url: '#demo' }];
+      return o;
+    },
+    // Bitta so'rovda hamma narsa (server aSync_ bilan bir xil shakl; rekruter xodimlarni olmaydi)
+    sync: function (u) {
+      var o = { serverTime: nowIso(), bootstrap: H.bootstrap(u), candidates: H['candidates.list'](u), events: H['candidates.events'](u), vacancies: H['vacancies.list'](u), tasks: H['tasks.list'](u) };
+      if (HRADM.indexOf(u.rol) >= 0) o.employees = H['employees.list'](u);
       return o;
     },
     'candidates.list': function () { return clone(S.cands); },
@@ -236,9 +244,10 @@
       c = Object.assign({ id: 'N-' + String(++S.seq.cand).padStart(4, '0'), yaratilgan: nowIso(), yangilangan: nowIso(), bosqich: stage, arxiv: false, ishga_chiqish_sana: '', bosqich_vaqt: nowIso() }, f);
       var col = S.cands.filter(function (x) { return x.bosqich === stage && !x.arxiv; }); c.tartib = col.length + 1;
       S.cands.push(c);
-      S.hist.push({ vaqt: nowIso(), nomzod_id: c.id, login: u.login, tur: 'yaratildi', dan: '', ga: stage, matn: '' });
+      var ev0 = { vaqt: nowIso(), nomzod_id: c.id, login: u.login, tur: 'yaratildi', dan: '', ga: stage, matn: '' };
+      S.hist.push(ev0);
       logA(u, 'candidates.save', c.id + ' ' + fio + ' (yangi)');
-      return clone(c);
+      var res0 = clone(c); res0.events = [clone(ev0)]; return res0;
     },
     'candidates.move': function (u, p) {
       if (!stageOk(p.bosqich)) fail('BAD_REQUEST', "Bosqich noto'g'ri.");
@@ -250,16 +259,21 @@
       c.yangilangan = nowIso();
       var col = S.cands.filter(function (x) { return x.bosqich === to && !x.arxiv && x !== c; }).sort(function (a, b) { return a.tartib - b.tartib; });
       var idx = p.tartib == null ? col.length : Math.max(0, Math.min(col.length, Math.floor(p.tartib)));
+      var before = {}; col.forEach(function (x) { before[x.id] = x.tartib; });
       col.splice(idx, 0, c); col.forEach(function (x, i) { x.tartib = i + 1; });
+      var evs = [];
       if (changed) {
-        S.hist.push({ vaqt: nowIso(), nomzod_id: c.id, login: u.login, tur: 'bosqich', dan: from, ga: to, matn: to === 'rad' ? reason : (to === 'qabul' ? 'Ishga chiqish: ' + p.ishga_chiqish_sana : '') });
+        var ev1 = { vaqt: nowIso(), nomzod_id: c.id, login: u.login, tur: 'bosqich', dan: from, ga: to, matn: to === 'rad' ? reason : (to === 'qabul' ? 'Ishga chiqish: ' + p.ishga_chiqish_sana : '') };
+        S.hist.push(ev1); evs.push(clone(ev1));
         logA(u, 'candidates.move', c.id + ': ' + from + ' -> ' + to);
       }
-      return clone(c);
+      var mv = clone(c); mv.events = evs;
+      mv.changed = col.filter(function (x) { return x !== c && before[x.id] !== x.tartib; }).map(clone);
+      return mv;
     },
     'candidates.addNote': function (u, p) {
       var m = String(p.matn || '').trim(); if (!m) fail('BAD_REQUEST', "Izoh bo'sh.");
-      S.hist.push({ vaqt: nowIso(), nomzod_id: p.id, login: u.login, tur: 'izoh', dan: '', ga: '', matn: m }); return true;
+      var evn = { vaqt: nowIso(), nomzod_id: p.id, login: u.login, tur: 'izoh', dan: '', ga: '', matn: m }; S.hist.push(evn); return clone(evn);
     },
     'candidates.history': function (u, p) { return clone(S.hist.filter(function (h) { return h.nomzod_id === p.id; }).sort(function (a, b) { return a.vaqt < b.vaqt ? 1 : -1; })); },
     'candidates.events': function () { return clone(S.hist.filter(function (h) { return h.tur === 'bosqich' || h.tur === 'yaratildi'; })); },
@@ -287,7 +301,7 @@
       if (p.ish_holati === 'Ishdan ketgan' && !p.ketgan_sana) fail('BAD_REQUEST', 'Ketgan sanani kiriting.');
       e.ish_holati = p.ish_holati; e.ketgan_sana = p.ish_holati === 'Ishdan ketgan' ? p.ketgan_sana : ''; e.sabab = p.sabab || ''; e.hr_izohi = p.hr_izohi || '';
       logA(u, 'employees.updateStatus', e.key + ' -> ' + e.ish_holati);
-      return { key: e.key, ish_holati: e.ish_holati, ketgan_sana: e.ketgan_sana, sabab: e.sabab, hr_izohi: e.hr_izohi };
+      return clone(e);                      // to'liq xodim yozuvi (eski 5 maydon ham ichida)
     },
     'tasks.list': function (u) { return clone(S.tasks.filter(function (t) { return taskVisible(u, t); })); },
     'tasks.save': function (u, p) {
@@ -306,8 +320,10 @@
       t.holat = p.holat;
       var col = S.tasks.filter(function (x) { return x.holat === p.holat && x !== t; }).sort(function (a, b) { return a.tartib - b.tartib; });
       var idx = p.tartib == null ? col.length : Math.max(0, Math.min(col.length, Math.floor(p.tartib)));
+      var before = {}; col.forEach(function (x) { before[x.id] = x.tartib; });
       col.splice(idx, 0, t); col.forEach(function (x, i) { x.tartib = i + 1; });
-      return clone(t);
+      var mv = clone(t); mv.changed = col.filter(function (x) { return x !== t && before[x.id] !== x.tartib && taskVisible(u, x); }).map(clone);
+      return mv;
     },
     'tasks.delete': function (u, p) {
       var t = S.tasks.filter(function (x) { return x.id === p.id; })[0]; if (!t) fail('NOT_FOUND', 'Vazifa topilmadi.');
@@ -334,8 +350,12 @@
     'journal.list': function (u, p) { return clone(S.log.slice(-(p.limit || 200)).reverse()); }
   };
 
+  // Apps Script kechikishini taqlid qiladi (~1.5 s). ?lat=NNN bilan o'zgartiriladi (testlar uchun).
+  var latM = /[?&]lat=(\d+)/.exec(location.search), LAT = latM ? +latM[1] : 1500;
   HRG.mock = {
+    latency: LAT, calls: [],
     call: function (action, payload, token) {
+      HRG.mock.calls.push({ action: action, force: !!(payload && payload.force), at: Math.round(performance.now()) });
       return new Promise(function (res, rej) {
         setTimeout(function () {
           try {
@@ -349,7 +369,7 @@
             }
             res(H[action](user, payload || {}));
           } catch (e) { rej(e); }
-        }, 90);
+        }, LAT);
       });
     }
   };
