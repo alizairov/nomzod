@@ -96,7 +96,7 @@ function doGet() {
 // Kiruvchi ma'lumotni tekshiradi va jadval formatiga keltiradi
 function parse_(p) {
   var s = function (k, max) { return String(p[k] || '').replace(/\s+/g, ' ').trim().slice(0, max || 200); };
-  var fullName = s('fullName', 120), gender = s('gender', 10), company = s('company', 60);
+  var fullName = s('fullName', 120), gender = s('gender', 10), company = s('company', 120);
   var branch = s('branch', 120), branchOther = s('branchOther', 120), dep = s('department', 120), pos = s('position', 120);
   var digits = String(p.phone || '').replace(/\D/g, '');
   if (digits.indexOf('998') === 0) digits = digits.slice(3);
@@ -115,7 +115,9 @@ function parse_(p) {
   if (!bd) return { error: "Tug'ilgan sana noto'g'ri" };
   if (digits.length !== 9) return { error: 'Telefon noto\'g\'ri' };
   if (tg && !/^[A-Za-z0-9_]{5,32}$/.test(tg)) return { error: 'Telegram noto\'g\'ri' };
-  if (COMPANIES.indexOf(company) < 0) return { error: 'Kompaniya noto\'g\'ri' };
+  var coList = company.split(',').map(function (x) { return x.trim(); }).filter(String);
+  if (!coList.length || coList.some(function (x) { return COMPANIES.indexOf(x) < 0; })) return { error: 'Kompaniya noto\'g\'ri' };
+  company = coList.join(', ');
   if (!branch) return { error: 'Filial kiritilmagan' };
   if (branch === OTHER_BRANCH && !branchOther) return { error: 'Filial nomi kiritilmagan' };
   if (!dep || !pos) return { error: "Bo'lim yoki lavozim kiritilmagan" };

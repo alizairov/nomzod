@@ -8,7 +8,7 @@
     'IBN SINO filiali', 'YUNUSOBOD filiali', 'KADISHEVA filiali', 'TTZ filiali',
     "Yunusobod tumani Bog'ishamol filiali", 'OHUNBOBOYEV filiali', 'SERGELI filiali', "KO'KCHA filiali",
     'CHILONZOR 19 filiali', 'QORAQAMISH filiali', 'QATORTOL BOZOR filiali', 'RISIVIY filiali', 'ANGREN filiali',
-    'Chorsu filiali (IYMAN)', 'Chorsu filiali (AZHAR)', 'Bosh ofis', "Boshqa (o'zim yozaman)"
+    'Chorsu filiali (IYMAN)', 'Chorsu filiali (AZHAR)', 'Chorsu filiali (TABAYYUN)', 'Bosh ofis', "Boshqa (o'zim yozaman)"
   ];
   var OTHER = BRANCHES[BRANCHES.length - 1];
   var DAYS = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'];
@@ -51,7 +51,7 @@
 
   /* ===== brend mavzusi: ?k=savod | ?k=avtoakbar ===== */
   var KP = KPARAM[(new URLSearchParams(location.search).get('k') || '').toLowerCase().replace(/[^a-z]/g, '')] || '';
-  if (KP) S.company = KP;
+  if (KP && S.company.split(', ').indexOf(KP) < 0) S.company = KP;
   function paintBrand() {
     var b = BRAND[S.company];
     if (b) doc.body.setAttribute('data-brand', b); else doc.body.removeAttribute('data-brand');
@@ -85,7 +85,17 @@
   });
   Array.prototype.forEach.call(form.querySelectorAll('input[type=radio]'), function (r) {
     r.checked = S[r.name] === r.value;
-    r.addEventListener('change', function () { S[r.name] = r.value; setErr(r.name, ''); if (r.name === 'company') paintBrand(); save(); });
+    r.addEventListener('change', function () { S[r.name] = r.value; setErr(r.name, ''); save(); });
+  });
+  /* kompaniya: bir yoki ikkala kompaniya belgilanishi mumkin (S.company = "A, B") */
+  var coBoxes = form.querySelectorAll('input[name=company]');
+  function paintCo() { Array.prototype.forEach.call(coBoxes, function (c) { c.checked = S.company.split(', ').indexOf(c.value) >= 0; }); }
+  paintCo();
+  Array.prototype.forEach.call(coBoxes, function (c) {
+    c.addEventListener('change', function () {
+      S.company = Array.prototype.filter.call(coBoxes, function (x) { return x.checked; }).map(function (x) { return x.value; }).join(', ');
+      setErr('company', ''); paintBrand(); save();
+    });
   });
 
   /* telefon: +998 prefiksi qat'iy, niqob "90 123 45 67" */
@@ -448,6 +458,7 @@
     Object.keys(TP).forEach(function (k) { TP[k].set(''); });
     paintFlex(); consent.checked = false; paintDays();
     Array.prototype.forEach.call(form.querySelectorAll('input[type=radio]'), function (r) { r.checked = S[r.name] === r.value; });
+    paintCo(); paintBrand();
     paintBrand();
     $('xd-done').hidden = true; form.hidden = false;
     go(1);
