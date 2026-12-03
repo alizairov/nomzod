@@ -19,6 +19,18 @@ Bir sahifali statik sayt (HTML/CSS/JS, build kerak emas).
 
 `formEndpoint` bo'sh bo'lsa, forma demo rejimida ishlaydi (hech narsa yuborilmaydi).
 
+## Xodimlar anketasi (/xodim/)
+Savod va Avto Akbar xodimlari bazasi uchun alohida sahifa: https://nmzd.uz/xodim/ (saytning menyusiga qo'shilmagan, qidiruvdan yopiq). Fayllar: `xodim/index.html`, `assets/xodim.css`, `assets/xodim.js`, `apps-script/Xodimlar.gs`. Filiallar ro'yxati `assets/xodim.js` boshidagi `BRANCHES` massivida.
+1. Yangi Google Sheet yarating: Extensions > Apps Script.
+2. `apps-script/Xodimlar.gs` mazmunini qo'ying va saqlang (skript jadvalga bog'langan, ID kerak emas).
+3. `setup` funksiyasini bir marta Run qiling (ruxsat bering): "Xodimlar" varag'i sarlavhalar va Holat ro'yxati bilan tayyor bo'ladi. Keyin jadvalda "HR baza" > "Jadvalni sozlash" menyusi ham bor.
+4. (Ixtiyoriy, Telegram uchun) Script Properties: `TELEGRAM_TOKEN` va `CHAT_ID`.
+5. Deploy > New deployment > Web app. Execute as: Me; Who has access: **Anyone**.
+6. Olingan URL ni `assets/config.js` dagi `xodimEndpoint` ga yozing.
+7. Kod o'zgarsa, qayta deploy qiling (New version).
+
+`xodimEndpoint` bo'sh bo'lsa, forma "Forma hali ulanmagan" xabarini ko'rsatadi va hech narsa yubormaydi. Bir xil telefon qayta yuborilsa, jadvaldagi qator yangilanadi (Holat: "Yangilandi").
+
 ## nmzd.uz ni ulash (GitHub Pages)
 1. Repozitoriy Settings > Pages da branch'ni tanlang.
 2. Domen provayderida: `nmzd.uz` uchun A yozuvlar (185.199.108.153, 185.199.109.153, 185.199.110.153, 185.199.111.153) yoki `www` uchun CNAME `<username>.github.io`.
