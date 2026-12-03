@@ -18,6 +18,13 @@ const HEADERS = [
   "Suhbatda qatnashadi", "Izoh", "Holat", "Mas'ul HR", "Qolgan kun", "HR izohi"
 ];
 // Sarlavha nomi -> 1-asosli ustun raqami
+// Jadval: skript jadvalga bog'langan bo'lsa o'sha jadval, aks holda shu ID bo'yicha ochiladi.
+// Boshqa jadvalga ko'chirilsa, shu ID ni yangilang (jadval havolasidagi /d/ dan keyingi qism).
+const SPREADSHEET_ID = "1tDLOX7l9OlblMeEhbXza3wdqvO1rCDhwlqHPe0d9QlM";
+function ss_() {
+  return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SPREADSHEET_ID);
+}
+
 function col_(name) {
   const i = HEADERS.indexOf(name);
   if (i < 0) throw new Error("Ustun topilmadi: " + name);
@@ -75,7 +82,7 @@ const DEFAULTS = {
 // 1) SOZLASH (bir marta qo'lda ishga tushiriladi)
 // ============================================================
 function setup() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = ss_();
   if (!ss) throw new Error("Skript jadvalga bog'lanmagan. Jadvaldan: Kengaytmalar > Apps Script orqali oching.");
   ss.setSpreadsheetTimeZone(TZ_DEFAULT);
   setupRequests_(ss);
@@ -200,7 +207,7 @@ function doGet(e) {
 
 // Sozlamalar varag'idan ro'yxatlarni o'qiydi
 function readConfig_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = ss_();
   const sh = ss.getSheetByName(SHEET_SETTINGS);
   if (!sh || sh.getLastRow() < 2) return JSON.parse(JSON.stringify(DEFAULTS));
   const vals = sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues();
@@ -240,7 +247,7 @@ function doPost(e) {
     // Honeypot: botlar to'ldiradi, odamlar ko'rmaydi. Jim "muvaffaqiyat" qaytaramiz, yozmaymiz.
     if (str_(data.website)) return json_({ ok: true, id: "VS-0000" });
 
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const ss = ss_();
     const tz = ss.getSpreadsheetTimeZone();
     const v = validate_(data, readConfig_(), tz);
     if (v.error) return json_({ ok: false, error: v.error });
@@ -447,7 +454,7 @@ function testTelegram() {
   if (!props.getProperty("TG_BOT_TOKEN") || !props.getProperty("TG_CHAT_ID")) {
     throw new Error("TG_BOT_TOKEN va TG_CHAT_ID Script properties'da kiritilmagan (README, 6-qadam).");
   }
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = ss_();
   const tz = ss.getSpreadsheetTimeZone();
   const demo = {
     companyName: "Savod o'quv markazi", branch: "Filial 1", position: "Test lavozim", headcount: 1,
