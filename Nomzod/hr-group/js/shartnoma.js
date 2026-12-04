@@ -165,7 +165,7 @@
   function chip(text, cls) { return h('span', { class: 'ly-chip ' + (cls || ''), text: text }); }
   function itemRow(it, st) {
     var done = isDone(it), late = overdue(it, st), jar = it.holat === 'jarayonda';
-    var cb = h('input', { type: 'checkbox', checked: done ? true : null, 'aria-label': 'Bajarildi: ' + it.raqam + ' ' + it.ish, disabled: isTmp(it) ? true : null, onchange: function (e) { toggle(it, e.target.checked); } });
+    var cb = h('input', { type: 'checkbox', checked: done ? true : null, 'aria-label': 'Bajarildi: ' + it.raqam + ' ' + it.ish, disabled: isTmp(it) || !HRG.perm('ly.edit') ? true : null, onchange: function (e) { toggle(it, e.target.checked); } });
     var title = h('div', { class: 'ly-title' }, h('span', { class: 'ly-num', text: it.raqam }), h('b', { text: it.ish }),
       jar ? chip('Jarayonda', 'info') : null, late ? chip("Muddati o'tgan", 'bad') : null, isTmp(it) ? chip('Saqlanmoqda…', '') : null);
     var proof = h('div', { class: 'ly-proof' }, h('span', { class: 'ly-k', text: 'Isbot: ' }), it.isbot || '—',
@@ -180,7 +180,7 @@
         proof,
         it.izoh ? h('p', { class: 'ly-note' }, h('span', { class: 'ly-k', text: 'Izoh: ' }), it.izoh) : null,
         meta.length ? h('p', { class: 'ly-meta muted', text: meta.join('  ·  ') }) : null),
-      h('button', { type: 'button', class: 'btn ghost sm ly-edit', 'aria-label': 'Tahrirlash: ' + it.raqam, onclick: function () { openEdit(it); } }, 'Tahrirlash'));
+      HRG.perm('ly.edit') ? h('button', { type: 'button', class: 'btn ghost sm ly-edit', 'aria-label': 'Tahrirlash: ' + it.raqam, onclick: function () { openEdit(it); } }, 'Tahrirlash') : null);
   }
   function stageCard(st, all, shown) {
     var c = counts(all), full = c.total > 0 && c.done === c.total, range = dateRange(st);
@@ -199,7 +199,7 @@
   }
   function drawBody(root) {
     var all = items(), tot = counts(all), start = startDate();
-    var dateIn = h('input', { type: 'date', value: start, 'aria-label': 'Loyiha boshlangan sana', onchange: function (e) { saveStart(e.target.value); } });
+    var dateIn = h('input', { type: 'date', value: start, disabled: HRG.perm('ly.edit') ? null : true, 'aria-label': 'Loyiha boshlangan sana', onchange: function (e) { saveStart(e.target.value); } });
     root.appendChild(h('div', { class: 'card ly-sum' },
       h('div', { class: 'ly-sum-l' }, h('div', { class: 'ly-big' }, h('b', { text: tot.done + ' / ' + tot.total }), ' bajarildi'),
         h('div', { class: 'ly-pct', text: tot.pct + '%' }), bar(tot.pct, tot.total && tot.done === tot.total ? 'full' : '')),
@@ -253,9 +253,12 @@
   HRG.views.shartnoma = {
     render: function (root, tok) {
       tok0 = tok;
-      var add = HRG.btn("Ish qo'shish", 'primary', function () { openEdit(null); }); add.prepend(HRG.icon('plus', 16));
-      var pdf = HRG.btn('PDF yuklab olish', '', function () { HRG.exportPdf('Shartnoma ishlari', 'shartnoma-ishlari', filterText(), pdfContent(), pdf, { fullTitle: PDF_TITLE, flow: true, avoid: ['tr', '.ly-pdf-sh'] }); });
-      pdf.prepend(HRG.icon('down', 16)); pdf.id = 'pdf-btn';
+      var add = null, pdf = null;
+      if (HRG.perm('ly.edit')) { add = HRG.btn("Ish qo'shish", 'primary', function () { openEdit(null); }); add.prepend(HRG.icon('plus', 16)); }
+      if (HRG.perm('pdf')) {
+        pdf = HRG.btn('PDF yuklab olish', '', function () { HRG.exportPdf('Shartnoma ishlari', 'shartnoma-ishlari', filterText(), pdfContent(), pdf, { fullTitle: PDF_TITLE, flow: true, avoid: ['tr', '.ly-pdf-sh'] }); });
+        pdf.prepend(HRG.icon('down', 16)); pdf.id = 'pdf-btn';
+      }
       root.appendChild(HRG.pageHead('Shartnoma ishlari', "Shartnoma 1-ilovasi: HR bo'limini 90 kunda tashkil etish bo'yicha kelishilgan ishlar", h('div', { class: 'page-actions' }, add, pdf)));
       var bar0 = h('div', { class: 'filters' }), seg = h('div', { class: 'switch', role: 'group', 'aria-label': 'Holat filtri' });
       var btns = [];

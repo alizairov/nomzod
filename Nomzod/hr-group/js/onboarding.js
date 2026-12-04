@@ -3,7 +3,6 @@
 (function () {
   'use strict';
   var HRG = window.HRG, h = HRG.h;
-  var HRADM = ['admin', 'hr'];
   var STAGES = ['Ishga kelishdan oldin', 'Birinchi kun', 'Birinchi hafta', 'Mustaqil ish', 'Sinov yakuni'];
   var MASUL = ['HR', 'Rahbar', 'Mentor', 'Xodim'];
   var YOP = [{ value: 'belgi', label: 'Belgi (xodim yoki mas\'ul belgilaydi)' }, { value: 'test', label: 'Test (xodim topshiradi)' }, { value: 'mentor', label: 'Mentor / rahbar tasdiqlaydi' }];
@@ -55,9 +54,10 @@
     });
   }
   function drawList() {
-    var add = HRG.btn('Yangi onboarding', 'primary', function () { HRG.openOnboardingStart(null, { openAfter: true }); }); add.prepend(HRG.icon('plus', 16));
+    var edit = HRG.perm('ob.edit'), add = null;
+    if (edit) { add = HRG.btn('Yangi onboarding', 'primary', function () { HRG.openOnboardingStart(null, { openAfter: true }); }); add.prepend(HRG.icon('plus', 16)); }
     rootEl.appendChild(HRG.pageHead('Onboarding', "Yangi xodimlarning moslashuv va sinov muddati. Xodim o'z havolasi orqali topshiriqlarni bajaradi.",
-      [add, HRG.btn('Shablonlar', '', function () { OB.sub = 'templates'; draw(); }), HRG.btn('Testlar', '', function () { OB.sub = 'tests'; draw(); })]));
+      edit ? [add, HRG.btn('Shablonlar', '', function () { OB.sub = 'templates'; draw(); }), HRG.btn('Testlar', '', function () { OB.sub = 'tests'; draw(); })] : null));
 
     var inCo = L('obPlans').filter(function (p) { return HRG.coOk(p.kompaniya); });
     var active = inCo.filter(function (p) { return p.holat === 'Jarayonda'; });
@@ -118,7 +118,7 @@
     if (!byId('obPlans', id)) return;
     var dr = HRG.drawer({ title: '', subtitle: '' });
     dr.body.closest('.drawer').classList.add('wide');
-    var fb = { turi: 'mentor', ball: 0, matn: '' }, dec = null;
+    var fb = { turi: 'mentor', ball: 0, matn: '' }, dec = null, EDIT = HRG.perm('ob.edit');
     function plan() { return byId('obPlans', id); }
     function refreshAll() { paint(); redraw(); }
 
@@ -174,7 +174,7 @@
       });
       return h('div', { class: 'box-hr ob-link' }, h('h4', { text: 'Xodim havolasi' }),
         h('p', { class: 'muted', text: off ? 'Hamkorlik tugatilgan: havola faol emas.' : "Bu havolani xodimga yuboring. Kirish (login) shart emas, shuning uchun havolani boshqalarga bermang." }),
-        h('div', { class: 'ob-link-row' }, inp, copy, open), h('div', { class: 'row-gap', style: { 'margin-top': '8px' } }, regen));
+        h('div', { class: 'ob-link-row' }, inp, copy, open), EDIT ? h('div', { class: 'row-gap', style: { 'margin-top': '8px' } }, regen) : null);
     }
     function copyText(text) {
       function fallback() { var t = h('textarea', { style: { position: 'fixed', opacity: '0' } }); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); HRG.toast('Havola nusxalandi'); } catch (e) { HRG.toast("Nusxalab bo'lmadi. Havolani qo'lda belgilab oling.", 'warn'); } t.remove(); }
@@ -183,7 +183,7 @@
 
     function taskRow(t) {
       var T = HRG.today(), done = isDone(t), over = !done && t.muddat && t.muddat < T;
-      var cb = h('input', { type: 'checkbox', checked: done ? true : null, 'aria-label': 'Bajarildi: ' + t.nomi, title: t.yopilish === 'test' && !done ? 'Test xodim tomonidan topshiriladi. Qo\'lda belgilash mumkin.' : null, onchange: function (e) { toggleTask(t.id, e.target.checked); } });
+      var cb = h('input', { type: 'checkbox', checked: done ? true : null, 'aria-label': 'Bajarildi: ' + t.nomi, title: t.yopilish === 'test' && !done ? 'Test xodim tomonidan topshiriladi. Qo\'lda belgilash mumkin.' : null, disabled: EDIT ? null : true, onchange: function (e) { toggleTask(t.id, e.target.checked); } });
       var meta = h('div', { class: 'ob-meta' },
         HRG.badge(t.masul, MASUL_CLS[t.masul] || ''), HRG.badge(YOP_SHORT[t.yopilish] || t.yopilish, ''),
         t.muddat ? h('span', { class: 'due' + (over ? ' bad' : ''), text: 'Muddat: ' + HRG.fmtDate(t.muddat).slice(0, 5) + (over ? ' · kechikkan' : '') }) : null,
@@ -221,10 +221,11 @@
           function (e) { HRG.data.remove('obFeedback', f.id); fb = keep; paint(); HRG.toast(errText(e), 'err'); });
       });
       return h('div', { class: 'hist-box' }, h('h4', { text: 'Fikrlar va baholar' }), items,
-        h('div', { class: 'ob-fb-form' }, h('div', { class: 'form-grid' }, HRG.field('Turi', turi), HRG.field('Baho', stars), HRG.field('Matn', ta, { wide: true })), err, h('div', { class: 'row-end' }, add)));
+        !EDIT ? null : h('div', { class: 'ob-fb-form' }, h('div', { class: 'form-grid' }, HRG.field('Turi', turi), HRG.field('Baho', stars), HRG.field('Matn', ta, { wide: true })), err, h('div', { class: 'row-end' }, add)));
     }
 
     function decisionBox(p) {
+      if (!EDIT) return h('div', { class: 'box-hr', style: { 'margin-top': '18px' } }, h('h4', { text: 'Sinov yakuni qarori' }), h('p', null, HRG.badge(p.holat, PLAN_CLS[p.holat] || '')), p.qaror_izoh ? h('p', { class: 'muted', text: p.qaror_izoh }) : null);
       var sel = HRG.select(DECISIONS, dec.holat, { 'aria-label': 'Qaror', onchange: function (e) { dec.holat = e.target.value; } });
       var ta = h('textarea', { rows: 3, maxlength: 2000, placeholder: 'Qaror izohi (ixtiyoriy)', oninput: function (e) { dec.izoh = e.target.value; } }); ta.value = dec.izoh;
       var save = HRG.btn('Qarorni saqlash', 'primary', function () {
@@ -242,7 +243,7 @@
         h('div', { class: 'form-grid' }, HRG.field('Qaror', sel, { wide: true }), HRG.field('Izoh', ta, { wide: true })), h('div', { class: 'row-end' }, save));
     }
 
-    if (HRG.can(['admin'])) dr.foot.appendChild(HRG.btn("O'chirish", 'danger ghost', function () {
+    if (HRG.perm('ob.delete')) dr.foot.appendChild(HRG.btn("O'chirish", 'danger ghost', function () {
       var p = plan(); if (!p) return;
       HRG.confirm("Onboardingni o'chirish", '«' + p.ism + '» onboarding rejasi, topshiriqlari va fikrlari butunlay o\'chiriladi. Qaytarib bo\'lmaydi.', "O'chirish", true).then(function (ok) {
         if (!ok) return;
@@ -298,7 +299,7 @@
   };
   // Kanban: nomzod «Ishga qabul qilindi» ga o'tkazilgandan keyin (js/kanban.js chaqiradi)
   HRG.afterQabul = function (c) {
-    if (!HRG.can(HRADM) || !c || !L('obTemplates').length) return;
+    if (!HRG.perm('ob.edit') || !c || !L('obTemplates').length) return;
     if (L('obPlans').some(function (p) { return p.nomzod_id === c.id && p.holat === 'Jarayonda'; })) return;
     var vac = c.vakansiya_id ? L('vacancies').filter(function (v) { return v.id === c.vakansiya_id; })[0] : null;
     HRG.openOnboardingStart({ nomzod_id: c.id, ism: c.fio, telefon: c.telefon, kompaniya: (vac && vac.company) || c.kompaniya, lavozim: c.lavozim, boshlanish: c.ishga_chiqish_sana || HRG.today() },

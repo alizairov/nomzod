@@ -92,6 +92,7 @@
   };
   function pdfButton(title, slug, getFilters, getContent) {
     var b = HRG.btn('PDF yuklab olish', '', function () { HRG.exportPdf(title, slug, getFilters(), getContent(), b); }); b.prepend(HRG.icon('down', 16)); b.id = 'pdf-btn';
+    if (!HRG.perm('pdf')) b.hidden = true;   // «pdf» ruxsati yo'q: tugma ko'rinmaydi (kod uning mavjudligiga tayanadi)
     return b;
   }
   function grid() { return h('div', { class: 'charts-grid' }); }

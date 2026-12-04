@@ -50,7 +50,19 @@ Eslatma: skript egasi (Execute as Me) Xodimlar va So'rovlar jadvallariga kirish 
 | Onboardingni o'chirish | + | yo'q | yo'q |
 | Foydalanuvchilar, jurnal, Sozlamalar | + | yo'q | yo'q |
 
-Barcha ruxsatlar serverda tekshiriladi, interfeysda esa mos tugmalar yashiriladi.
+Barcha ruxsatlar serverda tekshiriladi, interfeysda esa mos tugmalar yashiriladi. Yuqoridagi jadval **standart** ruxsatlar; ularni administrator **Huquqlar** sahifasida o'zgartira oladi (quyida).
+
+## Huquqlar (profillar va ruxsatlar)
+Administrator uchun **Tizim > Huquqlar** sahifasi (Sozlamalardan ham ochiladi): ustunlar — profillar (Administrator, HR mutaxassisi, Rekruter va o'zingiz qo'shganlar), qatorlar — ruxsatlar (bo'limlar bo'yicha guruhlangan). Katakchani belgilab **Saqlash** bosiladi.
+- **Administrator** ustuni doim to'liq va qulflangan. **Tizim** qatorlari (Sozlamalar, Jurnal, Huquqlar) faqat administrator uchun.
+- «Tahrirlash», «o'chirish», «hammasini ko'rish», «eksport» ruxsati tegishli «ko'rish»ni ham o'z ichiga oladi (belgilasangiz «ko'rish» o'zi belgilanadi; «ko'rish»ni olib tashlasangiz bog'liqlari ham olinadi). Server ham shu qoidani majburan qo'llaydi.
+- **+ Profil qo'shish** — yangi profil (masalan «Rahbar»); faqat «Bosh sahifa» belgilangan holda boshlanadi. Profil nomini o'zgartirish mumkin (o'rnatilgan HR/Rekruter nomi ham). Qo'shilgan profilni o'chirish uchun unda faol foydalanuvchi bo'lmasligi kerak; o'rnatilgan profillar o'chirilmaydi. Qo'shilgan profillar Sozlamalardagi «Rol» ro'yxatida paydo bo'ladi.
+- **Standartga qaytarish** — HR va Rekruter boshlang'ich ruxsat/nomlariga qaytadi; qo'shilgan profillarda faqat «Bosh sahifa» qoladi.
+- Sozlama «Huquqlar» varag'ida saqlanadi (profil, nomi, ruxsatlar, ...). Varaq **birinchi murojaatda o'zi yaratiladi** (qo'lda sozlash shart emas); bo'sh bo'lsa standart ruxsatlar ishlaydi. Varaqni qo'lda tahrirlamang: kesh (6 soat) eskirgan bo'lishi mumkin, tahrirni Huquqlar sahifasidan qiling.
+- Server ruxsatni **har so'rovda** joriy sozlamadan oladi, shuning uchun o'zgarish saqlangach darhol amal qiladi; foydalanuvchining menyusi esa keyingi yangilanishda (≈1–3 daqiqa yoki «Yangilash») o'zgaradi.
+- Vazifalar: «Barcha xodimlarning vazifalarini ko'rish» (`task.all`) bo'lmasa, foydalanuvchi faqat o'ziga biriktirilgan yoki o'zi yaratgan vazifalarni ko'radi va tahrirlaydi.
+- Eslatma: «Xodimlar statistikasi» (`stat.emp`) diagrammalari xodimlar ma'lumotidan hisoblanadi, shuning uchun bu ruxsat serverdan xodimlar ma'lumotini ham olishga imkon beradi; shaxsiy ma'lumotlarni ko'rsatmaslik uchun `stat.emp`ni faqat ishonchli profillarga bering. Xuddi shunday «Rekruting statistikasi» nomzodlar va vakansiyalar ma'lumotini olishga imkon beradi.
+- Demo (`?demo=1`): hamma amallar brauzer ichida ishlaydi; qo'shgan profil va foydalanuvchilar bilan kirish ekranidan kirib sinab ko'rish mumkin (sahifa yangilansa demo ma'lumot qayta boshlanadi).
 
 ## Xavfsizlik va ma'lumot
 - Parollar tuzlangan SHA-256 bilan saqlanadi, ochiq holda hech qachon yozilmaydi.

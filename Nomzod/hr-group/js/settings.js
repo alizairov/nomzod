@@ -24,7 +24,8 @@
 
   HRG.views.sozlamalar = {
     render: function (root, tok) {
-      root.appendChild(HRG.pageHead('Sozlamalar', 'Foydalanuvchilar, jurnal va ma\'lumot manbalari'));
+      var hq = HRG.btn('Huquqlar', '', function () { HRG.nav('huquqlar'); }); hq.prepend(HRG.icon('shield', 16));
+      root.appendChild(HRG.pageHead('Sozlamalar', 'Foydalanuvchilar, jurnal va ma\'lumot manbalari', hq));
       var uBox = h('div', { class: 'card flush' }, HRG.skeleton(3)), jBox = h('div', { class: 'card flush' }, HRG.skeleton(3));
       var links = (HRG.state.boot.links || []);
       var info = h('section', { class: 'card' }, h('h3', { text: "Ma'lumot manbalari (Google Sheets)" }),

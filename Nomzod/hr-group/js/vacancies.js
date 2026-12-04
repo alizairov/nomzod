@@ -68,6 +68,7 @@
       tr.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target === tr) open(); });
       var hs = holatSelect(v, function (val) { update(v, { holat: val }, 'Holat yangilandi').then(renderTable, noop); });
       var ms = masulSelect(v, function (val) { update(v, { masul: val }, "Mas'ul yangilandi").catch(noop); });
+      if (!HRG.perm('vak.edit')) { hs.disabled = true; ms.disabled = true; }
       tr.appendChild(h('td', { class: 'nowrap' }, h('b', { text: v.id })));
       tr.appendChild(h('td', null, HRG.coDot(v.company), ' ', HRG.CO[v.company] ? HRG.CO[v.company].name : v.kompaniya));
       tr.appendChild(h('td', { text: v.filial }));
@@ -92,17 +93,19 @@
     var hs = HRG.select(HRG.state.boot.vacancyStatuses, v.holat, { id: 'vd-h' });
     var ms = HRG.select([{ value: '', label: '—' }].concat(HRG.state.boot.users.map(function (u) { return { value: u.login, label: u.ism }; })), v.masul, { id: 'vd-m' });
     var note = h('textarea', { rows: 3, maxlength: 2000 }); note.value = v.hr_izohi || '';
-    var save = HRG.btn('Saqlash', 'primary', function () {
+    var canEdit = HRG.perm('vak.edit'), save = HRG.btn('Saqlash', 'primary', function () {
       update(v, { holat: hs.value, masul: ms.value, hr_izohi: note.value }).catch(noop);
       dr.close();
     });
-    dr.body.appendChild(h('div', { class: 'box-hr' }, h('h4', { text: 'HR boshqaruvi' }), h('div', { class: 'form-grid' }, HRG.field('Holat', hs), HRG.field("Mas'ul HR", ms), HRG.field('HR izohi', note, { wide: true })), h('p', { class: 'muted', text: "Faqat shu 3 ta maydon So'rovlar jadvaliga yoziladi." })));
+    if (!canEdit) hs.disabled = ms.disabled = note.disabled = true;
+    else dr.foot.appendChild(save);
+    dr.body.appendChild(h('div', { class: 'box-hr' }, h('h4', { text: 'HR boshqaruvi' }), h('div', { class: 'form-grid' }, HRG.field('Holat', hs), HRG.field("Mas'ul HR", ms), HRG.field('HR izohi', note, { wide: true })), h('p', { class: 'muted', text: canEdit ? "Faqat shu 3 ta maydon So'rovlar jadvaliga yoziladi." : "Sizda vakansiya holatini o'zgartirish huquqi yo'q (faqat ko'rish)." })));
     dr.body.appendChild(h('h4', { class: 'sec-sm', text: "So'rov tafsilotlari" }));
     dr.body.appendChild(dl([['Deadline', HRG.fmtDate(v.deadline) + (v.qolgan_kun != null ? ' (' + (v.qolgan_kun < 0 ? Math.abs(v.qolgan_kun) + ' kun o\'tgan' : v.qolgan_kun + ' kun qoldi') + ')' : '')], ['Soni', v.soni], ['Ustuvorlik', v.ustuvorlik], ['Yuborilgan', HRG.fmtDateTime(v.yuborilgan)], ["So'rovchi", v.sorovchi + (v.sorovchi_lavozimi ? ' (' + v.sorovchi_lavozimi + ')' : '')], ['Sabab', v.sabab], ["Kim o'rniga", v.kim_orniga], ['Bandlik turi', v.bandlik], ['Ish jadvali', v.jadval], ['Maosh', sal], ['Vazifalar', v.vazifalar], ['Tajriba', v.tajriba], ["Ma'lumoti", v.malumot], ['Tillar', v.tillar], ["Qo'shimcha talablar", v.qoshimcha], ['Suhbatda qatnashadi', v.suhbat], ['Izoh', v.izoh]]));
     var list = h('div', { class: 'cand-list' });
-    dr.body.appendChild(h('div', { class: 'hist-box' }, h('div', { class: 'row-between' }, h('h4', { text: 'Bog\'langan nomzodlar' }),
-      HRG.btn("Nomzod qo'shish", 'primary sm', function () { HRG.openCandidate(null, { vakansiya_id: v.id, kompaniya: v.company, filial: v.filial, lavozim: v.vakansiya }); })), list));
-    HRG.data.get('candidates').then(function (cs) {
+    if (HRG.perm('kanban.view')) dr.body.appendChild(h('div', { class: 'hist-box' }, h('div', { class: 'row-between' }, h('h4', { text: 'Bog\'langan nomzodlar' }),
+      HRG.perm('kanban.edit') ? HRG.btn("Nomzod qo'shish", 'primary sm', function () { HRG.openCandidate(null, { vakansiya_id: v.id, kompaniya: v.company, filial: v.filial, lavozim: v.vakansiya }); }) : null), list));
+    if (HRG.perm('kanban.view')) HRG.data.get('candidates').then(function (cs) {
       var mine = cs.filter(function (c) { return c.vakansiya_id === v.id && !c.arxiv; });
       if (!mine.length) { list.appendChild(h('p', { class: 'muted', text: "Hali nomzod bog'lanmagan." })); return; }
       mine.forEach(function (c) {
