@@ -42,7 +42,7 @@
   }
   function openTask(t, preset, errMsg) {
     if (isTmp(t)) { HRG.toast("Vazifa hali saqlanmoqda. Bir ozdan keyin urinib ko'ring.", 'warn'); return; }
-    var boot = HRG.state.boot, isNew = !t, d = t ? JSON.parse(JSON.stringify(t)) : Object.assign({ sarlavha: '', tavsif: '', masul: HRG.user().login, muddat: '', ustuvorlik: 'Oddiy', kompaniya: HRG.state.company !== 'all' ? HRG.state.company : '', bogliq: '', holat: 'qilinadi' }, preset || {});
+    var boot = HRG.state.boot, isNew = !t, ro = !HRG.perm('task.edit'), d = t ? JSON.parse(JSON.stringify(t)) : Object.assign({ sarlavha: '', tavsif: '', masul: HRG.user().login, muddat: '', ustuvorlik: 'Oddiy', kompaniya: HRG.state.company !== 'all' ? HRG.state.company : '', bogliq: '', holat: 'qilinadi' }, preset || {});
     var dr = HRG.drawer({ title: isNew ? 'Yangi vazifa' : 'Vazifa', subtitle: isNew ? '' : d.id });
     var title = h('input', { type: 'text', maxlength: 160, value: d.sarlavha }), desc = h('textarea', { rows: 4, maxlength: 3000 }); desc.value = d.tavsif || '';
     var masul = HRG.select([{ value: '', label: '— tanlanmagan —' }].concat(boot.users.map(function (u) { return { value: u.login, label: u.ism }; })), d.masul);
@@ -53,6 +53,7 @@
     var err = h('div', { class: 'form-err', role: 'alert', text: errMsg || '' });
     dr.body.appendChild(h('div', { class: 'form-grid' }, HRG.field('Sarlavha', title, { req: true, wide: true }), HRG.field('Tavsif', desc, { wide: true }), HRG.field("Mas'ul", masul), HRG.field('Muddat', due), HRG.field('Ustuvorlik', pr), HRG.field('Kompaniya', co), HRG.field("Bog'liq (xodim / vakansiya)", link, { wide: true }), isNew ? null : HRG.field("Holat (mobil uchun: bosqichga o'tkazish)", st, { wide: true })));
     dr.body.appendChild(err);
+    if (ro) { HRG.$$('input,select,textarea', dr.body).forEach(function (x) { x.disabled = true; }); dr.body.appendChild(h('p', { class: 'muted ro-note', text: "Sizda vazifani tahrirlash huquqi yo'q (faqat ko'rish)." })); }
     var save = HRG.btn('Saqlash', 'primary', function () {
       err.textContent = ''; if (title.value.trim().length < 2) { err.textContent = 'Sarlavhani kiriting.'; title.focus(); return; }
       var o = { id: d.id, sarlavha: title.value, tavsif: desc.value, masul: masul.value, muddat: due.value, ustuvorlik: pr.value, kompaniya: co.value, bogliq: link.value }; if (isNew) delete o.id;
@@ -76,8 +77,8 @@
         if (live && wantSt !== live.holat) return tMove(live, wantSt, null);
       }, function (e) { HRG.data.upsert('tasks', prev); tRefresh(); HRG.toast(e.message, 'err'); openTask(Object.assign({}, prev, local), null, e.message); });
     });
-    dr.foot.appendChild(save);
-    if (!isNew) dr.foot.appendChild(HRG.btn("O'chirish", 'danger ghost', function () {
+    if (!ro) dr.foot.appendChild(save);
+    if (!isNew && !ro) dr.foot.appendChild(HRG.btn("O'chirish", 'danger ghost', function () {
       HRG.confirm("Vazifani o'chirish", '«' + d.sarlavha + '» o\'chiriladi.', "O'chirish", true).then(function (ok) {
         if (!ok) return;
         var snap = HRG.data.snapshot(['tasks']);
@@ -88,8 +89,9 @@
   }
   HRG.views.vazifalar = {
     render: function (root, tok) {
-      var add = HRG.btn("Vazifa qo'shish", 'primary', function () { openTask(null); }); add.prepend(HRG.icon('plus', 16));
-      root.appendChild(HRG.pageHead('Vazifalar', HRG.role() === 'rekruter' ? "Sizga biriktirilgan yoki siz yaratgan vazifalar" : 'HR bo\'limi ichki vazifalari', add));
+      var canEdit = HRG.perm('task.edit'), seeAll = HRG.perm('task.all'), add = null;
+      if (canEdit) { add = HRG.btn("Vazifa qo'shish", 'primary', function () { openTask(null); }); add.prepend(HRG.icon('plus', 16)); }
+      root.appendChild(HRG.pageHead('Vazifalar', !seeAll ? "Sizga biriktirilgan yoki siz yaratgan vazifalar" : 'HR bo\'limi ichki vazifalari', add));
       var bar = h('div', { class: 'filters' }), area = h('div', { class: 'board-area' }, HRG.skeleton(4));
       root.appendChild(bar); root.appendChild(area);
       HRG.data.get('tasks').then(function (l) {
@@ -97,11 +99,11 @@
         var q = h('input', { type: 'search', placeholder: 'Qidirish…', value: TF.q, 'aria-label': 'Qidirish', oninput: HRG.debounce(function (e) { TF.q = e.target.value; tRefresh(); }, 150) });
         var mine = h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: TF.mine ? true : null, onchange: function (e) { TF.mine = e.target.checked; tRefresh(); } }), ' Mening vazifalarim');
         bar.appendChild(q); bar.appendChild(mine);
-        if (HRG.role() !== 'rekruter') bar.appendChild(HRG.select([{ value: '', label: "Barcha mas'ullar" }].concat(HRG.state.boot.users.map(function (u) { return { value: u.login, label: u.ism }; })), TF.masul, { 'aria-label': "Mas'ul", onchange: function (e) { TF.masul = e.target.value; tRefresh(); } }));
+        if (seeAll) bar.appendChild(HRG.select([{ value: '', label: "Barcha mas'ullar" }].concat(HRG.state.boot.users.map(function (u) { return { value: u.login, label: u.ism }; })), TF.masul, { 'aria-label': "Mas'ul", onchange: function (e) { TF.masul = e.target.value; tRefresh(); } }));
         tboard = HRG.board({
           columns: HRG.state.boot.taskStatuses.map(function (s) { return { key: s.key, label: s.label, color: TASK_COLOR[s.key] }; }),
           colOf: function (t) { return t.holat; }, id: function (t) { return t.id; }, sort: function (a, b) { return a.tartib - b.tartib; },
-          card: taskCard, onOpen: openTask, emptyText: "Vazifa yo'q", onMove: tMove
+          card: taskCard, onOpen: openTask, emptyText: "Vazifa yo'q", onMove: tMove, readonly: !canEdit
         });
         HRG.clear(area); area.appendChild(tboard.el); tRefresh();
       }, function (e) { if (!HRG.stale(tok)) { HRG.clear(area); area.appendChild(HRG.errBox(e)); } });
@@ -165,7 +167,7 @@
     HRG.toast(list.length + ' ta xodim yuklab olindi');
   }
   function openEmp(e) {
-    var dr = HRG.drawer({ title: e.fio, subtitle: e.lavozim + ' · ' + e.filial });
+    var dr = HRG.drawer({ title: e.fio, subtitle: e.lavozim + ' · ' + e.filial }), ro = !HRG.perm('emp.edit');
     var hs = HRG.select(HRG.state.boot.empStatuses, e.ish_holati, { id: 'em-h' }), gone = h('input', { type: 'date', value: e.ketgan_sana || '', id: 'em-g' }), why = h('input', { type: 'text', maxlength: 300, value: e.sabab || '' });
     var note = h('textarea', { rows: 3, maxlength: 2000 }); note.value = e.hr_izohi || '';
     var goneF = HRG.field('Ketgan sana', gone, { req: true }), whyF = HRG.field('Ketish sababi', why);
@@ -173,6 +175,7 @@
     hs.addEventListener('change', vis); vis();
     var err = h('div', { class: 'form-err', role: 'alert' });
     dr.body.appendChild(h('div', { class: 'box-hr' }, h('h4', { text: 'HR holati' }), h('div', { class: 'form-grid' }, HRG.field('Ish holati', hs), goneF, whyF, HRG.field('HR izohi', note, { wide: true })), err, h('p', { class: 'muted', text: "Bu ma'lumot «HR Group — Platforma» jadvalida saqlanadi. Anketa jadvaliga yozilmaydi." })));
+    if (ro) { HRG.$$('input,select,textarea', dr.body).forEach(function (x) { x.disabled = true; }); dr.body.appendChild(h('p', { class: 'muted ro-note', text: "Sizda xodim holatini o'zgartirish huquqi yo'q (faqat ko'rish)." })); }
     var yosh = e.tugilgan ? HRG.age(e.tugilgan) : null;
     dr.body.appendChild(h('h4', { class: 'sec-sm', text: "Shaxsiy ma'lumotlar" }));
     dr.body.appendChild(dl2([['Jinsi', e.jins], ["Tug'ilgan sana", e.tugilgan ? HRG.fmtDate(e.tugilgan) + (yosh != null ? ' (' + yosh + ' yosh)' : '') : ''], ['Telefon', e.telefon, HRG.telHref(e.telefon)], ['Telegram', e.telegram, HRG.tgHref(e.telegram)], ['Yashash tumani', e.tuman], ['Oilaviy holati', e.oilaviy], ['Farzandlar soni', e.farzand], ['Talaba', e.talaba]]));
@@ -188,7 +191,7 @@
         emps = HRG.data.list('employees'); eRender(); HRG.toast('Saqlandi');
       }, function (ex) { Object.assign(e, prev); HRG.data.touch(); eRender(); HRG.toast(ex.message, 'err'); });
     });
-    dr.foot.appendChild(save);
+    if (!ro) dr.foot.appendChild(save);
   }
   function dl2(rows) {
     return h('dl', { class: 'dl' }, rows.filter(function (r) { return r[1] !== '' && r[1] != null && r[1] !== '—'; }).map(function (r) {
@@ -197,7 +200,8 @@
   }
   HRG.views.xodimlar = {
     render: function (root, tok) {
-      var csv = HRG.btn('CSV yuklash', '', exportCsv); csv.prepend(HRG.icon('down', 16));
+      var csv = null;
+      if (HRG.perm('emp.export')) { csv = HRG.btn('CSV yuklash', '', exportCsv); csv.prepend(HRG.icon('down', 16)); }
       root.appendChild(HRG.pageHead('Xodimlar', 'Xodimlar anketasi ma\'lumotlari (Google Sheets: «Xodimlar», faqat o\'qiladi)', csv));
       var bar = h('div', { class: 'filters' }); eBox = h('div', { class: 'card flush' }, HRG.skeleton(6));
       root.appendChild(bar); root.appendChild(eBox);

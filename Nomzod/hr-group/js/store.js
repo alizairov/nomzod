@@ -64,16 +64,23 @@
   function sigOf(boot, lists) {
     return stable([boot, lists.candidates, (lists.events || []).filter(function (e) { return !e._tmp; }), lists.vacancies, lists.tasks, lists.employees || []].concat(OB_NAMES.concat(LY_NAMES).map(function (n) { return lists[n] || []; })));
   }
+  // Profil nomlari (HRG.ROLES) va ruxsatlar imzosi: o'zgarsa menyu qayta quriladi
+  function accessSig(b) { return b ? JSON.stringify([b.perms || [], b.profiles || []]) : ''; }
+  function syncProfiles(b) {
+    if (!b || !b.profiles) return;
+    Object.keys(HRG.ROLES).forEach(function (k) { delete HRG.ROLES[k]; });
+    b.profiles.forEach(function (p) { HRG.ROLES[p.key] = p.label; });
+  }
   function applyData(d) {
-    var prevRole = HRG.session.user && HRG.session.user.rol;
-    S.boot = d.bootstrap; HRG.state.boot = d.bootstrap;
+    var prevRole = HRG.session.user && HRG.session.user.rol, prevSig = accessSig(S.boot);
+    S.boot = d.bootstrap; HRG.state.boot = d.bootstrap; syncProfiles(d.bootstrap);
     if (d.bootstrap.user) HRG.session.user = d.bootstrap.user;
     replaceIn(S.lists.candidates, d.candidates || []); replaceIn(S.lists.events, d.events || []); replaceIn(S.lists.vacancies, d.vacancies || []);
     replaceIn(S.lists.tasks, d.tasks || []); replaceIn(S.lists.employees, d.employees || []);
     OB_NAMES.concat(LY_NAMES).forEach(function (n) { replaceIn(S.lists[n], d[n] || []); });
     S.serverTime = d.serverTime || '';
     S.loaded = true; readyRes();
-    return prevRole && HRG.session.user && prevRole !== HRG.session.user.rol;
+    return !!(prevRole && HRG.session.user && (prevRole !== HRG.session.user.rol || (prevSig && prevSig !== accessSig(S.boot))));
   }
 
   HRG.data = {
@@ -131,7 +138,7 @@
     status: function () { return { loaded: S.loaded, lastSync: S.lastSync, status: S.status, pending: S.pending, serverTime: S.serverTime }; }
   };
   HRG.data.hydrate = function (snap) {
-    S.boot = snap.boot; HRG.state.boot = snap.boot; HRG.session.user = snap.boot.user;
+    S.boot = snap.boot; HRG.state.boot = snap.boot; HRG.session.user = snap.boot.user; syncProfiles(snap.boot);
     replaceIn(S.lists.candidates, snap.candidates || []); replaceIn(S.lists.events, snap.events || []); replaceIn(S.lists.vacancies, snap.vacancies || []);
     replaceIn(S.lists.tasks, snap.tasks || []); replaceIn(S.lists.employees, snap.employees || []);
     OB_NAMES.forEach(function (n, i) { replaceIn(S.lists[n], (snap.ob && snap.ob[i]) || []); });

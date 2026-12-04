@@ -19,26 +19,26 @@
 
   HRG.views.bosh = {
     render: function (root, tok) {
-      var u = HRG.user(), isRec = u.rol === 'rekruter', T = HRG.today(), now = new Date();
+      var u = HRG.user(), P = { emp: HRG.perm('emp.view'), cand: HRG.perm('kanban.view'), vac: HRG.perm('vak.view'), task: HRG.perm('task.view') }, T = HRG.today(), now = new Date();
       var hr = now.getHours(), greet = hr < 12 ? 'Xayrli tong' : hr < 18 ? 'Xayrli kun' : 'Xayrli kech';
       root.appendChild(HRG.pageHead(greet + ', ' + u.ism.split(' ')[0] + '!', now.getDate() + '-' + HRG.MONTHS[now.getMonth()] + ', ' + now.getFullYear() + ', ' + WD[now.getDay()] + ' · Kompaniya: ' + HRG.coName()));
       var body = h('div', null, HRG.skeleton(5)); root.appendChild(body);
-      var names = ['candidates', 'vacancies', 'tasks'].concat(isRec ? [] : ['employees']);
+      var names = ['candidates', 'vacancies', 'tasks', 'employees'];
       HRG.data.all(names).then(function (res) {
         if (HRG.stale(tok)) return;
         var cands = res[0].filter(function (c) { return HRG.coOk(c.kompaniya); }), vacs = res[1].filter(function (v) { return HRG.coOk(v.company); });
-        var tasks = res[2].filter(function (t) { return HRG.coOk(t.kompaniya); }), emps = isRec ? [] : res[3].filter(function (e) { return HRG.coOk(e.companies); });
+        var tasks = res[2].filter(function (t) { return HRG.coOk(t.kompaniya); }), emps = !P.emp ? [] : res[3].filter(function (e) { return HRG.coOk(e.companies); });
         var openV = vacs.filter(HRG.isOpenVac);
         var overdue = openV.filter(function (v) { return v.qolgan_kun != null && v.qolgan_kun < 0; });
         var inProc = cands.filter(function (c) { return !c.arxiv && ['qabul', 'zaxira', 'rad'].indexOf(c.bosqich) < 0; });
         var mine = tasks.filter(function (t) { return t.masul === u.login && t.holat !== 'bajarildi'; });
         var active = emps.filter(function (e) { return e.ish_holati === 'Faol'; });
         var kp = h('div', { class: 'kpis' });
-        if (!isRec) kp.appendChild(C.kpi('Faol xodimlar', String(active.length), emps.length ? 'jami ' + emps.length + ' ta yozuv' : '', { href: '#/xodimlar' }));
-        kp.appendChild(C.kpi('Ochiq vakansiyalar', String(openV.length), openV.reduce(function (a, v) { return a + (v.soni || 0); }, 0) + ' ta o\'rin', { href: '#/vakansiyalar' }));
-        kp.appendChild(C.kpi('Jarayondagi nomzodlar', String(inProc.length), 'kanbanda', { href: '#/kanban' }));
-        kp.appendChild(C.kpi("Muddati o'tgan so'rovlar", String(overdue.length), overdue.length ? 'e\'tibor bering' : 'hammasi muddatida', { tone: overdue.length ? 'bad' : '', href: '#/vakansiyalar' }));
-        kp.appendChild(C.kpi('Mening vazifalarim', String(mine.length), mine.filter(function (t) { return t.muddat && t.muddat < T; }).length + ' ta muddati o\'tgan', { href: '#/vazifalar' }));
+        if (P.emp) kp.appendChild(C.kpi('Faol xodimlar', String(active.length), emps.length ? 'jami ' + emps.length + ' ta yozuv' : '', { href: '#/xodimlar' }));
+        if (P.vac) kp.appendChild(C.kpi('Ochiq vakansiyalar', String(openV.length), openV.reduce(function (a, v) { return a + (v.soni || 0); }, 0) + ' ta o\'rin', { href: '#/vakansiyalar' }));
+        if (P.cand) kp.appendChild(C.kpi('Jarayondagi nomzodlar', String(inProc.length), 'kanbanda', { href: '#/kanban' }));
+        if (P.vac) kp.appendChild(C.kpi("Muddati o'tgan so'rovlar", String(overdue.length), overdue.length ? 'e\'tibor bering' : 'hammasi muddatida', { tone: overdue.length ? 'bad' : '', href: '#/vakansiyalar' }));
+        if (P.task) kp.appendChild(C.kpi('Mening vazifalarim', String(mine.length), mine.filter(function (t) { return t.muddat && t.muddat < T; }).length + ' ta muddati o\'tgan', { href: '#/vazifalar' }));
 
         // Shoshilinch so'rovlar
         var urgent = openV.filter(function (v) { return v.qolgan_kun != null && v.qolgan_kun <= 3; }).sort(function (a, b) { return a.qolgan_kun - b.qolgan_kun; });
@@ -50,8 +50,10 @@
         var tItems = due.slice(0, 8).map(function (t) {
           return h('li', null, h('a', { href: '#/vazifalar' }, h('div', { class: 'att-m' }, h('b', { text: t.sarlavha }), h('span', { class: 'muted', text: ' · ' + (t.masul === u.login ? 'men' : HRG.userName(t.masul)) })), dayBadge(HRG.dayDiff(T, t.muddat))));
         });
-        var grid = h('div', { class: 'att-grid' }, panel("Shoshilinch va muddati o'tgan so'rovlar", uItems, "Qolgan kuni 3 va undan kam so'rov yo'q.", urgent.length), panel('Muddati yaqin vazifalar', tItems, 'Yaqin muddatli vazifa yo\'q.', due.length));
-        if (!isRec) {
+        var grid = h('div', { class: 'att-grid' });
+        if (P.vac) grid.appendChild(panel("Shoshilinch va muddati o'tgan so'rovlar", uItems, "Qolgan kuni 3 va undan kam so'rov yo'q.", urgent.length));
+        if (P.task) grid.appendChild(panel('Muddati yaqin vazifalar', tItems, 'Yaqin muddatli vazifa yo\'q.', due.length));
+        if (P.emp) {
           var live = emps.filter(function (e) { return e.ish_holati !== 'Ishdan ketgan'; }), year = +T.slice(0, 4);
           var bd = [];
           live.forEach(function (e) {
@@ -73,7 +75,9 @@
           grid.appendChild(panel("Tug'ilgan kunlar (7 kun ichida)", bItems, "Yaqin kunlarda tug'ilgan kun yo'q.", bd.length));
           grid.appendChild(panel('Bu oy ish yubileylari', aItems, "Bu oy yubiley yo'q.", an.length));
         }
-        HRG.clear(body); body.appendChild(kp); body.appendChild(h('h2', { class: 'sec-t', text: 'Diqqat talab' })); body.appendChild(grid);
+        HRG.clear(body);
+        if (!kp.children.length && !grid.children.length) { body.appendChild(h('div', { class: 'card' }, HRG.empty("Bosh sahifada ko'rsatadigan ma'lumot yo'q", "Boshqa bo'limlar menyuda."))); return; }
+        body.appendChild(kp); body.appendChild(h('h2', { class: 'sec-t', text: 'Diqqat talab' })); body.appendChild(grid);
       }, function (e) { if (!HRG.stale(tok)) { HRG.clear(body); body.appendChild(HRG.errBox(e)); } });
     }
   };

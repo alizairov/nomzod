@@ -168,15 +168,46 @@
     st.log.push({ vaqt: isoT(0), login: 'ali', action: 'login', tafsilot: '' }, { vaqt: isoT(1), login: 'hr', action: 'candidates.move', tafsilot: 'N-0004: Saralash -> Telefon suhbat' }, { vaqt: isoT(2), login: 'rekruter', action: 'candidates.save', tafsilot: 'N-0020 (yangi)' });
     st.ob = obBuild(T);
     st.ly = lyBuild(T);
+    st.huquq = initHuquq();
     return st;
   }
 
   /* ---------- Amallar ---------- */
   function fail(code, msg) { var e = new Error(msg); e.code = code; throw e; }
-  var HRADM = ['admin', 'hr'], ALL = ['admin', 'hr', 'rekruter'], ADM = ['admin'];
-  var ROLE = { login: null, logout: ALL, me: ALL, bootstrap: ALL, sync: ALL, 'candidates.list': ALL, 'candidates.save': ALL, 'candidates.move': ALL, 'candidates.addNote': ALL, 'candidates.history': ALL, 'candidates.events': ALL, 'candidates.archive': ALL, 'candidates.delete': HRADM, 'vacancies.list': ALL, 'vacancies.update': ALL, 'employees.list': HRADM, 'employees.updateStatus': HRADM, 'tasks.list': ALL, 'tasks.save': ALL, 'tasks.move': ALL, 'tasks.delete': ALL, 'users.list': ADM, 'users.add': ADM, 'users.resetPassword': ADM, 'users.update': ADM, 'journal.list': ADM,
-    obCreatePlan: HRADM, obUpdateTask: HRADM, obAddFeedback: HRADM, obSetPlanStatus: HRADM, obRegenerateToken: HRADM, obDeletePlan: ADM, obSaveTemplate: HRADM, obDeleteTemplate: HRADM, obSaveTemplateTask: HRADM, obDeleteTemplateTask: HRADM, obSaveTest: HRADM, obDeleteTest: HRADM,
-    loyihaSave: HRADM, loyihaToggle: HRADM, loyihaDelete: HRADM, loyihaSettings: HRADM };
+  // Har bir amal uchun ruxsat (serverdagi ACTIONS.perm bilan bir xil). null — har qanday kirgan foydalanuvchi.
+  var PERM = { login: null, logout: null, me: null, bootstrap: null, sync: null, 'candidates.list': ['kanban.view', 'stat.rek'], 'candidates.save': 'kanban.edit', 'candidates.move': 'kanban.edit', 'candidates.addNote': 'kanban.edit', 'candidates.history': 'kanban.view', 'candidates.events': ['kanban.view', 'stat.rek'], 'candidates.archive': 'kanban.edit', 'candidates.delete': 'kanban.delete',
+    'vacancies.list': ['vak.view', 'stat.rek', 'kanban.view'], 'vacancies.update': 'vak.edit', 'employees.list': ['emp.view', 'stat.emp'], 'employees.updateStatus': 'emp.edit',
+    'tasks.list': 'task.view', 'tasks.save': 'task.edit', 'tasks.move': 'task.edit', 'tasks.delete': 'task.edit',
+    'users.list': 'sys.settings', 'users.add': 'sys.settings', 'users.resetPassword': 'sys.settings', 'users.update': 'sys.settings', 'journal.list': 'sys.journal',
+    'huquq.get': 'sys.huquq', 'huquq.save': 'sys.huquq', 'huquq.reset': 'sys.huquq', 'huquq.addProfile': 'sys.huquq', 'huquq.renameProfile': 'sys.huquq', 'huquq.deleteProfile': 'sys.huquq',
+    obCreatePlan: 'ob.edit', obUpdateTask: 'ob.edit', obAddFeedback: 'ob.edit', obSetPlanStatus: 'ob.edit', obRegenerateToken: 'ob.edit', obDeletePlan: 'ob.delete', obSaveTemplate: 'ob.edit', obDeleteTemplate: 'ob.edit', obSaveTemplateTask: 'ob.edit', obDeleteTemplateTask: 'ob.edit', obSaveTest: 'ob.edit', obDeleteTest: 'ob.edit',
+    loyihaSave: 'ly.edit', loyihaToggle: 'ly.edit', loyihaDelete: 'ly.edit', loyihaSettings: 'ly.edit' };
+  /* ---------- Huquqlar (profil -> ruxsatlar), serverdagi huquqCfg_ ning nusxasi ---------- */
+  var PG = HRG.PERMS;
+  function permKeys(withSys) { var o = []; PG.groups.forEach(function (g) { g.items.forEach(function (it) { if (withSys || !g.admin) o.push(it.key); }); }); return o; }
+  function permClose(list) {
+    var set = {}, valid = permKeys(false), out = [];
+    (list || []).forEach(function (k) { set[String(k)] = true; });
+    Object.keys(PG.deps).forEach(function (k) { if (set[k] && valid.indexOf(PG.deps[k]) >= 0) set[PG.deps[k]] = true; });
+    valid.forEach(function (k) { if (set[k]) out.push(k); });
+    return out;
+  }
+  function initHuquq() {
+    return [{ key: 'hr', label: PG.labels.hr, builtin: true, perms: PG.defaults.hr.slice() }, { key: 'rekruter', label: PG.labels.rekruter, builtin: true, perms: PG.defaults.rekruter.slice() }];
+  }
+  function profiles() { return [{ key: 'admin', label: PG.labels.admin, builtin: true, perms: permKeys(true) }].concat(S.huquq); }
+  function profileOf(k) { return profiles().filter(function (p) { return p.key === k; })[0] || null; }
+  function userPerms(u) { var p = profileOf(u.rol); return p ? p.perms.slice() : []; }
+  function can(u, perm) {
+    if (!perm) return true;
+    if (u.rol === 'admin') return true;
+    var need = Array.isArray(perm) ? perm : [perm], have = userPerms(u);
+    return need.some(function (k) { return k.indexOf('sys.') !== 0 && have.indexOf(k) >= 0; });
+  }
+  function huquqOut() {
+    var cnt = {}; S.users.forEach(function (u) { if (u.faol) cnt[u.rol] = (cnt[u.rol] || 0) + 1; });
+    return { profiles: profiles().map(function (p) { return { key: p.key, label: p.label, builtin: p.builtin, perms: p.perms.slice(), count: cnt[p.key] || 0 }; }), groups: PG.groups, deps: PG.deps };
+  }
   var PUB = { obEmployeeView: 1, obEmployeeDone: 1, obTestStart: 1, obTestSubmit: 1, obEmployeeSurvey: 1 };   // xodim sahifasi: login yo'q, faqat havola tokeni
   var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
   var nowIso = function () { return new Date().toISOString(); };
@@ -190,7 +221,7 @@
     S.cands.forEach(function (c) { if (c.vakansiya_id === v.id && !c.arxiv) { counts.total++; counts[c.bosqich] = (counts[c.bosqich] || 0) + 1; } });
     var o = clone(v); o.nomzodlar = counts; return o;
   }
-  function taskVisible(u, t) { return u.rol !== 'rekruter' || t.masul === u.login || t.yaratgan === u.login; }
+  function taskVisible(u, t) { return can(u, 'task.all') || t.masul === u.login || t.yaratgan === u.login; }
 
   var H = {
     login: function (u, p) {
@@ -211,17 +242,20 @@
         lists: { companies: [{ id: 'savod', name: "Savod o'quv markazi", branches: BR }, { id: 'avto', name: 'Avto Akbar avtomaktabi', branches: BR }], positions: POS },
         users: S.users.filter(function (x) { return x.faol; }).map(function (x) { return { login: x.login, ism: x.ism, rol: x.rol }; })
       };
+      o.perms = userPerms(u); o.profiles = profiles().map(function (p) { return { key: p.key, label: p.label, builtin: p.builtin }; });
+      if (u.rol === 'admin') { o.matrix = {}; profiles().forEach(function (p) { o.matrix[p.key] = p.perms.slice(); }); }
       if (u.rol === 'admin') o.links = [{ name: 'Xodimlar anketasi', url: '#demo' }, { name: "Vakansiya so'rovlari", url: '#demo' }, { name: 'HR Group platformasi', url: '#demo' }];
       return o;
     },
-    // Bitta so'rovda hamma narsa (server aSync_ bilan bir xil shakl; rekruter xodimlarni olmaydi)
+    // Bitta so'rovda hamma narsa (server aSync_ bilan bir xil: har bir blok tegishli ko'rish ruxsati bo'lsa)
     sync: function (u) {
-      var o = { serverTime: nowIso(), bootstrap: H.bootstrap(u), candidates: H['candidates.list'](u), events: H['candidates.events'](u), vacancies: H['vacancies.list'](u), tasks: H['tasks.list'](u) };
-      if (HRADM.indexOf(u.rol) >= 0) {
-        o.employees = H['employees.list'](u);
-        var ob = S.ob; o.obTemplates = clone(ob.tpls); o.obTplTasks = clone(ob.tpltasks); o.obPlans = clone(ob.plans); o.obTasks = clone(ob.tasks); o.obTests = clone(ob.tests); o.obFeedback = clone(ob.fb);
-        o.loyiha = clone(S.ly.items); o.loyihaSet = [{ key: 'boshlanish', qiymat: S.ly.boshlanish }];
-      }
+      var o = { serverTime: nowIso(), bootstrap: H.bootstrap(u) };
+      if (can(u, ['kanban.view', 'stat.rek'])) { o.candidates = H['candidates.list'](u); o.events = H['candidates.events'](u); }
+      if (can(u, ['vak.view', 'stat.rek', 'kanban.view'])) o.vacancies = H['vacancies.list'](u);
+      if (can(u, 'task.view')) o.tasks = H['tasks.list'](u);
+      if (can(u, ['emp.view', 'stat.emp'])) o.employees = H['employees.list'](u);
+      if (can(u, 'ob.view')) { var ob = S.ob; o.obTemplates = clone(ob.tpls); o.obTplTasks = clone(ob.tpltasks); o.obPlans = clone(ob.plans); o.obTasks = clone(ob.tasks); o.obTests = clone(ob.tests); o.obFeedback = clone(ob.fb); }
+      if (can(u, 'ly.view')) { o.loyiha = clone(S.ly.items); o.loyihaSet = [{ key: 'boshlanish', qiymat: S.ly.boshlanish }]; }
       return o;
     },
     'candidates.list': function () { return clone(S.cands); },
@@ -345,16 +379,54 @@
       if (!/^[a-z0-9_.]{3,30}$/.test(l)) fail('BAD_REQUEST', 'Login 3–30 ta belgi: kichik lotin harflari, raqam, nuqta yoki _.');
       if (userBy(l)) fail('BAD_REQUEST', 'Bunday login mavjud.');
       if (String(p.ism || '').trim().length < 2) fail('BAD_REQUEST', 'Ismni kiriting.');
-      if (ALL.indexOf(p.rol) < 0) fail('BAD_REQUEST', "Rol noto'g'ri.");
+      if (!profileOf(p.rol)) fail('BAD_REQUEST', "Rol noto'g'ri.");
       S.users.push({ login: l, ism: p.ism.trim(), rol: p.rol, faol: true, yaratilgan: nowIso(), oxirgi_kirish: '' });
       logA(u, 'users.add', l); return { login: l, parol: rndPass() };
     },
     'users.resetPassword': function (u, p) { var x = userBy(p.login); if (!x) fail('NOT_FOUND', 'Foydalanuvchi topilmadi.'); logA(u, 'users.resetPassword', x.login); return { login: x.login, parol: rndPass() }; },
     'users.update': function (u, p) {
       var x = userBy(p.login); if (!x) fail('NOT_FOUND', 'Foydalanuvchi topilmadi.');
+      if (p.rol !== undefined && !profileOf(p.rol)) fail('BAD_REQUEST', "Rol noto'g'ri.");
+      if (p.faol && !profileOf(p.rol !== undefined ? p.rol : x.rol)) fail('BAD_REQUEST', "Foydalanuvchining profili o'chirilgan. Avval rolni tanlang.");
       if (p.rol !== undefined) { if (x.login === u.login && p.rol !== x.rol) fail('BAD_REQUEST', "O'z rolingizni o'zgartira olmaysiz."); x.rol = p.rol; }
       if (p.faol !== undefined) { if (x.login === u.login && !p.faol) fail('BAD_REQUEST', "O'zingizni o'chira olmaysiz."); x.faol = !!p.faol; }
       logA(u, 'users.update', x.login); return pubU(x);
+    },
+    'huquq.get': function () { return huquqOut(); },
+    'huquq.save': function (u, p) {
+      var m = p.matrix; if (!m || typeof m !== 'object') fail('BAD_REQUEST', "Ma'lumot noto'g'ri.");
+      Object.keys(m).forEach(function (k) { if (k !== 'admin' && !profileOf(k)) fail('BAD_REQUEST', 'Profil topilmadi: ' + k); if (k !== 'admin' && !Array.isArray(m[k])) fail('BAD_REQUEST', "Ruxsatlar ro'yxati noto'g'ri."); });
+      var ch = [];
+      S.huquq.forEach(function (pr) { if (m[pr.key]) { var n = permClose(m[pr.key]); if (n.join() !== pr.perms.join()) ch.push(pr.key); pr.perms = n; } });
+      if (ch.length) logA(u, 'huquq.save', ch.join('; '));
+      return huquqOut();
+    },
+    'huquq.reset': function (u) {
+      S.huquq.forEach(function (pr) { if (pr.builtin) { pr.label = PG.labels[pr.key]; pr.perms = PG.defaults[pr.key].slice(); } else pr.perms = ['bosh']; });
+      logA(u, 'huquq.reset', 'standartga qaytarildi'); return huquqOut();
+    },
+    'huquq.addProfile': function (u, p) {
+      var label = String(p.label || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (label.length < 2) fail('BAD_REQUEST', 'Profil nomini kiriting (kamida 2 ta belgi).');
+      if (profiles().some(function (x) { return x.label.toLowerCase() === label.toLowerCase(); })) fail('BAD_REQUEST', 'Bunday nomli profil mavjud.');
+      var base = label.toLowerCase().replace(/[ʻʼ`´’']/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 20) || 'profil', key = base, n = 2;
+      while (profileOf(key)) key = base.slice(0, 17) + '_' + (n++);
+      S.huquq.push({ key: key, label: label, builtin: false, perms: ['bosh'] });
+      logA(u, 'huquq.addProfile', key + ' (' + label + ')'); var o = huquqOut(); o.key = key; return o;
+    },
+    'huquq.renameProfile': function (u, p) {
+      var pr = S.huquq.filter(function (x) { return x.key === p.key; })[0], label = String(p.label || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (!pr) fail('BAD_REQUEST', "Bu profilning nomini o'zgartirib bo'lmaydi.");
+      if (label.length < 2) fail('BAD_REQUEST', 'Profil nomini kiriting (kamida 2 ta belgi).');
+      if (profiles().some(function (x) { return x.key !== pr.key && x.label.toLowerCase() === label.toLowerCase(); })) fail('BAD_REQUEST', 'Bunday nomli profil mavjud.');
+      logA(u, 'huquq.renameProfile', pr.key + ': ' + pr.label + ' -> ' + label); pr.label = label; return huquqOut();
+    },
+    'huquq.deleteProfile': function (u, p) {
+      var pr = S.huquq.filter(function (x) { return x.key === p.key; })[0]; if (!pr) fail('NOT_FOUND', 'Profil topilmadi.');
+      if (pr.builtin) fail('BAD_REQUEST', "O'rnatilgan profilni o'chirib bo'lmaydi.");
+      var n = S.users.filter(function (x) { return x.faol && x.rol === pr.key; }).length;
+      if (n) fail('BAD_REQUEST', 'Bu profilda ' + n + " ta faol foydalanuvchi bor. Avval ularning rolini o'zgartiring.");
+      S.huquq = S.huquq.filter(function (x) { return x !== pr; }); logA(u, 'huquq.deleteProfile', pr.key + ' (' + pr.label + ')'); return huquqOut();
     },
     'journal.list': function (u, p) { return clone(S.log.slice(-(p.limit || 200)).reverse()); }
   };
@@ -634,6 +706,8 @@
   var latM = /[?&]lat=(\d+)/.exec(location.search), LAT = latM ? +latM[1] : (window.HRG_MOCK_LAT || 1500);
   HRG.mock = {
     latency: LAT, calls: [],
+    // Demo kirish ekrani uchun: joriy faol foydalanuvchilar va ularning profil nomlari (yangi qo'shilgan foydalanuvchilar ham)
+    listUsers: function () { if (!S) S = build(); var pm = {}; profiles().forEach(function (p) { pm[p.key] = p.label; }); return S.users.filter(function (u) { return u.faol; }).map(function (u) { return { login: u.login, ism: u.ism, rol: u.rol, label: pm[u.rol] || u.rol }; }); },
     call: function (action, payload, token) {
       HRG.mock.calls.push({ action: action, force: !!(payload && payload.force), at: Math.round(performance.now()) });
       return new Promise(function (res, rej) {
@@ -645,7 +719,7 @@
             if (action !== 'login' && !PUB[action]) {
               var login = /^demo-(.+)$/.exec(token || ''); user = login && userBy(login[1]);
               if (!user || !user.faol) fail('UNAUTH', 'Sessiya tugagan. Qaytadan kiring.');
-              if (ROLE[action].indexOf(user.rol) < 0) fail('FORBIDDEN', "Bu amal uchun ruxsatingiz yo'q.");
+              if (!can(user, PERM[action])) fail('FORBIDDEN', "Bu amal uchun ruxsatingiz yo'q.");
             }
             res(H[action](user, payload || {}));
           } catch (e) { rej(e); }

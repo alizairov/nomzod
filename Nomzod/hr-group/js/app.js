@@ -2,13 +2,18 @@
 (function () {
   'use strict';
   var HRG = window.HRG, h = HRG.h;
-  var ALL = ['admin', 'hr', 'rekruter'], HRADM = ['admin', 'hr'], ADM = ['admin'];
 
   /* ---------- Holat ---------- */
   HRG.state = { company: HRG.store.get('company') || 'all', boot: null, view: null };
   HRG.user = function () { return HRG.session.user; };
   HRG.role = function () { return HRG.session.user ? HRG.session.user.rol : ''; };
-  HRG.can = function (roles) { return roles.indexOf(HRG.role()) >= 0; };
+  // Ruxsatlar: server har so'rovda tekshiradi, bu yerda faqat interfeys ko'rinishi. perm — kalit yoki massiv (istalgani yetadi).
+  HRG.perms = function () { return (HRG.state.boot && HRG.state.boot.perms) || []; };
+  HRG.perm = function (perm) {
+    if (HRG.role() === 'admin') return true;
+    var need = Array.isArray(perm) ? perm : [perm], have = HRG.perms();
+    return need.some(function (k) { return String(k).indexOf('sys.') !== 0 && have.indexOf(k) >= 0; });
+  };
   HRG.userName = function (login) {
     var u = ((HRG.state.boot && HRG.state.boot.users) || []).filter(function (x) { return x.login === login; })[0];
     return u ? u.ism : (login || '—');
@@ -34,29 +39,36 @@
     chart: 'M4 20V10M10 20V4M16 20v-8M22 20H2', trend: 'M3 3v18h18M7 14l4-4 3 3 5-6', gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
     menu: 'M3 6h18M3 12h18M3 18h18', out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9', plus: 'M12 5v14M5 12h14', down: 'M12 3v12M7 10l5 5 5-5M4 21h16',
     search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3', flag: 'M5 21V3M5 4h12l-2.5 4L17 12H5',
-    clipcheck: 'M9 4h6v3H9zM8 5.5H6a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1h-2M9 14l2 2 4-4'
+    clipcheck: 'M9 4h6v3H9zM8 5.5H6a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1h-2M9 14l2 2 4-4',
+    shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4', lock: 'M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3M12 15v2',
+    pencil: 'M4 20h4L19 9l-4-4L4 16z', trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6', dots: 'M5 12h.01M12 12h.01M19 12h.01',
+    undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3', info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 11v5M12 8h.01'
   };
   HRG.icon = function (n, size) {
     return HRG.svg('svg', { viewBox: '0 0 24 24', width: size || 18, height: size || 18, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'ico' }, HRG.svg('path', { d: ICONS[n] || ICONS.home }));
   };
 
   /* ---------- Marshrutlar ---------- */
+  // perm: ruxsat kaliti (yoki massiv). 'sys.*' — faqat admin.
   var ROUTES = [
-    { id: 'bosh', label: 'Bosh sahifa', icon: 'home', roles: ALL },
+    { id: 'bosh', label: 'Bosh sahifa', icon: 'home', perm: 'bosh' },
     { group: 'Rekruting' },
-    { id: 'kanban', label: 'Kanban', icon: 'kanban', roles: ALL },
-    { id: 'vakansiyalar', label: 'Vakansiyalar', icon: 'brief', roles: ALL },
+    { id: 'kanban', label: 'Kanban', icon: 'kanban', perm: 'kanban.view' },
+    { id: 'vakansiyalar', label: 'Vakansiyalar', icon: 'brief', perm: 'vak.view' },
     { group: 'HR ish muhiti' },
-    { id: 'vazifalar', label: 'Vazifalar', icon: 'check', roles: ALL },
-    { id: 'xodimlar', label: 'Xodimlar', icon: 'users', roles: HRADM },
-    { id: 'onboarding', label: 'Onboarding', icon: 'flag', roles: HRADM },
-    { id: 'shartnoma', label: 'Shartnoma ishlari', icon: 'clipcheck', roles: HRADM },
+    { id: 'vazifalar', label: 'Vazifalar', icon: 'check', perm: 'task.view' },
+    { id: 'xodimlar', label: 'Xodimlar', icon: 'users', perm: 'emp.view' },
+    { id: 'onboarding', label: 'Onboarding', icon: 'flag', perm: 'ob.view' },
+    { id: 'shartnoma', label: 'Shartnoma ishlari', icon: 'clipcheck', perm: 'ly.view' },
     { group: 'Dashboard' },
-    { id: 'stat-xodim', label: 'Xodimlar statistikasi', icon: 'chart', roles: HRADM },
-    { id: 'stat-rekrut', label: 'Rekruting statistikasi', icon: 'trend', roles: ALL },
-    { group: 'Tizim', roles: ADM },
-    { id: 'sozlamalar', label: 'Sozlamalar', icon: 'gear', roles: ADM }
+    { id: 'stat-xodim', label: 'Xodimlar statistikasi', icon: 'chart', perm: 'stat.emp' },
+    { id: 'stat-rekrut', label: 'Rekruting statistikasi', icon: 'trend', perm: 'stat.rek' },
+    { group: 'Tizim' },
+    { id: 'sozlamalar', label: 'Sozlamalar', icon: 'gear', perm: 'sys.settings' },
+    { id: 'huquqlar', label: 'Huquqlar', icon: 'shield', perm: 'sys.huquq' }
   ];
+  function routeOk(r) { return !!r.id && HRG.perm(r.perm); }
+  function firstRoute() { var r = ROUTES.filter(routeOk)[0]; return r ? r.id : ''; }
   HRG.views = {};
   var renderTok = 0;
   HRG.beginRender = function () { return ++renderTok; };
@@ -67,7 +79,12 @@
   HRG.go = function () {
     var root = document.getElementById('view'); if (!root || !HRG.session.user) return;
     var id = HRG.route(), def = ROUTES.filter(function (r) { return r.id === id; })[0];
-    if (!def || !HRG.can(def.roles) || !HRG.views[id]) { if (id !== 'bosh') { if (def) HRG.toast('Bu bo\'limga ruxsatingiz yo\'q.', 'err'); HRG.nav('bosh'); return; } }
+    if (!def || !routeOk(def) || !HRG.views[id]) {
+      var first = firstRoute();
+      if (def && !routeOk(def)) HRG.toast('Bu bo\'limga ruxsatingiz yo\'q.', 'err');
+      if (!first) { HRG.closeDrawer(); HRG.clear(root); root.className = 'view v-none'; root.appendChild(h('div', { class: 'card' }, HRG.empty("Sizga hozircha hech qanday bo'lim ochilmagan", "Administratorga murojaat qiling."))); return; }
+      if (id !== first) { HRG.nav(first); return; }
+    }
     HRG.closeDrawer();
     var tok = HRG.beginRender(); HRG.state.view = id;
     document.title = (def ? def.label + ' — ' : '') + 'HR Group';
@@ -83,7 +100,7 @@
   };
 
   /* ---------- Kirish ekrani ---------- */
-  var DEMO_USERS = [['ali', 'Administrator (Ali Zairov)'], ['hr', 'HR mutaxassisi (Malika Karimova)'], ['rekruter', 'Rekruter (Nigora Saidova)']];
+  var DEMO_USERS = [['ali', 'Administrator (Ali Zairov)'], ['hr', 'HR mutaxassisi (Malika Karimova)'], ['rekruter', 'Rekruter (Nigora Saidova)']];   // + demoda qo'shilgan foydalanuvchilar
   function logoBand() {
     return h('div', { class: 'logos' }, h('img', { src: 'logos/savod.svg', alt: "Savod O'quv Markazi", height: 34 }), h('span', { class: 'vdiv', 'aria-hidden': 'true' }), h('img', { src: 'logos/avtoakbar.svg', alt: 'Avto Akbar', height: 34 }));
   }
@@ -95,7 +112,11 @@
     var pass = h('input', { id: 'lg-pass', type: 'password', autocomplete: 'current-password', required: true });
     var eye = h('button', { type: 'button', class: 'eye', 'aria-label': "Parolni ko'rsatish", onclick: function () { var s = pass.type === 'password'; pass.type = s ? 'text' : 'password'; eye.textContent = s ? 'Yashirish' : "Ko'rsatish"; eye.setAttribute('aria-label', s ? 'Parolni yashirish' : "Parolni ko'rsatish"); } }, "Ko'rsatish");
     var roleSel = null;
-    if (HRG.demo) { roleSel = HRG.select(DEMO_USERS.map(function (u) { return { value: u[0], label: u[1] }; }), 'ali', { id: 'lg-role' }); }
+    if (HRG.demo) {
+      var du = DEMO_USERS.map(function (u) { return { value: u[0], label: u[1] }; });
+      (HRG.mock.listUsers ? HRG.mock.listUsers() : []).forEach(function (u) { if (!du.some(function (x) { return x.value === u.login; })) du.push({ value: u.login, label: u.ism + ' (' + u.label + ')' }); });
+      roleSel = HRG.select(du, 'ali', { id: 'lg-role' });
+    }
     var btn = h('button', { type: 'submit', class: 'btn primary lg', text: 'Kirish' });
     if (notConnected) { login.disabled = pass.disabled = btn.disabled = true; }
     var form = h('form', { class: 'login-card', novalidate: true, onsubmit: function (e) {
@@ -128,9 +149,12 @@
     var app = document.getElementById('app'); HRG.clear(app); document.body.classList.add('in-app'); switcherEls = [];
     var u = HRG.user();
     var nav = h('nav', { class: 'nav', 'aria-label': 'Asosiy menyu' });
-    ROUTES.forEach(function (r) {
-      if (r.group) { if (!r.roles || HRG.can(r.roles)) nav.appendChild(h('div', { class: 'nav-g', text: r.group })); return; }
-      if (!HRG.can(r.roles)) return;
+    ROUTES.forEach(function (r, i) {
+      if (r.group) {   // bo'lim sarlavhasi: undagi kamida bitta menyu ruxsat etilgan bo'lsa ko'rinadi
+        for (var j = i + 1; j < ROUTES.length && !ROUTES[j].group; j++) if (routeOk(ROUTES[j])) { nav.appendChild(h('div', { class: 'nav-g', text: r.group })); break; }
+        return;
+      }
+      if (!routeOk(r)) return;
       nav.appendChild(h('a', { class: 'nav-i', href: '#/' + r.id, 'data-id': r.id }, HRG.icon(r.icon), h('span', { text: r.label })));
     });
     var side = h('aside', { class: 'side', id: 'side' },
@@ -166,7 +190,7 @@
   /* ---------- Ishga tushirish ---------- */
   function enter() {
     buildShell();
-    if (!location.hash) location.hash = '#/bosh'; else HRG.go();
+    if (!location.hash) location.hash = '#/' + (firstRoute() || 'bosh'); else HRG.go();
     HRG.startBackground();
   }
   // r — login javobi ({user, sync}); bo'lmasa mavjud token bilan sahifa ochilgan.

@@ -10,6 +10,7 @@
  *
  * Script Properties (Project Settings): XODIMLAR_SHEET_ID, SOROV_SHEET_ID, PLATFORMA_SHEET_ID.
  * Onboarding moduli: setup() yangi jadvallarni ham yaratadi. Ishlayotgan jadvalda bir marta setupOnboarding() ni ishga tushiring.
+ * Huquqlar: «Huquqlar» varag'i birinchi murojaatda o'zi yaratiladi (qo'lda sozlash shart emas); bo'sh bo'lsa standart ruxsatlar ishlaydi.
  * Xodimlar jadvali FAQAT O'QILADI. So'rovlar jadvaliga faqat 3 ta ustun yoziladi: Holat, Mas'ul HR, HR izohi.
  */
 
@@ -31,7 +32,7 @@ var TASK_STATUSES = [{ key: 'qilinadi', label: 'Qilinadi' }, { key: 'jarayonda',
 var VAC_STATUSES = ['Yangi', 'Ishda', 'Nomzodlar yuborildi', 'Suhbat bosqichida', 'Yopildi', "To'xtatildi", 'Bekor qilindi'];
 var EMP_STATUSES = ['Faol', "Ta'tilda", 'Dekretda', 'Ishdan ketgan'];
 var PRIORITIES = ['Past', 'Oddiy', 'Yuqori', 'Shoshilinch'];
-var ROLES = ['admin', 'hr', 'rekruter'];
+var BUILTIN_LABELS = { admin: 'Administrator', hr: 'HR mutaxassisi', rekruter: 'Rekruter' };   // o'rnatilgan profillar (huquqlar: Huquqlar varag'i)
 var COMPANIES = ['savod', 'avto'];
 
 // Platforma jadvali varaqlari. Sarlavhadagi ' belgisi kalitda tushirib qoldiriladi (mas'ul -> masul).
@@ -52,7 +53,9 @@ var TABLES = {
   obfb: { name: 'Onboarding fikrlar', cols: ['id', 'reja_id', 'turi', 'muallif', 'sana', 'ball', 'matn'] },
   // Shartnoma ishlari moduli (shartnoma 1-ilovasi: kelishilgan ishlar ro'yxati)
   loyiha: { name: 'Shartnoma ishlari', cols: ['id', 'bosqich', 'guruh', 'raqam', 'ish', 'dod', 'isbot', 'isbot_havola', 'holat', "mas'ul", 'izoh', 'bajarildi_sana', 'bajardi', 'tartib', 'yangilangan', 'yangilagan'] },
-  loyihaset: { name: 'Loyiha sozlamalari', cols: ['key', 'qiymat', 'yangilangan', 'yangilagan'] }
+  loyihaset: { name: 'Loyiha sozlamalari', cols: ['key', 'qiymat', 'yangilangan', 'yangilagan'] },
+  // Huquqlar moduli: profil (rol) -> ruxsatlar. Admin qatori saqlanmaydi (admin doim hamma narsaga ega).
+  huquq: { name: 'Huquqlar', cols: ['profil', 'nomi', 'ruxsatlar', 'tizim', 'yangilangan', 'yangilagan'] }
 };
 
 // ---------- Kirish nuqtalari ----------
@@ -74,7 +77,7 @@ function doPost(e) {
     var user = null;
     if (!def.pub) {
       user = auth_(req.token);
-      if (def.roles.indexOf(user.rol) < 0) return fail_resp_('FORBIDDEN', "Bu amal uchun ruxsatingiz yo'q.");
+      if (!can_(user, def.perm)) return fail_resp_('FORBIDDEN', "Bu amal uchun ruxsatingiz yo'q.");
     }
     if (def.write) { lock = LockService.getScriptLock(); lock.waitLock(20000); }
     var data;
@@ -89,58 +92,66 @@ function doPost(e) {
   }
 }
 
-var ALL = ['admin', 'hr', 'rekruter'], HRADM = ['admin', 'hr'], ADM = ['admin'];
+// Har bir amal `perm` bilan: ruxsat kaliti yoki massiv (istalgani yetadi). perm yo'q = har qanday kirgan foydalanuvchi.
+// Admin hamma narsaga ega. 'sys.*' kalitlari faqat admin uchun (Tizim). Ruxsatlar katalogi va standartlari: PERM_GROUPS, PERM_DEFAULTS.
 var ACTIONS = {
   'login': { pub: true, fn: aLogin_ },
-  'logout': { roles: ALL, fn: aLogout_ },
-  'me': { roles: ALL, fn: function (u) { return { user: pubUser_(u) }; } },
-  'bootstrap': { roles: ALL, fn: aBootstrap_ },
-  'sync': { roles: ALL, fn: aSync_ },
-  'candidates.list': { roles: ALL, fn: aCandList_ },
-  'candidates.save': { roles: ALL, write: true, fn: aCandSave_ },
-  'candidates.move': { roles: ALL, write: true, fn: aCandMove_ },
-  'candidates.addNote': { roles: ALL, write: true, fn: aCandNote_ },
-  'candidates.history': { roles: ALL, fn: aCandHistory_ },
-  'candidates.events': { roles: ALL, fn: aCandEvents_ },
-  'candidates.archive': { roles: ALL, write: true, fn: aCandArchive_ },
-  'candidates.delete': { roles: HRADM, write: true, fn: aCandDelete_ },
-  'vacancies.list': { roles: ALL, fn: aVacList_ },
-  'vacancies.update': { roles: ALL, write: true, fn: aVacUpdate_ },
-  'employees.list': { roles: HRADM, fn: aEmpList_ },
-  'employees.updateStatus': { roles: HRADM, write: true, fn: aEmpStatus_ },
-  'tasks.list': { roles: ALL, fn: aTaskList_ },
-  'tasks.save': { roles: ALL, write: true, fn: aTaskSave_ },
-  'tasks.move': { roles: ALL, write: true, fn: aTaskMove_ },
-  'tasks.delete': { roles: ALL, write: true, fn: aTaskDelete_ },
-  'users.list': { roles: ADM, fn: aUsersList_ },
-  'users.add': { roles: ADM, write: true, fn: aUsersAdd_ },
-  'users.resetPassword': { roles: ADM, write: true, fn: aUsersReset_ },
-  'users.update': { roles: ADM, write: true, fn: aUsersUpdate_ },
-  'journal.list': { roles: ADM, fn: aJournal_ },
-  // Onboarding (admin, hr)
-  'obCreatePlan': { roles: HRADM, write: true, fn: aObCreatePlan_ },
-  'obUpdateTask': { roles: HRADM, write: true, fn: aObUpdateTask_ },
-  'obAddFeedback': { roles: HRADM, write: true, fn: aObAddFeedback_ },
-  'obSetPlanStatus': { roles: HRADM, write: true, fn: aObSetPlanStatus_ },
-  'obRegenerateToken': { roles: HRADM, write: true, fn: aObRegenerateToken_ },
-  'obDeletePlan': { roles: ADM, write: true, fn: aObDeletePlan_ },
-  'obSaveTemplate': { roles: HRADM, write: true, fn: aObSaveTemplate_ },
-  'obDeleteTemplate': { roles: HRADM, write: true, fn: aObDeleteTemplate_ },
-  'obSaveTemplateTask': { roles: HRADM, write: true, fn: aObSaveTemplateTask_ },
-  'obDeleteTemplateTask': { roles: HRADM, write: true, fn: aObDeleteTemplateTask_ },
-  'obSaveTest': { roles: HRADM, write: true, fn: aObSaveTest_ },
-  'obDeleteTest': { roles: HRADM, write: true, fn: aObDeleteTest_ },
+  'logout': { fn: aLogout_ },
+  'me': { fn: function (u) { return { user: pubUser_(u) }; } },
+  'bootstrap': { fn: aBootstrap_ },
+  'sync': { fn: aSync_ },
+  'candidates.list': { perm: ['kanban.view', 'stat.rek'], fn: aCandList_ },
+  'candidates.save': { perm: 'kanban.edit', write: true, fn: aCandSave_ },
+  'candidates.move': { perm: 'kanban.edit', write: true, fn: aCandMove_ },
+  'candidates.addNote': { perm: 'kanban.edit', write: true, fn: aCandNote_ },
+  'candidates.history': { perm: 'kanban.view', fn: aCandHistory_ },
+  'candidates.events': { perm: ['kanban.view', 'stat.rek'], fn: aCandEvents_ },
+  'candidates.archive': { perm: 'kanban.edit', write: true, fn: aCandArchive_ },
+  'candidates.delete': { perm: 'kanban.delete', write: true, fn: aCandDelete_ },
+  'vacancies.list': { perm: ['vak.view', 'stat.rek', 'kanban.view'], fn: aVacList_ },
+  'vacancies.update': { perm: 'vak.edit', write: true, fn: aVacUpdate_ },
+  'employees.list': { perm: ['emp.view', 'stat.emp'], fn: aEmpList_ },
+  'employees.updateStatus': { perm: 'emp.edit', write: true, fn: aEmpStatus_ },
+  'tasks.list': { perm: 'task.view', fn: aTaskList_ },
+  'tasks.save': { perm: 'task.edit', write: true, fn: aTaskSave_ },
+  'tasks.move': { perm: 'task.edit', write: true, fn: aTaskMove_ },
+  'tasks.delete': { perm: 'task.edit', write: true, fn: aTaskDelete_ },
+  'users.list': { perm: 'sys.settings', fn: aUsersList_ },
+  'users.add': { perm: 'sys.settings', write: true, fn: aUsersAdd_ },
+  'users.resetPassword': { perm: 'sys.settings', write: true, fn: aUsersReset_ },
+  'users.update': { perm: 'sys.settings', write: true, fn: aUsersUpdate_ },
+  'journal.list': { perm: 'sys.journal', fn: aJournal_ },
+  // Huquqlar (faqat admin)
+  'huquq.get': { perm: 'sys.huquq', fn: aHuquqGet_ },
+  'huquq.save': { perm: 'sys.huquq', write: true, fn: aHuquqSave_ },
+  'huquq.reset': { perm: 'sys.huquq', write: true, fn: aHuquqReset_ },
+  'huquq.addProfile': { perm: 'sys.huquq', write: true, fn: aHuquqAdd_ },
+  'huquq.renameProfile': { perm: 'sys.huquq', write: true, fn: aHuquqRename_ },
+  'huquq.deleteProfile': { perm: 'sys.huquq', write: true, fn: aHuquqDelete_ },
+  // Onboarding
+  'obCreatePlan': { perm: 'ob.edit', write: true, fn: aObCreatePlan_ },
+  'obUpdateTask': { perm: 'ob.edit', write: true, fn: aObUpdateTask_ },
+  'obAddFeedback': { perm: 'ob.edit', write: true, fn: aObAddFeedback_ },
+  'obSetPlanStatus': { perm: 'ob.edit', write: true, fn: aObSetPlanStatus_ },
+  'obRegenerateToken': { perm: 'ob.edit', write: true, fn: aObRegenerateToken_ },
+  'obDeletePlan': { perm: 'ob.delete', write: true, fn: aObDeletePlan_ },
+  'obSaveTemplate': { perm: 'ob.edit', write: true, fn: aObSaveTemplate_ },
+  'obDeleteTemplate': { perm: 'ob.edit', write: true, fn: aObDeleteTemplate_ },
+  'obSaveTemplateTask': { perm: 'ob.edit', write: true, fn: aObSaveTemplateTask_ },
+  'obDeleteTemplateTask': { perm: 'ob.edit', write: true, fn: aObDeleteTemplateTask_ },
+  'obSaveTest': { perm: 'ob.edit', write: true, fn: aObSaveTest_ },
+  'obDeleteTest': { perm: 'ob.edit', write: true, fn: aObDeleteTest_ },
   // Onboarding: xodim sahifasi uchun ochiq amallar (login yo'q, faqat havola tokeni)
   'obEmployeeView': { pub: true, fn: aObEmployeeView_ },
   'obEmployeeDone': { pub: true, write: true, fn: aObEmployeeDone_ },
   'obTestStart': { pub: true, fn: aObTestStart_ },
   'obTestSubmit': { pub: true, write: true, fn: aObTestSubmit_ },
   'obEmployeeSurvey': { pub: true, write: true, fn: aObEmployeeSurvey_ },
-  // Shartnoma ishlari (admin, hr)
-  'loyihaSave': { roles: HRADM, write: true, fn: aLoyihaSave_ },
-  'loyihaToggle': { roles: HRADM, write: true, fn: aLoyihaToggle_ },
-  'loyihaDelete': { roles: HRADM, write: true, fn: aLoyihaDelete_ },
-  'loyihaSettings': { roles: HRADM, write: true, fn: aLoyihaSettings_ }
+  // Shartnoma ishlari
+  'loyihaSave': { perm: 'ly.edit', write: true, fn: aLoyihaSave_ },
+  'loyihaToggle': { perm: 'ly.edit', write: true, fn: aLoyihaToggle_ },
+  'loyihaDelete': { perm: 'ly.edit', write: true, fn: aLoyihaDelete_ },
+  'loyihaSettings': { perm: 'ly.edit', write: true, fn: aLoyihaSettings_ }
 };
 
 // ---------- Umumiy yordamchilar ----------
@@ -273,7 +284,10 @@ function tbl_(name) {
   if (MEMO[k]) return MEMO[k];
   var def = TABLES[name], ss = platform_();
   var sh = ss.getSheetByName(def.name);
-  if (!sh) { sh = ss.insertSheet(def.name); writeHeader_(sh, def); }
+  if (!sh) {
+    try { sh = ss.insertSheet(def.name); } catch (e) { sh = ss.getSheetByName(def.name); if (!sh) throw e; }   // varaq kerak bo'lganda o'zi yaratiladi
+    writeHeader_(sh, def);
+  }
   MEMO[k] = { sh: sh, def: def, keys: def.cols.map(tkey_) };
   return MEMO[k];
 }
@@ -533,7 +547,11 @@ function aBootstrap_(user) {
     user: pubUser_(user), stages: STAGES, sources: SOURCES, taskStatuses: TASK_STATUSES, vacancyStatuses: VAC_STATUSES,
     empStatuses: EMP_STATUSES, priorities: PRIORITIES, lists: readLists_(), users: users
   };
+  var cfg = huquqCfg_();
+  out.perms = userPerms_(user);
+  out.profiles = cfg.map(function (p) { return { key: p.key, label: p.label, builtin: p.builtin }; });
   if (user.rol === 'admin') {
+    out.matrix = {}; cfg.forEach(function (p) { out.matrix[p.key] = p.perms; });
     var base = 'https://docs.google.com/spreadsheets/d/';
     out.links = [
       { name: 'Xodimlar anketasi', url: base + sheetId_('XODIMLAR_SHEET_ID', DEFAULT_XODIMLAR_ID) },
@@ -543,18 +561,20 @@ function aBootstrap_(user) {
   }
   return out;
 }
-// Bitta so'rovda hamma narsa: mavjud funksiyalar qayta ishlatiladi, shuning uchun rol qoidalari bir xil
-// (rekruter xodimlarni hech qachon olmaydi, vazifalar rol bo'yicha filtrlanadi).
+// Bitta so'rovda hamma narsa: mavjud funksiyalar qayta ishlatiladi. Har bir blok faqat tegishli ko'rish ruxsati bo'lsa qo'shiladi
+// (ruxsatlar har so'rovda joriy sozlamadan olinadi: o'zgarish darhol amal qiladi). Vazifalar task.all bo'lmasa faqat o'ziniki.
 function aSync_(user, req) {
-  var out = {
-    serverTime: nowIso_(), bootstrap: aBootstrap_(user), candidates: aCandList_(), events: aCandEvents_(),
-    vacancies: aVacList_(), tasks: aTaskList_(user)
-  };
-  if (HRADM.indexOf(user.rol) >= 0) {
-    out.employees = aEmpList_();
-    var ob = aObAll_();   // Onboarding: faqat admin va hr (rekruter ko'rmaydi)
+  var out = { serverTime: nowIso_(), bootstrap: aBootstrap_(user) };
+  if (can_(user, ['kanban.view', 'stat.rek'])) { out.candidates = aCandList_(); out.events = aCandEvents_(); }
+  if (can_(user, ['vak.view', 'stat.rek', 'kanban.view'])) out.vacancies = aVacList_();
+  if (can_(user, 'task.view')) out.tasks = aTaskList_(user);
+  if (can_(user, ['emp.view', 'stat.emp'])) out.employees = aEmpList_();
+  if (can_(user, 'ob.view')) {
+    var ob = aObAll_();   // Onboarding
     Object.keys(ob).forEach(function (k) { out[k] = ob[k]; });
-    var ly = aLoyihaAll_();   // Shartnoma ishlari: faqat admin va hr
+  }
+  if (can_(user, 'ly.view')) {
+    var ly = aLoyihaAll_();   // Shartnoma ishlari
     Object.keys(ly).forEach(function (k) { out[k] = ly[k]; });
   }
   return out;
@@ -921,7 +941,7 @@ function taskOut_(r) {
     holat: r.holat || 'qilinadi', tartib: num_(r.tartib), yaratgan: r.yaratgan
   };
 }
-function taskVisible_(user, r) { return user.rol !== 'rekruter' || r.masul === user.login || r.yaratgan === user.login; }
+function taskVisible_(user, r) { return can_(user, 'task.all') || r.masul === user.login || r.yaratgan === user.login; }
 function taskStatus_(k) { for (var i = 0; i < TASK_STATUSES.length; i++) if (TASK_STATUSES[i].key === k) return k; return ''; }
 function aTaskList_(user) {
   return rows_('tasks').filter(function (r) { return taskVisible_(user, r); }).map(taskOut_);
@@ -988,13 +1008,186 @@ function aTaskDelete_(user, req) {
   return true;
 }
 
+// ---------- Huquqlar (rollar va ruxsatlar) ----------
+// Ruxsat katalogi: guruhlar -> kalitlar. 'sys.*' faqat admin uchun (jadvalda qulflangan qatorlar).
+var PERM_GROUPS = [
+  { key: 'umumiy', label: 'Umumiy', icon: 'home', items: [
+    { key: 'bosh', label: 'Bosh sahifa', desc: "Statistik ko'rsatkichlar va diqqat talab qiladigan ishlar" }] },
+  { key: 'rekruting', label: 'Rekruting', icon: 'kanban', items: [
+    { key: 'kanban.view', label: "Kanban — ko'rish", desc: "Nomzodlar doskasi va nomzod kartalarini ochish" },
+    { key: 'kanban.edit', label: "Kanban — nomzod qo'shish/tahrirlash/ko'chirish", desc: "Nomzod qo'shish, tahrirlash, bosqichga o'tkazish, izoh va arxivlash" },
+    { key: 'kanban.delete', label: "Nomzodni o'chirish", desc: "Nomzodni butunlay o'chirish (qaytarib bo'lmaydi)" },
+    { key: 'vak.view', label: "Vakansiyalar — ko'rish", desc: "Filiallardan kelgan vakansiya so'rovlari" },
+    { key: 'vak.edit', label: "Vakansiya holatini o'zgartirish", desc: "Holat, mas'ul HR va HR izohini o'zgartirish" }] },
+  { key: 'vazifalar', label: 'Vazifalar', icon: 'check', items: [
+    { key: 'task.view', label: "Vazifalar — ko'rish", desc: "O'zi mas'ul yoki o'zi yaratgan vazifalar" },
+    { key: 'task.all', label: "Barcha xodimlarning vazifalarini ko'rish", desc: "Boshqalarning vazifalari ham ko'rinadi va tahrirlanadi" },
+    { key: 'task.edit', label: 'Vazifa yaratish/tahrirlash', desc: "Yaratish, tahrirlash, ko'chirish va o'chirish" }] },
+  { key: 'xodimlar', label: 'Xodimlar', icon: 'users', items: [
+    { key: 'emp.view', label: "Xodimlar ro'yxati va shaxsiy ma'lumotlar", desc: "Telefon, tug'ilgan sana va boshqa anketa ma'lumotlari" },
+    { key: 'emp.edit', label: "Xodim holatini o'zgartirish", desc: "Ish holati, ketgan sana, sabab va HR izohi" },
+    { key: 'emp.export', label: 'CSV eksport', desc: "Xodimlar ro'yxatini CSV faylga yuklab olish" }] },
+  { key: 'onboarding', label: 'Onboarding', icon: 'flag', items: [
+    { key: 'ob.view', label: "Onboarding — ko'rish", desc: "Yangi xodimlarning moslashuv rejalari va natijalari" },
+    { key: 'ob.edit', label: 'Onboarding rejalar/shablonlar/testlarni tahrirlash', desc: "Reja boshlash, topshiriq belgilash, fikr, qaror, shablon va testlar" },
+    { key: 'ob.delete', label: "Onboarding rejasini o'chirish", desc: "Rejani topshiriqlari va fikrlari bilan o'chirish" }] },
+  { key: 'shartnoma', label: 'Shartnoma ishlari', icon: 'clipcheck', items: [
+    { key: 'ly.view', label: "Shartnoma ishlari — ko'rish", desc: "Kelishilgan ishlar ro'yxati va bajarilish holati" },
+    { key: 'ly.edit', label: 'Belgilash va tahrirlash', desc: "Bajarildi belgisi, ish qo'shish, tahrirlash va o'chirish" }] },
+  { key: 'dashboard', label: 'Dashboard', icon: 'chart', items: [
+    { key: 'stat.emp', label: 'Xodimlar statistikasi', desc: "Xodimlar bo'yicha diagrammalar" },
+    { key: 'stat.rek', label: 'Rekruting statistikasi', desc: "Vakansiya va nomzodlar bo'yicha diagrammalar" },
+    { key: 'pdf', label: 'PDF yuklab olish', desc: "Statistika va shartnoma ishlarini PDF qilib yuklash" }] },
+  { key: 'tizim', label: 'Tizim', icon: 'gear', admin: true, items: [
+    { key: 'sys.settings', label: 'Sozlamalar va foydalanuvchilar', desc: "Foydalanuvchi qo'shish, rol berish, parolni tiklash" },
+    { key: 'sys.journal', label: 'Jurnal', desc: "Tizimdagi barcha amallar tarixi" },
+    { key: 'sys.huquq', label: 'Huquqlar', desc: "Profillar va ruxsatlarni boshqarish" }] }
+];
+// Bog'liqlik: kalit -> u talab qiladigan "ko'rish" kaliti
+var PERM_DEPS = {
+  'kanban.edit': 'kanban.view', 'kanban.delete': 'kanban.view', 'vak.edit': 'vak.view',
+  'task.all': 'task.view', 'task.edit': 'task.view', 'emp.edit': 'emp.view', 'emp.export': 'emp.view',
+  'ob.edit': 'ob.view', 'ob.delete': 'ob.view', 'ly.edit': 'ly.view'
+};
+// Standart ruxsatlar = huquqlar moduli kiritilishidan oldingi rollar xatti-harakati bilan bir xil
+var PERM_DEFAULTS = {
+  hr: ['bosh', 'kanban.view', 'kanban.edit', 'kanban.delete', 'vak.view', 'vak.edit', 'task.view', 'task.all', 'task.edit', 'emp.view', 'emp.edit', 'emp.export',
+    'ob.view', 'ob.edit', 'ly.view', 'ly.edit', 'stat.emp', 'stat.rek', 'pdf'],
+  rekruter: ['bosh', 'kanban.view', 'kanban.edit', 'vak.view', 'vak.edit', 'task.view', 'task.edit', 'stat.rek', 'pdf']
+};
+function permKeys_(withSys) {
+  var out = [];
+  PERM_GROUPS.forEach(function (g) { g.items.forEach(function (it) { if (withSys || !g.admin) out.push(it.key); }); });
+  return out;
+}
+// Tozalash: noma'lum va 'sys.*' kalitlar tashlanadi, bog'liq "ko'rish" qo'shiladi, katalog tartibida.
+function permClose_(list) {
+  var set = {};
+  (list || []).forEach(function (k) { set[String(k)] = true; });
+  var valid = permKeys_(false), out = [];
+  Object.keys(PERM_DEPS).forEach(function (k) { if (set[k] && valid.indexOf(PERM_DEPS[k]) >= 0) set[PERM_DEPS[k]] = true; });
+  valid.forEach(function (k) { if (set[k]) out.push(k); });
+  return out;
+}
+function permParse_(txt) { return permClose_(String(txt || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean)); }
+// Joriy sozlama: [{key, label, builtin, perms}], tartib: admin, hr, rekruter, keyin maxsus profillar
+function huquqCfg_() {
+  if (MEMO.hcfg) return MEMO.hcfg;
+  var rows = rows_('huquq'), by = {}, out = [];
+  rows.forEach(function (r) { if (r.profil) by[r.profil] = r; });
+  out.push({ key: 'admin', label: BUILTIN_LABELS.admin, builtin: true, perms: permKeys_(true) });
+  ['hr', 'rekruter'].forEach(function (k) {
+    var r = by[k];
+    out.push({ key: k, label: (r && str_(r.nomi, 40)) || BUILTIN_LABELS[k], builtin: true, perms: r ? permParse_(r.ruxsatlar) : PERM_DEFAULTS[k].slice() });
+  });
+  rows.forEach(function (r) {
+    if (r.profil && !BUILTIN_LABELS[r.profil]) out.push({ key: r.profil, label: str_(r.nomi, 40) || r.profil, builtin: false, perms: permParse_(r.ruxsatlar) });
+  });
+  MEMO.hcfg = out;
+  return out;
+}
+function profileOf_(key) { var c = huquqCfg_(); for (var i = 0; i < c.length; i++) if (c[i].key === key) return c[i]; return null; }
+function profileKeys_() { return huquqCfg_().map(function (p) { return p.key; }); }
+function userPerms_(user) { var p = profileOf_(user.rol); return p ? p.perms.slice() : []; }
+// perm: kalit yoki massiv (istalgani yetadi). Admin doim o'tadi; 'sys.*' faqat admin.
+function can_(user, perm) {
+  if (!perm) return true;
+  if (user.rol === 'admin') return true;
+  var need = Array.isArray(perm) ? perm : [perm], have = userPerms_(user);
+  for (var i = 0; i < need.length; i++) if (need[i].indexOf('sys.') !== 0 && have.indexOf(need[i]) >= 0) return true;
+  return false;
+}
+function huquqOut_() {
+  var cnt = {};
+  rows_('users').forEach(function (u) { if (u.faol === 'ha') cnt[u.rol] = (cnt[u.rol] || 0) + 1; });
+  return {
+    profiles: huquqCfg_().map(function (p) { return { key: p.key, label: p.label, builtin: p.builtin, perms: p.perms, count: cnt[p.key] || 0 }; }),
+    groups: PERM_GROUPS, deps: PERM_DEPS
+  };
+}
+function huquqPut_(user, key, label, perms, builtin) {
+  var t = tbl_('huquq'), rows = rowsW_('huquq'), cur = null;
+  rows.forEach(function (r) { if (r.profil === key) cur = r; });
+  var o = { profil: key, nomi: label, ruxsatlar: perms.join(','), tizim: builtin ? '1' : '', yangilangan: nowIso_(), yangilagan: user.login };
+  if (cur) { for (var k in o) cur[k] = o[k]; writeRow_(t, cur._r, strip_(cur)); touch_('huquq'); } else addRow_('huquq', o);
+  MEMO.hcfg = null;
+}
+function aHuquqGet_() { return huquqOut_(); }
+function aHuquqSave_(user, req) {
+  var m = req.matrix;
+  if (!m || typeof m !== 'object') bad_("Ma'lumot noto'g'ri.");
+  var cfg = huquqCfg_(), changed = [];
+  Object.keys(m).forEach(function (k) {
+    if (k === 'admin') return;   // admin o'zgarmaydi
+    var p = profileOf_(k);
+    if (!p) bad_("Profil topilmadi: " + k);
+    if (!Array.isArray(m[k])) bad_("Ruxsatlar ro'yxati noto'g'ri.");
+    var next = permClose_(m[k]);
+    if (next.join(',') !== p.perms.join(',')) changed.push(k + ' (' + (next.length - p.perms.length >= 0 ? '+' : '') + (next.length - p.perms.length) + ')');
+    p.next = next;
+  });
+  cfg.forEach(function (p) { if (p.next) { var n = p.next; delete p.next; if (n.join(',') !== p.perms.join(',') || !rowExists_(p.key)) huquqPut_(user, p.key, p.label, n, p.builtin); } });
+  if (changed.length) log_(user, 'huquq.save', changed.join('; '));
+  return huquqOut_();
+}
+function rowExists_(key) { return rows_('huquq').some(function (r) { return r.profil === key; }); }
+function aHuquqReset_(user) {
+  huquqCfg_().forEach(function (p) {
+    if (p.key === 'admin') return;
+    if (p.builtin) huquqPut_(user, p.key, BUILTIN_LABELS[p.key], PERM_DEFAULTS[p.key].slice(), true);
+    else huquqPut_(user, p.key, p.label, ['bosh'], false);
+  });
+  log_(user, 'huquq.reset', 'standartga qaytarildi');
+  return huquqOut_();
+}
+function slug_(s) {
+  return String(s || '').toLowerCase().replace(/[ʻʼ`´’']/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 20);
+}
+function aHuquqAdd_(user, req) {
+  var label = str_(req.label, 40);
+  if (label.length < 2) bad_('Profil nomini kiriting (kamida 2 ta belgi).');
+  var cfg = huquqCfg_();
+  if (cfg.length >= 30) bad_("Profillar soni chegaraga yetdi.");
+  if (cfg.some(function (p) { return p.label.toLowerCase() === label.toLowerCase(); })) bad_('Bunday nomli profil mavjud.');
+  var base = slug_(label) || 'profil', key = base, n = 2;
+  if (key.length < 2) key = base = 'profil';
+  while (profileKeys_().indexOf(key) >= 0) key = base.slice(0, 17) + '_' + (n++);
+  huquqPut_(user, key, label, ['bosh'], false);
+  log_(user, 'huquq.addProfile', key + ' (' + label + ')');
+  var out = huquqOut_(); out.key = key;
+  return out;
+}
+function aHuquqRename_(user, req) {
+  var key = String(req.key || ''), p = profileOf_(key), label = str_(req.label, 40);
+  if (!p || key === 'admin') bad_("Bu profilning nomini o'zgartirib bo'lmaydi.");
+  if (label.length < 2) bad_('Profil nomini kiriting (kamida 2 ta belgi).');
+  if (huquqCfg_().some(function (x) { return x.key !== key && x.label.toLowerCase() === label.toLowerCase(); })) bad_('Bunday nomli profil mavjud.');
+  var old = p.label;
+  huquqPut_(user, key, label, p.perms, p.builtin);
+  log_(user, 'huquq.renameProfile', key + ': ' + old + ' -> ' + label);
+  return huquqOut_();
+}
+function aHuquqDelete_(user, req) {
+  var key = String(req.key || ''), p = profileOf_(key);
+  if (!p) fail_('NOT_FOUND', 'Profil topilmadi.');
+  if (p.builtin) bad_("O'rnatilgan profilni o'chirib bo'lmaydi.");
+  var n = rows_('users').filter(function (u) { return u.rol === key && u.faol === 'ha'; }).length;
+  if (n) bad_("Bu profilda " + n + " ta faol foydalanuvchi bor. Avval ularning rolini o'zgartiring.");
+  var row = null;
+  rowsW_('huquq').forEach(function (r) { if (r.profil === key) row = r; });
+  if (row) dropRow_('huquq', row);
+  MEMO.hcfg = null;
+  log_(user, 'huquq.deleteProfile', key + ' (' + p.label + ')');
+  return huquqOut_();
+}
+
 // ---------- Foydalanuvchilar (admin) ----------
 function aUsersList_() { return rows_('users').map(pubUser_); }
 function aUsersAdd_(user, req) {
   var login = String(req.login || '').trim().toLowerCase(), ism = str_(req.ism, 80), rol = String(req.rol || '');
   if (!/^[a-z0-9_.]{3,30}$/.test(login)) bad_("Login 3–30 ta belgi: kichik lotin harflari, raqam, nuqta yoki _.");
   if (ism.length < 2) bad_('Ismni kiriting.');
-  if (ROLES.indexOf(rol) < 0) bad_("Rol noto'g'ri.");
+  if (profileKeys_().indexOf(rol) < 0) bad_("Rol noto'g'ri.");
   var rows = rowsW_('users');
   if (findUser_(rows, login)) bad_('Bunday login mavjud.');
   var pass = randomPassword_(), salt = randomHex_(16);
@@ -1018,12 +1211,13 @@ function aUsersUpdate_(user, req) {
   if (!u) fail_('NOT_FOUND', 'Foydalanuvchi topilmadi.');
   var self = u.login === user.login, ch = [];
   if (req.rol !== undefined) {
-    if (ROLES.indexOf(req.rol) < 0) bad_("Rol noto'g'ri.");
+    if (profileKeys_().indexOf(req.rol) < 0) bad_("Rol noto'g'ri.");
     if (self && req.rol !== u.rol) bad_("O'z rolingizni o'zgartira olmaysiz.");
     if (u.rol !== req.rol) { ch.push('rol ' + u.rol + ' -> ' + req.rol); u.rol = req.rol; }
   }
   if (req.faol !== undefined) {
     var f = req.faol ? 'ha' : '';
+    if (req.faol && profileKeys_().indexOf(req.rol !== undefined ? req.rol : u.rol) < 0) bad_("Foydalanuvchining profili o'chirilgan. Avval rolni tanlang.");
     if (self && !req.faol) bad_("O'zingizni o'chira olmaysiz.");
     if (u.faol !== f) { ch.push(req.faol ? 'faollashtirildi' : "o'chirildi"); u.faol = f; }
   }
