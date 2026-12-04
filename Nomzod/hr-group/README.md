@@ -12,10 +12,12 @@ hr-group/
   app.css           uslublar (Onest shrifti, Savod #047A3A, Avto Akbar #216BF4)
   config.js         endpoint (Apps Script web app URL)
   logos/            ikkala logotip
-  js/               util, api, ob-seed + mock (demo), store (ombor va sinxronlash), charts, app, overview, kanban, vacancies, work, dashboard, onboarding, settings
+  js/               util, api, ob-seed + loyiha-seed + mock (demo), store (ombor va sinxronlash), charts, app, overview, kanban, vacancies, work, dashboard, onboarding, shartnoma, settings
   xodim/            xodimning ochiq sahifasi (Onboarding): index.html, xodim.js, xodim.css
   apps-script/HRGroup.gs   backend (bitta mustaqil Apps Script loyihasi)
   apps-script/make-ob-seed.js   js/ob-seed.js ni HRGroup.gs dagi boshlang'ich ma'lumotdan qayta yaratadi (faqat dasturchi uchun)
+  apps-script/make-loyiha-seed.js   js/loyiha-seed.js ni HRGroup.gs dagi loyihaSeedData_() dan qayta yaratadi (faqat dasturchi uchun)
+  apps-script/loyiha-seed.json   Shartnoma ishlari manba ro'yxati (HRGroup.gs dagi loyihaSeedData_() shundan olingan)
   README.md
 ```
 Butun papkani istalgan statik hostingga ko'chirish yetarli (+ `HRGroup.gs` deploy).
@@ -92,6 +94,15 @@ Bosqichlar: 0 «Ishga kelishdan oldin», 1 «Birinchi kun», 2 «Birinchi hafta�
 
 Demo rejimida (`?demo=1`) 3 ta namunaviy onboarding bor. Xodim sahifasini demo ko'rish: `/hr-group/xodim/?t=demo` (yoki `t=demo-instruktor`, `t=demo-arabtili`), tarmoqsiz. Demo ma'lumot `js/ob-seed.js` da; u `HRGroup.gs` dagi `obSeedData_()` dan `node apps-script/make-ob-seed.js` bilan yaratiladi.
 
+## Shartnoma ishlari moduli
+Admin va HR uchun («HR ish muhiti» → **Shartnoma ishlari**). Shartnoma 1-ilovasidagi kelishilgan ishlar ro'yxati: 4 bosqich + butun muddat (M) bandlari, jami 55 ta ish. Har bir ish uchun: «Bajarildi, qachonki» (DoD) mezoni va isbot. Belgi qo'yilganda holat `bajarildi`, sana va bajargan login saqlanadi.
+- Umumiy va bosqichlar bo'yicha progress; «Loyiha boshlangan sana» kiritilsa, bosqichlarning kalendar sanalari chiqadi va bosqich muddati o'tgan, lekin bajarilmagan ishlarda qizil «Muddati o'tgan» belgisi paydo bo'ladi.
+- Tahrirlash (panel): raqam, bosqich, guruh, ish, DoD, isbot, isbot havolasi, holat (Yangi / Jarayonda / Bajarildi), mas'ul, izoh; «Ish qo'shish» va o'chirish (tasdiq bilan).
+- Filtr: Hammasi / Bajarilmagan / Bajarildi + qidiruv. «PDF yuklab olish» joriy filtr bo'yicha A4 hujjat yaratadi (har bosqich uchun jadval; qatorlar sahifa chegarasida bo'linmaydi). Kompaniya filtri bu bo'limga ta'sir qilmaydi.
+- Amallar: `loyihaSave`, `loyihaToggle`, `loyihaDelete`, `loyihaSettings` (faqat admin/hr). Varaqlar: «Shartnoma ishlari», «Loyiha sozlamalari». Ro'yxat `sync` javobiga faqat admin/hr uchun qo'shiladi (`loyiha`, `loyihaSet`).
+- **Mavjud o'rnatishda: `HRGroup.gs` ni yangilab, bir marta `setupLoyiha()` ni ishga tushiring** (muharrirda funksiyani tanlab **Run**), keyin **Deploy → Manage deployments → Edit → New version**. U ikkala varaqni yaratadi va ishlar ro'yxatini, faqat varaq bo'sh bo'lsa, yozadi (qayta ishga tushirish xavfsiz). Yangi o'rnatishda `setup()` buni o'zi qiladi.
+- Demo (`?demo=1`): to'liq ishlaydi (boshlang'ich ma'lumot `js/loyiha-seed.js`; ro'yxat o'zgarsa `node apps-script/make-loyiha-seed.js`). Bosqich nomlari va kun oraliqlari hozircha kodda (seed), sahifadan tahrirlanmaydi.
+
 ## Tezlik
 Platforma tez ishlashi uchun bir nechta kesh qatlami bor. Bilib qo'yish kerak bo'lgan narsalar:
 - **Bitta so'rov bilan yuklash.** Kirgandan keyin brauzer `sync` amali orqali hamma ma'lumotni (nomzodlar, vakansiyalar, vazifalar, xodimlar) bir martada oladi. Bo'limlar orasida o'tish endi so'rovsiz, bir zumda.
@@ -107,7 +118,7 @@ Platforma tez ishlashi uchun bir nechta kesh qatlami bor. Bilib qo'yish kerak bo
 `/hr-group/?demo=1` — brauzer ichidagi soxta backend (60 xodim, 8 so'rov, 35 nomzod, 10 vazifa). Rolni tanlab kirasiz, parol shart emas. Hech narsa saqlanmaydi, sahifa yangilansa ma'lumotlar tiklanadi. Demo Apps Script kechikishini taqlid qiladi (har bir so'rov ~1,5 soniya; `&lat=100` bilan o'zgartiriladi), shuning uchun tezkor (optimistik) ishlash ko'rinib turadi. `endpoint` bo'sh bo'lsa, oddiy sahifa «Tizim hali ulanmagan» deb ko'rsatadi.
 
 ## PDF eksport
-Dashboard sahifalarida «PDF yuklab olish» (A4, ikkala logotip, filtrlar, sana, kim eksport qilgani; diagramma kartalari sahifa chegarasida kesilmaydi). html2pdf.js cdnjs'dan bosilganda yuklanadi; yuklanmasa, brauzerning chop etish oynasi ochiladi (PDF sifatida saqlash mumkin).
+Dashboard sahifalarida (va «Shartnoma ishlari»da) «PDF yuklab olish» (A4, ikkala logotip, filtrlar, sana, kim eksport qilgani; diagramma kartalari sahifa chegarasida kesilmaydi). html2pdf.js cdnjs'dan bosilganda yuklanadi; yuklanmasa, brauzerning chop etish oynasi ochiladi (PDF sifatida saqlash mumkin).
 
 ## Topshirish (handover) ro'yxati
 1. 3 ta jadvalning (Xodimlar, So'rovlar, HR Group — Platforma) egaligini kompaniya Google hisobiga o'tkazing yoki nusxa oling.

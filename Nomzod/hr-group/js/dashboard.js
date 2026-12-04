@@ -22,11 +22,12 @@
       im.onerror = function () { res(src); }; im.src = src;
     });
   }
-  function pdfRoot(title, filters, content, logos) {
+  function pdfRoot(title, filters, content, logos, opts) {
+    opts = opts || {};
     var u = HRG.user();
     var head = h('header', { class: 'pdf-head' },
       h('div', { class: 'pdf-logos' }, h('img', { src: logos[0], alt: '', width: 57, height: 30 }), h('span', { class: 'vdiv' }), h('img', { src: logos[1], alt: '', width: 98, height: 32 })),
-      h('h1', { text: 'HR Group — ' + title }),
+      h('h1', { text: opts.fullTitle || ('HR Group — ' + title) }),
       h('p', { class: 'pdf-meta' }, h('span', { text: 'Filtrlar: ' + filters }), h('span', { text: 'Sana: ' + stamp() }), h('span', { text: 'Eksport qildi: ' + u.ism + ' (' + (HRG.ROLES[u.rol] || u.rol) + ')' })));
     var clone = content.cloneNode(true), root = h('div', { class: 'pdf-root' }, head, clone);
     // html2canvas uchun SVG: aniq o'lcham va inline uslublar (CSS sinflari rasmga o'tmaydi)
@@ -60,26 +61,28 @@
     }
     HRG.$$('.pdf-page', pages).forEach(function (p) { p.classList.add('fixed'); });
   }
-  HRG.exportPdf = function (title, slug, filters, content, btn) {
+  // opts (ixtiyoriy): { fullTitle: sarlavha butunlay almashadi, flow: true — diagramma kartalariga bo'lmasdan, tabiiy oqim (jadvallar), avoid: html2pdf uchun qo'shimcha selektorlar }
+  HRG.exportPdf = function (title, slug, filters, content, btn, opts) {
+    opts = opts || {};
     var label = btn.textContent; btn.disabled = true; btn.textContent = 'Tayyorlanmoqda…';
     var name = 'HR-Group-' + slug + '-' + HRG.today() + '.pdf';
     var scrollY = window.scrollY; window.scrollTo(0, 0);
     var holder = h('div', { class: 'pdf-holder' }), root;
     function done() { holder.remove(); window.scrollTo(0, scrollY); btn.disabled = false; btn.textContent = label; }
     Promise.all([loadLib(), raster('logos/savod.svg', 57, 30), raster('logos/avtoakbar.svg', 98, 32)]).then(function (r) {
-      root = pdfRoot(title, filters, content, [r[1], r[2]]); holder.appendChild(root); document.body.appendChild(holder); paginate(root);
+      root = pdfRoot(title, filters, content, [r[1], r[2]], opts); holder.appendChild(root); document.body.appendChild(holder); if (!opts.flow) paginate(root);
       return new Promise(function (r2) { setTimeout(r2, 80); }).then(function () {
         return window.html2pdf().set({
           margin: [8, 8, 10, 8], filename: name, image: { type: 'jpeg', quality: 0.95 },
           html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: '.chart-card' }
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['.chart-card'].concat(opts.avoid || []) }
         }).from(root).save();
       });
     }).then(function () { done(); HRG.toast('PDF yuklab olindi'); }, function (e) {
       console.warn('PDF:', e);
       // zaxira: brauzer chop etish (PDF sifatida saqlash mumkin)
       HRG.toast("PDF yaratib bo'lmadi — chop etish oynasi ochilmoqda (PDF sifatida saqlang).", 'warn');
-      if (!root) { root = pdfRoot(title, filters, content, ['logos/savod.svg', 'logos/avtoakbar.svg']); holder.appendChild(root); document.body.appendChild(holder); paginate(root); }
+      if (!root) { root = pdfRoot(title, filters, content, ['logos/savod.svg', 'logos/avtoakbar.svg'], opts); holder.appendChild(root); document.body.appendChild(holder); if (!opts.flow) paginate(root); }
       holder.classList.add('print-only'); document.body.classList.add('printing');
       var after = function () { window.removeEventListener('afterprint', after); document.body.classList.remove('printing'); done(); };
       window.addEventListener('afterprint', after);

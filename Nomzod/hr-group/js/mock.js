@@ -167,6 +167,7 @@
     st.seq.task = TK.length;
     st.log.push({ vaqt: isoT(0), login: 'ali', action: 'login', tafsilot: '' }, { vaqt: isoT(1), login: 'hr', action: 'candidates.move', tafsilot: 'N-0004: Saralash -> Telefon suhbat' }, { vaqt: isoT(2), login: 'rekruter', action: 'candidates.save', tafsilot: 'N-0020 (yangi)' });
     st.ob = obBuild(T);
+    st.ly = lyBuild(T);
     return st;
   }
 
@@ -174,7 +175,8 @@
   function fail(code, msg) { var e = new Error(msg); e.code = code; throw e; }
   var HRADM = ['admin', 'hr'], ALL = ['admin', 'hr', 'rekruter'], ADM = ['admin'];
   var ROLE = { login: null, logout: ALL, me: ALL, bootstrap: ALL, sync: ALL, 'candidates.list': ALL, 'candidates.save': ALL, 'candidates.move': ALL, 'candidates.addNote': ALL, 'candidates.history': ALL, 'candidates.events': ALL, 'candidates.archive': ALL, 'candidates.delete': HRADM, 'vacancies.list': ALL, 'vacancies.update': ALL, 'employees.list': HRADM, 'employees.updateStatus': HRADM, 'tasks.list': ALL, 'tasks.save': ALL, 'tasks.move': ALL, 'tasks.delete': ALL, 'users.list': ADM, 'users.add': ADM, 'users.resetPassword': ADM, 'users.update': ADM, 'journal.list': ADM,
-    obCreatePlan: HRADM, obUpdateTask: HRADM, obAddFeedback: HRADM, obSetPlanStatus: HRADM, obRegenerateToken: HRADM, obDeletePlan: ADM, obSaveTemplate: HRADM, obDeleteTemplate: HRADM, obSaveTemplateTask: HRADM, obDeleteTemplateTask: HRADM, obSaveTest: HRADM, obDeleteTest: HRADM };
+    obCreatePlan: HRADM, obUpdateTask: HRADM, obAddFeedback: HRADM, obSetPlanStatus: HRADM, obRegenerateToken: HRADM, obDeletePlan: ADM, obSaveTemplate: HRADM, obDeleteTemplate: HRADM, obSaveTemplateTask: HRADM, obDeleteTemplateTask: HRADM, obSaveTest: HRADM, obDeleteTest: HRADM,
+    loyihaSave: HRADM, loyihaToggle: HRADM, loyihaDelete: HRADM, loyihaSettings: HRADM };
   var PUB = { obEmployeeView: 1, obEmployeeDone: 1, obTestStart: 1, obTestSubmit: 1, obEmployeeSurvey: 1 };   // xodim sahifasi: login yo'q, faqat havola tokeni
   var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
   var nowIso = function () { return new Date().toISOString(); };
@@ -218,6 +220,7 @@
       if (HRADM.indexOf(u.rol) >= 0) {
         o.employees = H['employees.list'](u);
         var ob = S.ob; o.obTemplates = clone(ob.tpls); o.obTplTasks = clone(ob.tpltasks); o.obPlans = clone(ob.plans); o.obTasks = clone(ob.tasks); o.obTests = clone(ob.tests); o.obFeedback = clone(ob.fb);
+        o.loyiha = clone(S.ly.items); o.loyihaSet = [{ key: 'boshlanish', qiymat: S.ly.boshlanish }];
       }
       return o;
     },
@@ -574,6 +577,56 @@
       S.ob.fb.push(f);
       if (p.taskId) { var t = obFind(S.ob.tasks, p.taskId); if (t && t.reja_id === pl.id && t.masul === 'Xodim' && t.yopilish === 'belgi' && t.holat !== 'Bajarildi') obDone(t, 'xodim'); }
       return { ok: true, fikr: clone(f) };
+    }
+  });
+
+  /* ---------- Shartnoma ishlari ---------- */
+  var LY_HOLAT = ['', 'jarayonda', 'bajarildi'];
+  function lyBuild(T) {
+    var seed = window.HRG_LOYIHA_SEED || { bosqichlar: [], ishlar: [] }, stamp = new Date().toISOString(), start = HRG.addDays(T, -30);
+    var items = seed.ishlar.map(function (r, i) {
+      return { id: 'LY-' + String(i + 1).padStart(4, '0'), bosqich: r[0], guruh: r[1], raqam: r[2], ish: r[3], dod: r[4], isbot: r[5], isbot_havola: '', holat: '', masul: '', izoh: '', bajarildi_sana: '', bajardi: '', tartib: i + 1, yangilangan: stamp, yangilagan: '' };
+    });
+    items.forEach(function (it, i) {   // demo: 1-bosqichning boshi bajarilgan, bir nechtasi jarayonda
+      if (it.bosqich === '1' && i < 6) { it.holat = 'bajarildi'; it.bajarildi_sana = HRG.addDays(T, -28 + i * 3); it.bajardi = 'hr'; }
+      else if (it.raqam === '1.7' || it.raqam === '1.8') { it.holat = 'jarayonda'; it.masul = 'Malika Karimova'; }
+      else if (it.raqam === 'M.2') { it.holat = 'bajarildi'; it.bajarildi_sana = HRG.addDays(T, -7); it.bajardi = 'ali'; }
+    });
+    items[0].isbot_havola = 'https://example.com/bayonnoma'; items[1].izoh = 'Buyurtmachi tasdiqladi.';
+    return { items: items, boshlanish: start, seq: items.length };
+  }
+  function lySave(u, d) {
+    d = d || {};
+    var st = (window.HRG_LOYIHA_SEED || { bosqichlar: [] }).bosqichlar;
+    if (!st.some(function (b) { return b.key === String(d.bosqich); })) fail('BAD_REQUEST', 'Bosqichni tanlang.');
+    var ish = String(d.ish || '').replace(/\s+/g, ' ').trim().slice(0, 300); if (ish.length < 2) fail('BAD_REQUEST', 'Ish nomini kiriting.');
+    var raqam = String(d.raqam || '').trim().slice(0, 20); if (!raqam) fail('BAD_REQUEST', 'Raqamni kiriting (masalan, 2.14).');
+    var havola = String(d.isbot_havola || '').trim().slice(0, 500); if (havola && !/^https?:\/\/[^\s]+$/i.test(havola)) fail('BAD_REQUEST', "Isbot havolasi http:// yoki https:// bilan boshlanishi kerak.");
+    var holat = LY_HOLAT.indexOf(d.holat) >= 0 ? d.holat : '';
+    var f = { bosqich: String(d.bosqich), guruh: String(d.guruh || '').trim().slice(0, 120), raqam: raqam, ish: ish, dod: String(d.dod || '').trim().slice(0, 1000), isbot: String(d.isbot || '').trim().slice(0, 500), isbot_havola: havola, masul: String(d.masul || '').trim().slice(0, 120), izoh: String(d.izoh || '').trim().slice(0, 2000) };
+    var it = d.id ? S.ly.items.filter(function (x) { return x.id === d.id; })[0] : null;
+    if (d.id && !it) fail('NOT_FOUND', 'Ish topilmadi.');
+    if (!it) { it = { id: 'LY-' + String(++S.ly.seq).padStart(4, '0'), holat: '', bajarildi_sana: '', bajardi: '', tartib: S.ly.items.reduce(function (m, x) { return Math.max(m, x.tartib); }, 0) + 1 }; S.ly.items.push(it); }
+    Object.assign(it, f);
+    if (holat === 'bajarildi') { if (it.holat !== 'bajarildi') { it.bajarildi_sana = HRG.today(); it.bajardi = u.login; } } else { it.bajarildi_sana = ''; it.bajardi = ''; }
+    it.holat = holat; it.yangilangan = nowIso(); it.yangilagan = u.login;
+    logA(u, 'loyihaSave', it.id + ' ' + it.raqam); return clone(it);
+  }
+  Object.assign(H, {
+    loyihaSave: function (u, p) { return lySave(u, p.item || p); },
+    loyihaToggle: function (u, p) {
+      var it = S.ly.items.filter(function (x) { return x.id === p.id; })[0]; if (!it) fail('NOT_FOUND', 'Ish topilmadi.');
+      if (p.bajarildi === true) { if (it.holat !== 'bajarildi') { it.holat = 'bajarildi'; it.bajarildi_sana = HRG.today(); it.bajardi = u.login; } }
+      else if (it.holat === 'bajarildi') { it.holat = ''; it.bajarildi_sana = ''; it.bajardi = ''; }
+      it.yangilangan = nowIso(); it.yangilagan = u.login; logA(u, 'loyihaToggle', it.id); return clone(it);
+    },
+    loyihaDelete: function (u, p) {
+      var n = S.ly.items.length; S.ly.items = S.ly.items.filter(function (x) { return x.id !== p.id; });
+      if (n === S.ly.items.length) fail('NOT_FOUND', 'Ish topilmadi.'); logA(u, 'loyihaDelete', p.id); return true;
+    },
+    loyihaSettings: function (u, p) {
+      var v = p.qiymat ? String(p.qiymat).slice(0, 10) : ''; if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) fail('BAD_REQUEST', "Sana noto'g'ri.");
+      S.ly.boshlanish = v; logA(u, 'loyihaSettings', 'boshlanish = ' + v); return { key: 'boshlanish', qiymat: v };
     }
   });
 
