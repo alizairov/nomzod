@@ -49,7 +49,10 @@ var TABLES = {
   obplan: { name: 'Onboarding rejalar', cols: ['id', 'nomzod_id', 'ism', 'telefon', 'kompaniya', 'lavozim', 'shablon_id', 'mentor', 'boshlanish', 'sinov_tugash', 'holat', 'token', 'qaror_izoh', 'yaratgan', 'yaratilgan'] },
   obtask: { name: 'Onboarding topshiriqlar', cols: ['id', 'reja_id', 'bosqich', 'tartib', 'nomi', 'tavsif', 'masul', 'yopilish', 'material_url', 'test_id', 'muddat', 'holat', 'bajarildi_sana', 'kim', 'ball', 'urinish', 'izoh'] },
   obtest: { name: 'Onboarding testlar', cols: ['id', 'nomi', 'otish_bali', 'vaqt_daqiqa', 'max_urinish', 'savollar'] },
-  obfb: { name: 'Onboarding fikrlar', cols: ['id', 'reja_id', 'turi', 'muallif', 'sana', 'ball', 'matn'] }
+  obfb: { name: 'Onboarding fikrlar', cols: ['id', 'reja_id', 'turi', 'muallif', 'sana', 'ball', 'matn'] },
+  // Shartnoma ishlari moduli (shartnoma 1-ilovasi: kelishilgan ishlar ro'yxati)
+  loyiha: { name: 'Shartnoma ishlari', cols: ['id', 'bosqich', 'guruh', 'raqam', 'ish', 'dod', 'isbot', 'isbot_havola', 'holat', "mas'ul", 'izoh', 'bajarildi_sana', 'bajardi', 'tartib', 'yangilangan', 'yangilagan'] },
+  loyihaset: { name: 'Loyiha sozlamalari', cols: ['key', 'qiymat', 'yangilangan', 'yangilagan'] }
 };
 
 // ---------- Kirish nuqtalari ----------
@@ -132,7 +135,12 @@ var ACTIONS = {
   'obEmployeeDone': { pub: true, write: true, fn: aObEmployeeDone_ },
   'obTestStart': { pub: true, fn: aObTestStart_ },
   'obTestSubmit': { pub: true, write: true, fn: aObTestSubmit_ },
-  'obEmployeeSurvey': { pub: true, write: true, fn: aObEmployeeSurvey_ }
+  'obEmployeeSurvey': { pub: true, write: true, fn: aObEmployeeSurvey_ },
+  // Shartnoma ishlari (admin, hr)
+  'loyihaSave': { roles: HRADM, write: true, fn: aLoyihaSave_ },
+  'loyihaToggle': { roles: HRADM, write: true, fn: aLoyihaToggle_ },
+  'loyihaDelete': { roles: HRADM, write: true, fn: aLoyihaDelete_ },
+  'loyihaSettings': { roles: HRADM, write: true, fn: aLoyihaSettings_ }
 };
 
 // ---------- Umumiy yordamchilar ----------
@@ -546,6 +554,8 @@ function aSync_(user, req) {
     out.employees = aEmpList_();
     var ob = aObAll_();   // Onboarding: faqat admin va hr (rekruter ko'rmaydi)
     Object.keys(ob).forEach(function (k) { out[k] = ob[k]; });
+    var ly = aLoyihaAll_();   // Shartnoma ishlari: faqat admin va hr
+    Object.keys(ly).forEach(function (k) { out[k] = ly[k]; });
   }
   return out;
 }
@@ -1589,6 +1599,193 @@ function setupOnboarding() {
   return report;
 }
 
+// ---------- Shartnoma ishlari ----------
+// Boshlang'ich ma'lumot: apps-script/loyiha-seed.json bilan bir xil. Demo uchun js/loyiha-seed.js ni
+// `node apps-script/make-loyiha-seed.js` yaratadi (shu funksiyadan). Bosqich kalitlari frontend bilan umumiy.
+function loyihaSeedData_() {
+  return {
+  bosqichlar: [
+    {"key": "1", "nomi": "Topish va audit", "dan": 1, "gacha": 21, "natija": "HR mutaxassis ishga qabul qilingan, audit hisoboti", "yopilish": "HR ishga chiqqan, audit hisoboti tasdiqlangan"},
+    {"key": "2", "nomi": "Poydevor", "dan": 22, "gacha": 60, "natija": "Tuzilma, siyosatlar, nizomlar, shablonlar", "yopilish": "Hujjatlar to'plami tasdiqlangan"},
+    {"key": "3", "nomi": "Joriy qilish va avtomatlashtirish", "dan": 61, "gacha": 80, "natija": "Kadrlar bazasi, e'lon qilingan qoidalar, avtomatlashtirish", "yopilish": "Xodimlar tanishtirilgan, baza to'ldirilgan"},
+    {"key": "4", "nomi": "Topshirish", "dan": 81, "gacha": 90, "natija": "HR mustaqil ishlaydi, HR qo'llanmasi", "yopilish": "Yakuniy qabul akti imzolangan"},
+    {"key": "M", "nomi": "Butun muddat davomida: mentorlik va hisobot", "dan": 1, "gacha": 90, "natija": "", "yopilish": ""}
+  ],
+  ishlar: [
+    ["1", "", "1.1", "Kickoff uchrashuvi", "Maqsadlar, mas'ul shaxslar, aloqa kanali va haftalik uchrashuv kuni kelishilgan", "Uchrashuv bayonnomasi"],
+    ["1", "", "1.2", "HR mutaxassis kompetensiya modeli", "Lavozim talablari, kompetensiyalar va baholash mezonlari yozilgan, Buyurtmachi tasdiqlagan", "Tasdiqlangan model"],
+    ["1", "", "1.3", "HR vakansiyasini e'lon qilish", "E'lon matni tasdiqlangan va kamida 3 ta kanalda joylashtirilgan", "E'lon havolalari"],
+    ["1", "", "1.4", "Nomzodlarni saralash va baholash", "Kamida 2 ta saralangan nomzod baholash xulosasi bilan Buyurtmachiga taqdim etilgan", "Nomzodlar kartalari"],
+    ["1", "", "1.5", "HR mutaxassisni ishga qabul qilish", "Buyurtmachi nomzodni tanlagan, mehnat shartnomasi tuzilgan, HR ishga chiqqan", "Mehnat shartnomasi, buyruq"],
+    ["1", "", "1.6", "Xodimlar inventarizatsiyasi", "Ikkala kompaniyaning barcha faol xodimlari ro'yxati: F.I.Sh., lavozim, filial, ishga kirgan sana, rasmiylashtirilganlik holati", "Xodimlar ro'yxati"],
+    ["1", "", "1.7", "Kadrlar hujjatlari auditi", "Mehnat shartnomalari, buyruqlar va elektron mehnat daftarchasi holati tekshirilgan, kamchiliklar ro'yxati tuzilgan", "Kamchiliklar ro'yxati"],
+    ["1", "", "1.8", "Jarayonlar auditi", "Ishga olish, ishdan bo'shatish va intizom amalda qanday ishlashi rahbar va kamida 3 ta filial mas'uli bilan suhbat orqali yozilgan", "Suhbatlar xulosasi"],
+    ["1", "", "1.9", "HR audit hisoboti", "Joriy holat, xavflar va ustuvor ishlar yozilgan, rahbar bilan muhokama qilingan va tasdiqlangan", "Tasdiqlangan hisobot"],
+    ["2", "Tashkiliy poydevor", "2.1", "Tashkiliy tuzilma", "Ikkala kompaniyaning bo'limlari, filiallari va bo'ysunish chiziqlari sxemada ko'rsatilgan, tasdiqlangan", "Tasdiqlangan sxema"],
+    ["2", "Tashkiliy poydevor", "2.2", "Shtat jadvali", "Barcha lavozimlar va ularning soni kompaniya va filial bo'yicha ro'yxatda, tasdiqlangan", "Shtat jadvali"],
+    ["2", "Tashkiliy poydevor", "2.3", "Lavozim yo'riqnomalari", "Kelishilgan ____ ta asosiy lavozim uchun vazifa, huquq va mas'uliyatlar yozilgan, tasdiqlangan", "Yo'riqnomalar to'plami"],
+    ["2", "Tashkiliy poydevor", "2.4", "HR Group nizomi", "HR bo'limining vazifalari, vakolatlari, bo'ysunishi va ikkala kompaniyaga xizmat tartibi yozilgan, tasdiqlangan", "Tasdiqlangan nizom"],
+    ["2", "Tashkiliy poydevor", "2.5", "Ichki mehnat tartibi qoidalari", "Ish vaqti, tanaffus, kechikish, kiyinish va xulq-atvor qoidalari yozilgan, tasdiqlangan", "Tasdiqlangan qoidalar"],
+    ["2", "Ishga olish", "2.6", "Ishga olish siyosati", "Vakansiya ochilishidan ishga chiqishgacha bo'lgan bosqichlar, mas'ullar va muddatlar yozilgan, tasdiqlangan", "Siyosat va jarayon xaritasi"],
+    ["2", "Ishga olish", "2.7", "Vakansiya so'rovi formasi", "Filial rahbari HRga vakansiya so'rovini bitta forma orqali yuboradi", "Ishlayotgan forma"],
+    ["2", "Ishga olish", "2.8", "Intervyu va baholash shablonlari", "Asosiy lavozimlar uchun savollar banki va nomzodni baholash varag'i tayyor", "Shablonlar"],
+    ["2", "Ishga olish", "2.9", "Taklif xati (offer) va rad javobi shablonlari", "Ishga taklif va rad javobi matnlari tayyor, tasdiqlangan", "Shablonlar"],
+    ["2", "Ishga olish", "2.10", "Ishga qabul qilish hujjatlari ro'yxati", "Yangi xodimdan olinadigan hujjatlar va rasmiylashtirish tartibi yozilgan", "Ro'yxat"],
+    ["2", "Onboarding", "2.11", "Onboarding siyosati", "1-kun, 1-hafta, 1-oy va sinov muddati rejasi hamda mentor (buddy) roli yozilgan, tasdiqlangan", "Tasdiqlangan siyosat"],
+    ["2", "Onboarding", "2.12", "Onboarding checklist va welcome-pack", "Yangi xodim uchun checklist hamda kompaniya, qoidalar va kontaktlar haqidagi qo'llanma tayyor", "Checklist, welcome-pack"],
+    ["2", "Onboarding", "2.13", "Sinov muddati yakuni bo'yicha baholash shakli", "Sinov muddati natijasini baholash mezonlari va shakl tayyor", "Shakl"],
+    ["2", "Kadrlar hujjatlari va kelishuvlar", "2.14", "Mehnat shartnomasi shablonlari", "Asosiy ish, o'rindoshlik va muddatli mehnat shartnomalari shablonlari tayyor, tasdiqlangan", "Shablonlar"],
+    ["2", "Kadrlar hujjatlari va kelishuvlar", "2.15", "Fuqarolik-huquqiy shartnoma (GPH) shabloni", "Shtatdan tashqari ijrochilar uchun shablon tayyor, tasdiqlangan", "Shablon"],
+    ["2", "Kadrlar hujjatlari va kelishuvlar", "2.16", "Maxfiylik (NDA) va moddiy javobgarlik shartnomalari", "Ikkala shablon tayyor, qaysi lavozimlarga qo'llanilishi belgilangan", "Shablonlar"],
+    ["2", "Kadrlar hujjatlari va kelishuvlar", "2.17", "Kadrlar buyruqlari shablonlari", "Ishga qabul, o'tkazish, ta'til, rag'batlantirish, intizomiy jazo va ishdan bo'shatish buyruqlari shablonlari tayyor", "Shablonlar to'plami"],
+    ["2", "Kadrlar hujjatlari va kelishuvlar", "2.18", "Kadrlar hujjatlarini yuritish yo'riqnomasi", "Hujjatlarni raqamlash, saqlash, arxivlash va elektron mehnat daftarchasi bilan ishlash tartibi yozilgan", "Yo'riqnoma"],
+    ["2", "Intizom", "2.19", "Intizom nizomi", "Qoidabuzarlik turlari va ularga mos intizomiy choralar Mehnat kodeksiga muvofiq yozilgan, tasdiqlangan", "Tasdiqlangan nizom"],
+    ["2", "Intizom", "2.20", "Tushuntirish xati va dalolatnoma shablonlari", "Tushuntirish xatini talab qilish xati, tushuntirish xati va qoidabuzarlik dalolatnomasi shablonlari tayyor", "Shablonlar"],
+    ["2", "Intizom", "2.21", "Hayfsan va boshqa intizomiy jazolarni qo'llash tartibi", "Qadamlar, muddatlar, mas'ullar va buyruq shabloni yozilgan", "Jarayon xaritasi"],
+    ["2", "Ishdan bo'shatish va xayrlashish", "2.22", "Ishdan bo'shatish jarayoni", "O'z xohishi, tomonlar kelishuvi, sinovdan o'tmaslik va intizomiy asoslar bo'yicha qadamlar, muddatlar va hujjatlar yozilgan", "Jarayon xaritasi"],
+    ["2", "Ishdan bo'shatish va xayrlashish", "2.23", "Offboarding checklist va aylanma varaqa", "Mol-mulk, kirish huquqlari va ishlarni topshirish hamda yakuniy hisob-kitob tartibi tayyor", "Checklist, aylanma varaqa"],
+    ["2", "Ishdan bo'shatish va xayrlashish", "2.24", "Exit-intervyu shakli", "Ishdan ketish sabablarini aniqlash uchun savollar shakli tayyor", "Shakl"],
+    ["2", "Ishdan bo'shatish va xayrlashish", "2.25", "Hujjatlar to'plamini tasdiqlash", "2.1–2.24 bandlardagi hujjatlar Buyurtmachi tomonidan tasdiqlangan", "Tasdiq xati yoki dalolatnoma"],
+    ["3", "Kadrlar bazasi va hujjatlar", "3.1", "Kadrlar bazasi", "Majburiy maydonlari va kirish huquqlari belgilangan yagona baza yaratilgan", "Baza havolasi"],
+    ["3", "Kadrlar bazasi va hujjatlar", "3.2", "Xodimlarni bazaga kiritish", "Ikkala kompaniyaning barcha faol xodimlari bazada, majburiy maydonlar to'ldirilgan", "Baza hisoboti"],
+    ["3", "Kadrlar bazasi va hujjatlar", "3.3", "Hujjatlar arxivi", "Har bir xodim uchun elektron (zarur bo'lsa qog'oz) shaxsiy papka yuritish tartibiga muvofiq ochilgan", "Arxiv tuzilmasi"],
+    ["3", "Kadrlar bazasi va hujjatlar", "3.4", "Hujjatlardagi kamchiliklarni bartaraf etish", "1.7-banddagi kamchiliklar ro'yxati kelishilgan darajada yopilgan", "Yopilgan ro'yxat"],
+    ["3", "Qoidalarni joriy qilish", "3.5", "Qoidalarni e'lon qilish", "Ichki mehnat tartibi qoidalari va intizom nizomi bilan faol xodimlarning kamida 60+ foizi imzo qo'yib tanishgan", "Tanishuv varaqalari"],
+    ["3", "Qoidalarni joriy qilish", "3.6", "Filial rahbarlari uchun brifing", "Kamida 1 ta uchrashuvda yangi jarayonlar (vakansiya so'rovi, onboarding, intizom) tushuntirilgan", "Ishtirokchilar ro'yxati"],
+    ["3", "Qoidalarni joriy qilish", "3.7", "Ishga olish jarayonini sinash", "Kamida 1 ta vakansiya yangi siyosat bo'yicha boshidan oxirigacha o'tkazilgan", "Vakansiya kartasi"],
+    ["3", "Qoidalarni joriy qilish", "3.8", "Onboardingni sinash", "Kamida 1 ta yangi xodim onboarding checklist bo'yicha o'tgan", "To'ldirilgan checklist"],
+    ["3", "Avtomatlashtirish", "3.9", "Vakansiya so'rovlari va nomzodlar oqimi", "So'rovlar va nomzodlar bitta jadvalda avtomatik yig'iladi, holati kuzatiladi", "Ishlayotgan jadval"],
+    ["3", "Avtomatlashtirish", "3.10", "Elektron checklistlar", "Onboarding va offboarding checklistlari elektron shaklda ishlaydi", "Ishlayotgan shakllar"],
+    ["3", "Avtomatlashtirish", "3.11", "Avtomatik eslatmalar", "Sinov muddati tugashi, shartnoma muddati va ta'til bo'yicha eslatmalar HRga avtomatik keladi", "Eslatmalar namunasi"],
+    ["3", "Avtomatlashtirish", "3.12", "Hujjatlarni avtomatik to'ldirish", "Buyruq va shartnoma shablonlari bazadagi ma'lumotlar asosida avtomatik to'ldiriladi", "Namuna hujjat"],
+    ["3", "Avtomatlashtirish", "3.13", "HR hisoboti", "Xodimlar soni, kirish/chiqish va ochiq vakansiyalar bo'yicha oylik hisobot avtomatik shakllanadi", "Hisobot namunasi"],
+    ["4", "", "4.1", "HR qo'llanmasi (playbook)", "Barcha HR jarayonlari qadam-baqadam, shablonlarga havolalar bilan yozilgan", "Qo'llanma"],
+    ["4", "", "4.2", "HRning mustaqil ishlashi", "HR ishga olish, onboarding, intizomiy hujjat va ishdan bo'shatish jarayonlarini mentor kuzatuvida kamida bir martadan mustaqil bajargan (amalda yoki mashq tarzida)", "Mentor xulosasi"],
+    ["4", "", "4.3", "HRning keyingi 3 oylik ish rejasi", "Tizimni qo'llab-quvvatlash va rivojlantirish bo'yicha reja tuzilgan, rahbar bilan kelishilgan", "Ish rejasi"],
+    ["4", "", "4.4", "Fayl va kirish huquqlarini topshirish", "Barcha hujjat, jadval va vositalar Buyurtmachi akkauntiga o'tkazilgan, Ijrochining kirish huquqlari yopilgan", "Topshirish ro'yxati"],
+    ["4", "", "4.5", "Yakuniy hisobot va uchrashuv", "Bajarilgan ishlar, natijalar va tavsiyalar rahbarga taqdim etilgan", "Yakuniy hisobot"],
+    ["4", "", "4.6", "Yakuniy qabul akti", "1-ilovadagi barcha ishlar bajarilgan, akt imzolangan", "Imzolangan akt"],
+    ["M", "", "M.1", "HR mutaxassisga mentorlik", "HR ishga chiqqandan keyin har haftada kamida 1 ta mentorlik sessiyasi o'tkazilgan", "Sessiyalar qaydi"],
+    ["M", "", "M.2", "Haftalik holat hisoboti", "Har haftada Buyurtmachining mas'ul shaxsiga hisobot yuborilgan", "Yozishmalar"]
+  ]
+  };
+}
+var LOYIHA_HOLAT = ['', 'jarayonda', 'bajarildi'];
+function loyihaStageOk_(k) {
+  var b = loyihaSeedData_().bosqichlar;
+  for (var i = 0; i < b.length; i++) if (b[i].key === k) return true;
+  return false;
+}
+function loyihaOut_(r) {
+  return {
+    id: r.id, bosqich: r.bosqich, guruh: r.guruh, raqam: r.raqam, ish: r.ish, dod: r.dod, isbot: r.isbot, isbot_havola: r.isbot_havola,
+    holat: LOYIHA_HOLAT.indexOf(r.holat) >= 0 ? r.holat : '', masul: r.masul, izoh: r.izoh, bajarildi_sana: normDate_(r.bajarildi_sana),
+    bajardi: r.bajardi, tartib: num_(r.tartib), yangilangan: r.yangilangan, yangilagan: r.yangilagan
+  };
+}
+function loyihaSetOut_() {
+  var out = [];
+  rows_('loyihaset').forEach(function (r) { out.push({ key: r.key, qiymat: r.qiymat }); });
+  return out;
+}
+function aLoyihaAll_() { return { loyiha: rows_('loyiha').map(loyihaOut_), loyihaSet: loyihaSetOut_() }; }
+function loyihaFind_(id) {
+  var cur = null;
+  rowsW_('loyiha').forEach(function (r) { if (r.id === id) cur = r; });
+  if (!cur) fail_('NOT_FOUND', 'Ish topilmadi.');
+  return cur;
+}
+function loyihaSetDone_(cur, user, done) {   // bajarildi belgisi: sana va bajargan kishi
+  if (done) { if (cur.holat !== 'bajarildi') { cur.holat = 'bajarildi'; cur.bajarildi_sana = todayIso_(); cur.bajardi = user.login; } }
+  else if (cur.holat === 'bajarildi') { cur.holat = ''; cur.bajarildi_sana = ''; cur.bajardi = ''; }
+}
+function aLoyihaSave_(user, req) {
+  var d = req.item || req;
+  var bosqich = str_(d.bosqich, 10);
+  if (!loyihaStageOk_(bosqich)) bad_("Bosqichni tanlang.");
+  var ish = str_(d.ish, 300);
+  if (ish.length < 2) bad_('Ish nomini kiriting.');
+  var raqam = str_(d.raqam, 20);
+  if (!raqam) bad_('Raqamni kiriting (masalan, 2.14).');
+  var havola = str_(d.isbot_havola, 500);
+  if (havola && !isHttp_(havola)) bad_("Isbot havolasi http:// yoki https:// bilan boshlanishi kerak.");
+  var holat = LOYIHA_HOLAT.indexOf(d.holat) >= 0 ? d.holat : '';
+  var t = tbl_('loyiha'), rows = rowsW_('loyiha'), now = nowIso_(), cur = null;
+  var fields = { bosqich: bosqich, guruh: str_(d.guruh, 120), raqam: raqam, ish: ish, dod: txt_(d.dod, 1000), isbot: txt_(d.isbot, 500), isbot_havola: havola, masul: str_(d.masul, 120), izoh: txt_(d.izoh, 2000) };
+  if (d.id) {
+    rows.forEach(function (r) { if (r.id === d.id) cur = r; });
+    if (!cur) fail_('NOT_FOUND', 'Ish topilmadi.');
+    for (var k in fields) cur[k] = fields[k];
+    if (holat === 'bajarildi') loyihaSetDone_(cur, user, true);
+    else { if (cur.holat === 'bajarildi') { cur.bajarildi_sana = ''; cur.bajardi = ''; } cur.holat = holat; }
+    cur.yangilangan = now; cur.yangilagan = user.login;
+    writeRow_(t, cur._r, strip_(cur)); touch_('loyiha');
+    log_(user, 'loyihaSave', cur.id + ' ' + cur.raqam + ' ' + ish);
+    return loyihaOut_(cur);
+  }
+  var mx = 0;
+  rows.forEach(function (r) { if (num_(r.tartib) > mx) mx = num_(r.tartib); });
+  var o = { id: nextId_(rows, 'LY-', 'id', 4), holat: '', bajarildi_sana: '', bajardi: '', tartib: String(mx + 1), yangilangan: now, yangilagan: user.login };
+  for (var f in fields) o[f] = fields[f];
+  if (holat === 'bajarildi') { o.holat = 'bajarildi'; o.bajarildi_sana = todayIso_(); o.bajardi = user.login; } else o.holat = holat;
+  var made = addRow_('loyiha', o);
+  log_(user, 'loyihaSave', o.id + ' ' + raqam + ' ' + ish + ' (yangi)');
+  return loyihaOut_(made);
+}
+function aLoyihaToggle_(user, req) {
+  var cur = loyihaFind_(req.id), done = req.bajarildi === true || req.bajarildi === 'true';
+  loyihaSetDone_(cur, user, done);
+  cur.yangilangan = nowIso_(); cur.yangilagan = user.login;
+  writeRow_(tbl_('loyiha'), cur._r, strip_(cur)); touch_('loyiha');
+  log_(user, 'loyihaToggle', cur.id + ' ' + cur.raqam + ': ' + (done ? 'bajarildi' : 'bekor'));
+  return loyihaOut_(cur);
+}
+function aLoyihaDelete_(user, req) {
+  var cur = loyihaFind_(req.id);
+  dropRow_('loyiha', cur);
+  log_(user, 'loyihaDelete', cur.id + ' ' + cur.raqam + ' ' + cur.ish);
+  return true;
+}
+function aLoyihaSettings_(user, req) {
+  var key = str_(req.key || 'boshlanish', 40);
+  if (key !== 'boshlanish') bad_("Noma'lum sozlama.");
+  var val = req.qiymat ? normDate_(req.qiymat) : '';
+  if (req.qiymat && !val) bad_("Sana noto'g'ri.");
+  var t = tbl_('loyihaset'), rows = rowsW_('loyihaset'), cur = null, now = nowIso_();
+  rows.forEach(function (r) { if (r.key === key) cur = r; });
+  if (cur) { cur.qiymat = val; cur.yangilangan = now; cur.yangilagan = user.login; writeRow_(t, cur._r, strip_(cur)); touch_('loyihaset'); }
+  else addRow_('loyihaset', { key: key, qiymat: val, yangilangan: now, yangilagan: user.login });
+  log_(user, 'loyihaSettings', key + ' = ' + val);
+  return { key: key, qiymat: val };
+}
+function loyihaEnsureSheets_(ss) {
+  ['loyiha', 'loyihaset'].forEach(function (k) {
+    var def = TABLES[k], sh = ss.getSheetByName(def.name);
+    if (!sh) sh = ss.insertSheet(def.name);
+    if (String(sh.getRange(1, 1).getValue()) !== def.cols[0]) writeHeader_(sh, def);
+  });
+}
+// Faqat "Shartnoma ishlari" varag'i bo'sh bo'lsa to'ldiriladi.
+function loyihaSeed_() {
+  if (tbl_('loyiha').sh.getLastRow() >= 2) return false;
+  var now = nowIso_(), list = loyihaSeedData_().ishlar.map(function (r, i) {
+    return { id: obId_('LY-', i + 1, 4), bosqich: r[0], guruh: r[1], raqam: r[2], ish: r[3], dod: r[4], isbot: r[5], isbot_havola: '', holat: '', masul: '', izoh: '', bajarildi_sana: '', bajardi: '', tartib: String(i + 1), yangilangan: now, yangilagan: '' };
+  });
+  obWriteSeed_('loyiha', list);
+  return true;
+}
+// Muharrirdan, bir marta: "Shartnoma ishlari" va "Loyiha sozlamalari" varaqlarini yaratadi va ishlar ro'yxatini yozadi (idempotent).
+function setupLoyiha() {
+  MEMO = {};
+  var ss = platform_();
+  loyihaEnsureSheets_(ss);
+  var seeded = loyihaSeed_();
+  var report = { varaqlar: [TABLES.loyiha.name, TABLES.loyihaset.name], boshlangich_ishlar_yozildi: seeded, ishlar_soni: loyihaSeedData_().ishlar.length };
+  Logger.log('Shartnoma ishlari tayyor. ' + JSON.stringify(report));
+  if (!seeded) Logger.log("«Shartnoma ishlari» varag'i bo'sh emas edi, ishlar qayta yozilmadi.");
+  return report;
+}
+
 // ---------- Birinchi sozlash (muharrirdan bir marta ishga tushiriladi) ----------
 function setup() {
   MEMO = {};
@@ -1609,6 +1806,7 @@ function setup() {
     if (String(sh.getRange(1, 1).getValue()) !== def.cols[0]) writeHeader_(sh, def);
   });
   obSeed_();   // Onboarding shablonlari va testlari (faqat bo'sh bo'lsa)
+  loyihaSeed_();   // Shartnoma ishlari ro'yxati (faqat bo'sh bo'lsa)
   var first = ss.getSheetByName('Sheet1') || ss.getSheetByName('Лист1') || ss.getSheetByName('Sheet 1');
   if (first && ss.getSheets().length > 1) { try { ss.deleteSheet(first); } catch (e) {} }
 

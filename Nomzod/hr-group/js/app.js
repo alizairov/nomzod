@@ -33,7 +33,8 @@
     brief: 'M3 8h18v12H3zM9 8V5h6v3', check: 'M4 12l5 5L20 6', users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 0 1 0 7M22 21c0-3-2-5-4-5.6',
     chart: 'M4 20V10M10 20V4M16 20v-8M22 20H2', trend: 'M3 3v18h18M7 14l4-4 3 3 5-6', gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
     menu: 'M3 6h18M3 12h18M3 18h18', out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9', plus: 'M12 5v14M5 12h14', down: 'M12 3v12M7 10l5 5 5-5M4 21h16',
-    search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3', flag: 'M5 21V3M5 4h12l-2.5 4L17 12H5'
+    search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3', flag: 'M5 21V3M5 4h12l-2.5 4L17 12H5',
+    clipcheck: 'M9 4h6v3H9zM8 5.5H6a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1h-2M9 14l2 2 4-4'
   };
   HRG.icon = function (n, size) {
     return HRG.svg('svg', { viewBox: '0 0 24 24', width: size || 18, height: size || 18, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'ico' }, HRG.svg('path', { d: ICONS[n] || ICONS.home }));
@@ -49,6 +50,7 @@
     { id: 'vazifalar', label: 'Vazifalar', icon: 'check', roles: ALL },
     { id: 'xodimlar', label: 'Xodimlar', icon: 'users', roles: HRADM },
     { id: 'onboarding', label: 'Onboarding', icon: 'flag', roles: HRADM },
+    { id: 'shartnoma', label: 'Shartnoma ishlari', icon: 'clipcheck', roles: HRADM },
     { group: 'Dashboard' },
     { id: 'stat-xodim', label: 'Xodimlar statistikasi', icon: 'chart', roles: HRADM },
     { id: 'stat-rekrut', label: 'Rekruting statistikasi', icon: 'trend', roles: ALL },

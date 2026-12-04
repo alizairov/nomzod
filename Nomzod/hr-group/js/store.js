@@ -4,7 +4,8 @@
   'use strict';
   var HRG = window.HRG;
   var OB_NAMES = ['obTemplates', 'obTplTasks', 'obPlans', 'obTasks', 'obTests', 'obFeedback'];   // Onboarding (faqat admin/hr uchun serverdan keladi)
-  var NAMES = ['candidates', 'events', 'vacancies', 'tasks', 'employees'].concat(OB_NAMES);
+  var LY_NAMES = ['loyiha', 'loyihaSet'];   // Shartnoma ishlari (faqat admin/hr uchun serverdan keladi)
+  var NAMES = ['candidates', 'events', 'vacancies', 'tasks', 'employees'].concat(OB_NAMES, LY_NAMES);
   var PFX = HRG.demo ? 'd_' : '';
   var S = { lists: {}, boot: null, loaded: false, lastSync: 0, serverTime: '', status: 'idle', pending: 0, seq: 0, resync: false };
   NAMES.forEach(function (n) { S.lists[n] = []; });
@@ -25,7 +26,7 @@
         v: 1, login: u.login, tag: tag(), t: S.lastSync, boot: S.boot,
         candidates: S.lists.candidates, events: S.lists.events.filter(function (e) { return !e._tmp; }),
         vacancies: S.lists.vacancies, tasks: S.lists.tasks, employees: S.lists.employees,
-        ob: OB_NAMES.map(function (n) { return S.lists[n]; })
+        ob: OB_NAMES.map(function (n) { return S.lists[n]; }), ly: LY_NAMES.map(function (n) { return S.lists[n]; })
       }));
       HRG.store.set(PFX + 'snap_user', u.login);
     } catch (e) { try { HRG.store.del(snapKey(u.login)); } catch (x) { } }
@@ -54,14 +55,14 @@
 
   /* ---------- Ro'yxatlar ---------- */
   function replaceIn(arr, items) { arr.length = 0; for (var i = 0; i < items.length; i++) arr.push(items[i]); }
-  function keyOf(name) { return name === 'employees' ? 'key' : 'id'; }
+  function keyOf(name) { return name === 'employees' || name === 'loyihaSet' ? 'key' : 'id'; }
   function stable(o) {
     if (Array.isArray(o)) return '[' + o.map(stable).join(',') + ']';
     if (o && typeof o === 'object') return '{' + Object.keys(o).sort().map(function (k) { return JSON.stringify(k) + ':' + stable(o[k]); }).join(',') + '}';
     return JSON.stringify(o === undefined ? null : o);
   }
   function sigOf(boot, lists) {
-    return stable([boot, lists.candidates, (lists.events || []).filter(function (e) { return !e._tmp; }), lists.vacancies, lists.tasks, lists.employees || []].concat(OB_NAMES.map(function (n) { return lists[n] || []; })));
+    return stable([boot, lists.candidates, (lists.events || []).filter(function (e) { return !e._tmp; }), lists.vacancies, lists.tasks, lists.employees || []].concat(OB_NAMES.concat(LY_NAMES).map(function (n) { return lists[n] || []; })));
   }
   function applyData(d) {
     var prevRole = HRG.session.user && HRG.session.user.rol;
@@ -69,7 +70,7 @@
     if (d.bootstrap.user) HRG.session.user = d.bootstrap.user;
     replaceIn(S.lists.candidates, d.candidates || []); replaceIn(S.lists.events, d.events || []); replaceIn(S.lists.vacancies, d.vacancies || []);
     replaceIn(S.lists.tasks, d.tasks || []); replaceIn(S.lists.employees, d.employees || []);
-    OB_NAMES.forEach(function (n) { replaceIn(S.lists[n], d[n] || []); });
+    OB_NAMES.concat(LY_NAMES).forEach(function (n) { replaceIn(S.lists[n], d[n] || []); });
     S.serverTime = d.serverTime || '';
     S.loaded = true; readyRes();
     return prevRole && HRG.session.user && prevRole !== HRG.session.user.rol;
@@ -134,6 +135,7 @@
     replaceIn(S.lists.candidates, snap.candidates || []); replaceIn(S.lists.events, snap.events || []); replaceIn(S.lists.vacancies, snap.vacancies || []);
     replaceIn(S.lists.tasks, snap.tasks || []); replaceIn(S.lists.employees, snap.employees || []);
     OB_NAMES.forEach(function (n, i) { replaceIn(S.lists[n], (snap.ob && snap.ob[i]) || []); });
+    LY_NAMES.forEach(function (n, i) { replaceIn(S.lists[n], (snap.ly && snap.ly[i]) || []); });
     S.lastSync = snap.t || 0; S.loaded = true; readyRes();
   };
   HRG.data.apply = function (d) { var r = applyData(d); S.lastSync = Date.now(); saveNow(); setStatus('ok'); return r; };
