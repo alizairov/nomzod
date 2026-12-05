@@ -8,7 +8,7 @@
  * ANONIMLIK: ism, telefon, email, IP, user-agent saqlanmaydi. Vaqt faqat sana (yyyy-mm-dd). ID tasodifiy (masalan E-7K3Q9).
  */
 
-const SHEET_ANSWERS = "eNPS javoblar";
+const SHEET_ANSWERS = "eNPS";
 const SHEET_REPORT = "eNPS hisobot";
 const SHEET_SETTINGS = "eNPS sozlamalar";
 const TZ_DEFAULT = "Asia/Tashkent";
@@ -110,12 +110,19 @@ function copy_(o) { return JSON.parse(JSON.stringify(o)); }
 // ============================================================
 function setup() {
   const ss = ss_();
-  ss.setSpreadsheetTimeZone(TZ_DEFAULT);
-  setupSettings_(ss);
+  // Faqat bitta "eNPS" varag'i yaratiladi (jadvalning boshqa varaqlari va sozlamalariga tegilmaydi).
+  // Davr config.js dan, filiallar shu koddagi BR ro'yxatidan olinadi.
   setupAnswers_(ss);
+  SpreadsheetApp.flush();
+  Logger.log("Tayyor: '" + SHEET_ANSWERS + "' varag'i sozlandi.");
+}
+
+// Ixtiyoriy: keyinchalik formulali hisobot va sozlamalar varaqlari kerak bo'lsa, shuni bir marta Run qiling.
+function setupHisobot() {
+  const ss = ss_();
+  setupSettings_(ss);
   setupReport_(ss);
   SpreadsheetApp.flush();
-  Logger.log("Tayyor: '" + SHEET_ANSWERS + "', '" + SHEET_REPORT + "' va '" + SHEET_SETTINGS + "' varaqlari sozlandi.");
 }
 
 function headStyle_(range) {
@@ -391,7 +398,7 @@ function doPost(e) {
     if (str_(data.hp)) return json_({ ok: true });
 
     const ss = ss_();
-    const tz = ss.getSpreadsheetTimeZone() || TZ_DEFAULT;
+    const tz = TZ_DEFAULT;
     const v = validate_(data, readConfig_());
     if (v.error) return json_({ ok: false, error: v.error });
     const d = v.value;
