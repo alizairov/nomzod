@@ -489,10 +489,12 @@ function validate_(raw, config) {
   if (!co) return fail("Kompaniya noto'g'ri tanlangan.");
   d.companyName = co.name;
 
-  d.branch = clean_(raw.branch, 80);
+  // Filial ro'yxati endi HR Group umumiy ro'yxatidan (orgPublic) keladi va u yerda o'zgarib turadi, shuning uchun bu yerda
+  // ro'yxat bilan solishtirilmaydi: har qanday bo'sh bo'lmagan matn (120 belgigacha) qabul qilinadi.
+  d.branch = clean_(raw.branch, 120);
   const manual = raw.branchManual === true;
-  if (manual) { d.branch = clean_(raw.branch, 60); if (str_(raw.branch).length < 2) return fail("Filial nomini yozing."); }
-  else if (!d.branch || (d.branch !== NO_ANSWER && co.branches.indexOf(d.branch.replace(/^'/, "")) < 0)) return fail("Filial noto'g'ri tanlangan.");
+  if (manual) { if (str_(raw.branch).length < 2) return fail("Filial nomini yozing."); }
+  else if (!d.branch) return fail("Filialni tanlang.");
 
   d.enps = intIn_(raw.enps, 0, 10);
   if (isNaN(d.enps)) return fail("eNPS bahosi 0 dan 10 gacha butun son bo'lishi kerak.");

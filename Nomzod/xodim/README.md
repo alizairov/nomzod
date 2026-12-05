@@ -37,6 +37,8 @@ Agar jadval eski ustunlar bilan yaratilgan bo'lsa: "Telegram" dan keyin 4 ta yan
 ## Filiallarni tahrirlash
 `xodim.js` faylining boshidagi `BRANCHES` massivini o'zgartiring (har bir filial — alohida qator). Oxirgi element "Boshqa (o'zim yozaman)" — uni oxirida qoldiring. Jadvalda filial nomi shu yerdagi matn bilan tushadi.
 
+**Umumiy filiallar ro'yxati (HR Group).** `config.js` dagi `orgEndpoint` to'ldirilgan bo'lsa, forma filiallarni HR Group «Tashkiliy tuzilma > Filiallar» ro'yxatidan oladi (tanlangan kompaniya bo'yicha, ikkalasi tanlansa birlashma; 3 soniya kutadi, 10 daqiqa brauzerda keshlanadi). Javob kelmasa yoki xato bo'lsa — jimgina quyidagi ichki `BRANCHES` ro'yxati ishlatiladi. Tarkibi o'zgargan bo'lsa ham eski qiymatli qoralama qayta tanlanishi mumkin.
+
 ## Kompaniyaga maxsus havola
 Har bir bo'lim boshlig'i o'z havolasini ulashishi mumkin; kompaniya oldindan tanlanadi va sahifa shu brend ranglariga o'tadi:
 - `index.html?k=savod` — Savod O'quv Markazi

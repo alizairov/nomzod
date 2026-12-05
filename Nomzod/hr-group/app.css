@@ -828,3 +828,26 @@ body.printing .stk-bar i,body.printing .hm-c,body.printing .fl-bar i,body.printi
 .pdf-root .org-shtat th{position:static}
 .pdf-root .org-pdf-shtat .kpis{grid-template-columns:repeat(4,1fr);margin-bottom:10px}
 @media (max-width:760px){.org-view{height:70vh}}
+
+/* Tashkiliy tuzilma v2: kompaniya tugmalari, Front/Back zonalari, filiallar jadvali */
+.org-cos{display:flex;gap:8px;margin:0 0 12px;flex-wrap:wrap}
+.org-co-b{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border:1px solid var(--line);background:#fff;border-radius:999px;font:inherit;font-weight:600;cursor:pointer;color:var(--ink,#131815)}
+.org-co-b i{width:11px;height:11px;border-radius:50%;background:#8A939C}.org-co-b.savod i{background:#047A3A}.org-co-b.avto i{background:#216BF4}
+.org-co-b.on{background:#131815;color:#fff;border-color:#131815}
+.org-cos.dim{opacity:.55}
+.org-zn{position:absolute;border-radius:14px;border:1.4px solid #B8D8C5;background:rgba(238,246,241,.85)}
+.org-zn.back{border-color:#BCCBEB;background:rgba(238,242,251,.85)}
+.org-zn-e{position:absolute;left:0;right:0;top:50%;text-align:center;color:#8A939C;font-size:.85rem}
+.org-zn-h{position:absolute;display:flex;flex-direction:column;gap:3px;padding:10px 12px;pointer-events:none}
+.org-zn-h b{align-self:flex-start;background:#fff;border-radius:12px;padding:3px 10px;font-size:.95rem;color:#14683A}
+.org-zn-h.back b{color:#1D4FB0}
+.org-zn-t{font-size:.74rem;color:#5B6660;font-weight:600}
+.org-top-l{position:absolute;font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#5B6660;white-space:nowrap}
+.org-yo td,.org-yg td{background:#F2F5F3;font-weight:700}
+.org-yo.front td,.org-yg.front td{border-left:4px solid #14683A}.org-yo.back td,.org-yg.back td{border-left:4px solid #1D4FB0}.org-yo.rahbariyat td,.org-yg.rahbariyat td{border-left:4px solid #4B5563}
+.org-yt td{font-weight:700;background:#F7F9F8}
+.org-ftbl td.c,.org-ftbl th.c{text-align:center}
+.org-fnote{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.org-mv{white-space:nowrap;width:76px}.org-mv .btn{padding:2px 6px}
+.org-use .org-oc.z{opacity:.45}
+.org-filsel{display:flex;flex-direction:column;gap:6px}.org-filsel select,.org-filsel input{width:100%}

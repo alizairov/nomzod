@@ -10,8 +10,10 @@
   var TOIFA = [{ value: 'rahbar', label: 'Rahbar' }, { value: 'mutaxassis', label: 'Mutaxassis' }, { value: 'ishchi', label: 'Ishchi' }];
   var YOR_SEC = [['umumiy', 'Umumiy qoidalar'], ['vazifalar', 'Vazifalar'], ['huquqlar', 'Huquqlar'], ['javobgarlik', 'Javobgarlik'], ['qoshimcha', "Qo'shimcha"]];
   var NW = 212, NH = 106, GX = 24, GY = 64, HEADH = 56;   // sxema kartasi o'lchamlari
-  var U = { tab: 'sxema', edit: false, collapsed: {}, view: null, F: { q: '', bolim: '', filial: '', bosh: false }, yq: '' };
-  var body = null, bar = null, tabsEl = null, noteBox = null, tmpN = 0, dragId = '';
+  var YO = [['rahbariyat', 'Rahbariyat'], ['front', 'Front-office'], ['back', 'Back-office']];   // yo'nalish (bo'lim maydoni); lavozim o'z bo'limidan meros oladi
+  var YO_NAME = { rahbariyat: 'Rahbariyat', front: 'Front-office', back: 'Back-office' };
+  var U = { tab: 'sxema', edit: false, collapsed: {}, view: null, co: '', gco: null, F: { q: '', bolim: '', filial: '', yo: '', bosh: false }, FF: { q: '', f: '' }, yq: '' };
+  var body = null, bar = null, tabsEl = null, noteBox = null, coBar = null, tmpN = 0, dragId = '';
 
   /* ---------- Ma'lumot yordamchilari ---------- */
   function L() { return HRG.data.list('orgLav'); }
@@ -22,12 +24,21 @@
   function byT(a, b) { return (a.tartib || 0) - (b.tartib || 0); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function isTmp(x) { return x && String(x.id).indexOf('tmp-') === 0; }
-  function coList() { return ['savod', 'avto'].filter(function (k) { return HRG.coOk(k); }); }
+  // Modul HAR DOIM bitta kompaniya bilan ishlaydi (sarlavhadagi tugmalar). Oxirgi tanlov localStorage'da eslab qolinadi; global filtr «Hammasi» bo'lsa — shu yoki Avto Akbar.
+  function curCo() {
+    if (!U.co) { var s = HRG.store.get('org_co'); U.co = s === 'savod' || s === 'avto' ? s : 'avto'; }
+    return U.co;
+  }
+  function setCo(k) { U.co = k; HRG.store.set('org_co', k); U.view = null; U.collapsed = {}; U.F = { q: '', bolim: '', filial: '', yo: '', bosh: false }; U.yq = ''; }
+  function coList() { return [curCo()]; }
+  function okCo(k) { return k === curCo(); }
+  function yonOf(l) { var b = byId(B(), l.bolim_id); return b && b.yonalish ? b.yonalish : 'back'; }
+  function bolYon(b) { return b && b.yonalish ? b.yonalish : 'back'; }
   function coName(k) { return HRG.CO[k] ? HRG.CO[k].name : k; }
   function canEdit() { return HRG.perm('org.edit'); }
   function canDoc() { return HRG.perm('org.doc'); }
   function canSal() { return HRG.perm('org.salary'); }
-  function defCo() { return HRG.state.company !== 'all' ? HRG.state.company : 'avto'; }
+  function defCo() { return curCo(); }
   function vac(l) { return Math.max(0, (l.shtat || 0) - (l.band || 0)); }
   function over(l) { return Math.max(0, (l.band || 0) - (l.shtat || 0)); }
   function filNames(l) { return (l.filial_ids || []).map(function (id) { return byId(F(), id); }).filter(Boolean).map(function (f) { return f.nomi; }); }
@@ -72,7 +83,7 @@
     list.forEach(function (l) { if (!l.faol) return; t.n++; t.shtat += l.shtat || 0; t.band += l.band || 0; t.bosh += vac(l); t.ortiqcha += over(l); });
     return t;
   }
-  function scopeLav() { return L().filter(function (l) { return HRG.coOk(l.kompaniya); }); }
+  function scopeLav() { return L().filter(function (l) { return okCo(l.kompaniya); }); }
   function tplName(id) { var t = byId(HRG.data.list('orgTpl'), id); return t ? t.nomi : ''; }
   function dl(rows) {
     return h('dl', { class: 'dl' }, rows.filter(function (r) { return r[1] !== '' && r[1] != null; }).map(function (r) { return [h('dt', { text: r[0] }), h('dd', null, r[1].nodeType ? r[1] : String(r[1]))]; }));
@@ -88,38 +99,71 @@
   function paint() { if (!body) return; var y = window.scrollY; drawTab(); window.scrollTo(0, y); }
   function errFn(msg) { return function (e) { HRG.toast(e && e.message ? e.message : msg || 'Xatolik', 'err'); }; }
 
-  /* ---------- Yozuvlar: filial ---------- */
-  function saveFil(d, cur, dr, errEl) {
+  /* ---------- Yozuvlar: filial (umumiy ro'yxat) ---------- */
+  function useOf(id) { return HRG.data.list('orgUse').filter(function (u) { return u.id === id; })[0] || { lav: 0, emp: 0, cand: 0, vak: 0 }; }
+  function filBody(f, over) { return Object.assign({ nomi: f.nomi, kompaniyalar: (f.kompaniyalar || []).slice(), turi: f.turi || 'filial', manzil: f.manzil || '', muqobil_nomlar: (f.muqobil_nomlar || []).slice(), faol: f.faol !== false, izoh: f.izoh || '' }, over || {}); }
+  function saveFil(d, cur, dr, errEl, quick) {
     var isNew = !cur, snap = HRG.data.snapshot(['orgFil']), payload = Object.assign({}, d); if (cur) payload.id = cur.id;
     var local;
     if (isNew) { local = Object.assign({ id: 'tmp-' + (++tmpN), tartib: F().reduce(function (m, x) { return Math.max(m, x.tartib || 0); }, 0) + 1 }, d); HRG.data.upsert('orgFil', local); }
-    else Object.assign(cur, d);
-    HRG.data.touch(); paint(); dr.close();
+    else {
+      var al = (d.muqobil_nomlar || []).slice();   // nomi o'zgarsa eski nom muqobil nomlarga qo'shiladi (server ham shunday qiladi)
+      if (HRG.filial.key(cur.nomi) !== HRG.filial.key(d.nomi) && al.map(HRG.filial.key).indexOf(HRG.filial.key(cur.nomi)) < 0) al.push(cur.nomi);
+      Object.assign(cur, d, { muqobil_nomlar: al });
+    }
+    HRG.data.touch(); paint(); if (dr) dr.close();
     HRG.mutate('orgSaveFilial', { item: payload }).then(function (n) {
-      if (isNew) HRG.data.remove('orgFil', local.id); HRG.data.upsert('orgFil', n); paint(); HRG.toast(isNew ? "Filial qo'shildi" : 'Saqlandi');
-    }, function (e) { HRG.data.restore(snap); paint(); HRG.toast(e.message, 'err'); openFil(cur, Object.assign({}, d), e.message); });
+      if (isNew) HRG.data.remove('orgFil', local.id); HRG.data.upsert('orgFil', n); paint(); HRG.toast(isNew ? "Filial qo'shildi" : (quick ? 'Saqlandi' : 'Saqlandi' + (cur && n.muqobil_nomlar.length > (d.muqobil_nomlar || []).length ? ": eski nom «Muqobil nomlar»ga qo'shildi" : '')));
+    }, function (e) { HRG.data.restore(snap); paint(); HRG.toast(e.message, 'err'); if (!quick) openFil(cur, Object.assign({}, d), e.message); });
   }
   function delFil(f, dr) {
-    var n = L().filter(function (l) { return (l.filial_ids || []).indexOf(f.id) >= 0; }).length;
-    if (n) { HRG.toast('Bu filial ' + n + " ta lavozimga biriktirilgan. Avval lavozimlardan olib tashlang yoki filialni faolsizlantiring.", 'err'); return; }
-    HRG.confirm("Filialni o'chirish", '«' + f.nomi + "» filiali o'chiriladi.", "O'chirish", true).then(function (ok) {
+    var u = useOf(f.id), n = L().filter(function (l) { return (l.filial_ids || []).indexOf(f.id) >= 0; }).length;
+    if (n) {
+      HRG.confirm("O'chirib bo'lmaydi", '«' + f.nomi + '» ' + n + " ta lavozimga biriktirilgan. O'chirish o'rniga filialni faolsizlantirish tavsiya etiladi (yangi tanlovlarda chiqmaydi, tarix saqlanadi).", f.faol ? 'Faolsizlantirish' : 'Yopish').then(function (ok) {
+        if (ok && f.faol) { saveFil(filBody(f, { faol: false }), f, dr, null, true); }
+      });
+      return;
+    }
+    var used = u.emp + u.cand + u.vak;
+    HRG.confirm("Filialni o'chirish", '«' + f.nomi + "» filiali o'chiriladi." + (used ? ' Eslatma: unga bog\'langan ' + used + " ta yozuv (xodim, nomzod, so'rov) matn sifatida qoladi." : ''), "O'chirish", true).then(function (ok) {
       if (!ok) return;
       var snap = HRG.data.snapshot(['orgFil']); HRG.data.remove('orgFil', f.id); paint(); if (dr) dr.close();
       HRG.mutate('orgDeleteFilial', { id: f.id }).then(function () { HRG.toast("O'chirildi"); }, function (e) { HRG.data.restore(snap); paint(); HRG.toast(e.message, 'err'); });
     });
   }
+  function moveFil(f, dir) {
+    if (isTmp(f)) { HRG.toast("Filial hali saqlanmoqda. Bir ozdan keyin urinib ko'ring.", 'warn'); return; }
+    var snap = HRG.data.snapshot(['orgFil']), arr = F().slice().sort(byT), at = arr.indexOf(f), to = at + dir;
+    if (at < 0 || to < 0 || to >= arr.length) return;
+    var x = arr[at]; arr[at] = arr[to]; arr[to] = x; arr.forEach(function (r, i) { r.tartib = i + 1; });
+    HRG.data.touch(); paint();
+    HRG.mutate('orgReorderFilial', { id: f.id, dir: dir }).then(function (list) {
+      list.forEach(function (o) { var r = byId(F(), o.id); if (r) r.tartib = o.tartib; }); HRG.data.touch(); paint();
+    }, function (e) { HRG.data.restore(snap); paint(); HRG.toast(e.message, 'err'); });
+  }
   function openFil(cur, preset, errMsg) {
     if (cur && isTmp(cur)) { HRG.toast("Filial hali saqlanmoqda. Bir ozdan keyin urinib ko'ring.", 'warn'); return; }
-    var isNew = !cur, d = Object.assign({ kompaniya: defCo(), nomi: '', manzil: '', faol: true }, cur ? clone(cur) : {}, preset || {});
-    var dr = HRG.drawer({ title: isNew ? "Yangi filial" : 'Filialni tahrirlash', subtitle: isNew ? '' : d.id });
-    var co = HRG.select(coOptions(), d.kompaniya, { disabled: !isNew }), nomi = h('input', { type: 'text', maxlength: 120, value: d.nomi, placeholder: 'Masalan: Chilonzor' });
+    var isNew = !cur, d = Object.assign({ nomi: '', kompaniyalar: [curCo()], turi: 'filial', manzil: '', muqobil_nomlar: [], faol: true, izoh: '' }, cur ? clone(cur) : {}, preset || {});
+    var dr = HRG.drawer({ title: isNew ? "Yangi filial" : 'Filialni tahrirlash', subtitle: isNew ? 'Umumiy ro\'yxat (ikkala kompaniya uchun)' : d.id });
+    var nomi = h('input', { type: 'text', maxlength: 120, value: d.nomi, placeholder: 'Masalan: CHILONZOR 19 filiali' });
+    var turi = HRG.select(Object.keys(HRG.filial.TURI).map(function (k) { return { value: k, label: HRG.filial.TURI[k] }; }), d.turi);
+    var cbS = h('input', { type: 'checkbox', checked: d.kompaniyalar.indexOf('savod') >= 0 ? true : null }), cbA = h('input', { type: 'checkbox', checked: d.kompaniyalar.indexOf('avto') >= 0 ? true : null });
+    var cos = h('div', { class: 'org-checks' }, h('label', { class: 'check' }, cbS, ' Savod'), h('label', { class: 'check' }, cbA, ' Avto Akbar'));
     var manzil = h('input', { type: 'text', maxlength: 200, value: d.manzil }), faol = h('input', { type: 'checkbox', checked: d.faol ? true : null });
+    var muq = h('textarea', { rows: 3, maxlength: 600, placeholder: "Har bir nom yangi qatorda" }); muq.value = (d.muqobil_nomlar || []).join('\n');
+    var izoh = h('textarea', { rows: 2, maxlength: 500 }); izoh.value = d.izoh || '';
     var err = h('div', { class: 'form-err', role: 'alert', text: errMsg || '' });
-    dr.body.appendChild(h('div', { class: 'form-grid' }, HRG.field('Kompaniya', co, { req: true }), HRG.field('Filial nomi', nomi, { req: true, hint: "Xodimlar bazasidagi «Filial» ustuni shu nom bo'yicha solishtiriladi (masalan, «Chilonzor» → «CHILONZOR 19 filiali»)." }),
-      HRG.field('Manzil', manzil, { wide: true }), h('label', { class: 'check wide-c' }, faol, ' Faol filial'), err));
+    var grid = h('div', { class: 'form-grid' }, HRG.field('Filial nomi', nomi, { req: true, wide: true, hint: "Barcha joylarda (nomzod, so'rov, xodim, eNPS, formalar) shu nom ko'rsatiladi. Nomi o'zgartirilsa, eski nom «Muqobil nomlar»ga o'zi qo'shiladi va eski yozuvlar moslashishda davom etadi." }),
+      HRG.field('Turi', turi), HRG.field('Qaysi kompaniyalarga tegishli', cos, { req: true, hint: 'Kamida bittasini belgilang (bitta joy ikkala kompaniyaga tegishli bo\'lishi mumkin).' }),
+      HRG.field('Manzil', manzil, { wide: true }), HRG.field('Muqobil nomlar', muq, { wide: true, hint: "Eski yoki boshqacha yozilgan nomlar (masalan, «Chilonzor»). «filiali» so'zi, katta-kichik harf e'tiborga olinmaydi." }),
+      HRG.field('Izoh', izoh, { wide: true }), h('label', { class: 'check wide-c' }, faol, ' Faol filial (nofaol filial yangi tanlovlarda va formalarda chiqmaydi)'), err);
+    dr.body.appendChild(grid);
+    if (!isNew) { var u = useOf(d.id); dr.body.appendChild(h('p', { class: 'muted org-bf', text: 'Ishlatilishi: ' + u.lav + ' lavozim · ' + u.emp + ' xodim · ' + u.cand + ' nomzod · ' + u.vak + " vakansiya so'rovi" })); }
     dr.foot.appendChild(HRG.btn('Saqlash', 'primary', function () {
       err.textContent = ''; if (nomi.value.trim().length < 2) { err.textContent = 'Filial nomini kiriting.'; nomi.focus(); return; }
-      saveFil({ kompaniya: co.value, nomi: nomi.value.replace(/\s+/g, ' ').trim(), manzil: manzil.value.trim(), faol: faol.checked }, cur, dr, err);
+      var kc = []; if (cbS.checked) kc.push('savod'); if (cbA.checked) kc.push('avto');
+      if (!kc.length) { err.textContent = 'Kamida bitta kompaniyani belgilang (Savod yoki Avto Akbar).'; return; }
+      saveFil({ nomi: nomi.value.replace(/\s+/g, ' ').trim(), kompaniyalar: kc, turi: turi.value, manzil: manzil.value.trim(), muqobil_nomlar: muq.value.split(/\n|\|/).map(function (x) { return x.replace(/\s+/g, ' ').trim(); }).filter(Boolean), faol: faol.checked, izoh: izoh.value.trim() }, cur, dr, err);
     }));
     if (!isNew) dr.foot.appendChild(HRG.btn("O'chirish", 'danger ghost', function () { delFil(cur, dr); }));
   }
@@ -147,9 +191,10 @@
   }
   function openBol(cur, preset, errMsg) {
     if (cur && isTmp(cur)) { HRG.toast("Bo'lim hali saqlanmoqda. Bir ozdan keyin urinib ko'ring.", 'warn'); return; }
-    var isNew = !cur, d = Object.assign({ kompaniya: defCo(), nomi: '', ota_id: '', rahbar_lavozim_id: '', rang: PALETTE[B().length % PALETTE.length], izoh: '' }, cur ? clone(cur) : {}, preset || {});
+    var isNew = !cur, d = Object.assign({ kompaniya: defCo(), nomi: '', ota_id: '', rahbar_lavozim_id: '', rang: PALETTE[B().length % PALETTE.length], izoh: '', yonalish: '' }, cur ? clone(cur) : {}, preset || {});
     var dr = HRG.drawer({ title: isNew ? "Yangi bo'lim" : "Bo'limni tahrirlash", subtitle: isNew ? '' : d.id });
-    var co = HRG.select(coOptions(), d.kompaniya, { disabled: !isNew }), nomi = h('input', { type: 'text', maxlength: 120, value: d.nomi });
+    var co = HRG.select(coOptions(), d.kompaniya, { disabled: true }), nomi = h('input', { type: 'text', maxlength: 120, value: d.nomi });
+    var yon = HRG.select([{ value: '', label: 'Tanlang…' }].concat(YO.map(function (y) { return { value: y[0], label: y[1] }; })), d.yonalish || '');
     var ota = h('select'), head = h('select'), rang = d.rang, izoh = h('textarea', { rows: 3, maxlength: 500 }); izoh.value = d.izoh || '';
     var sw = h('div', { class: 'org-sws', role: 'radiogroup', 'aria-label': "Bo'lim rangi" });
     function drawSw() {
@@ -165,11 +210,13 @@
     co.addEventListener('change', function () { d.ota_id = ''; d.rahbar_lavozim_id = ''; fill(); }); fill();
     var err = h('div', { class: 'form-err', role: 'alert', text: errMsg || '' });
     dr.body.appendChild(h('div', { class: 'form-grid' }, HRG.field('Kompaniya', co, { req: true }), HRG.field("Bo'lim nomi", nomi, { req: true }),
+      HRG.field("Yo'nalish", yon, { req: true, hint: "Rahbariyat — yuqori boshqaruv; Front-office — mijoz bilan ishlaydigan (sotuv, o'quv, filiallar); Back-office — qo'llab-quvvatlovchi (HR, buxgalteriya, marketing…). Bo'limdagi lavozimlar shu yo'nalishni meros qilib oladi." }),
       HRG.field("Yuqori bo'lim", ota, { hint: "Ichma-ich bo'lim bo'lsa tanlang." }), HRG.field('Rahbar lavozimi', head),
       HRG.field('Rang (sxemada kartaning chizig\'i)', sw, { wide: true }), HRG.field('Izoh', izoh, { wide: true }), err));
     dr.foot.appendChild(HRG.btn('Saqlash', 'primary', function () {
       err.textContent = ''; if (nomi.value.trim().length < 2) { err.textContent = "Bo'lim nomini kiriting."; nomi.focus(); return; }
-      saveBol({ kompaniya: co.value, nomi: nomi.value.replace(/\s+/g, ' ').trim(), ota_id: ota.value, rahbar_lavozim_id: head.value, rang: rang, izoh: izoh.value.trim() }, cur, dr);
+      if (!yon.value) { err.textContent = "Yo'nalishni tanlang (Rahbariyat, Front-office yoki Back-office)."; yon.focus(); return; }
+      saveBol({ kompaniya: co.value, nomi: nomi.value.replace(/\s+/g, ' ').trim(), ota_id: ota.value, rahbar_lavozim_id: head.value, rang: rang, izoh: izoh.value.trim(), yonalish: yon.value }, cur, dr);
     }));
     if (!isNew) dr.foot.appendChild(HRG.btn("O'chirish", 'danger ghost', function () { delBol(cur, dr); }));
   }
@@ -226,7 +273,7 @@
     var isNew = !cur;
     var d = Object.assign({ kompaniya: defCo(), bolim_id: '', nomi: '', bosh_lavozim_id: '', shtat: 1, toifa: 'mutaxassis', filial_ids: [], talablar: '', vazifalar: '', kpi: '', ish_tartibi: '', onboarding_shablon_id: '', faol: true, grade: '', maosh_min: 0, maosh_max: 0 }, cur ? clone(cur) : {}, preset || {});
     var dr = HRG.drawer({ title: isNew ? 'Yangi lavozim' : 'Lavozim kartasini tahrirlash', subtitle: isNew ? '' : d.nomi });
-    var co = HRG.select(coOptions(), d.kompaniya, { disabled: !isNew }), nomi = h('input', { type: 'text', maxlength: 120, value: d.nomi, placeholder: 'Masalan: Sotuv menejeri' });
+    var co = HRG.select(coOptions(), d.kompaniya, { disabled: true }), nomi = h('input', { type: 'text', maxlength: 120, value: d.nomi, placeholder: 'Masalan: Sotuv menejeri' });
     var bol = h('select'), boss = h('select'), shtat = h('input', { type: 'number', min: 0, max: 999, step: 1, value: String(d.shtat) });
     var toifa = HRG.select(TOIFA, d.toifa), faol = h('input', { type: 'checkbox', checked: d.faol ? true : null });
     var checks = h('div', { class: 'org-checks' }), fhint = h('small', { class: 'muted wide-c' });
@@ -244,7 +291,7 @@
       setOpts(tpl, [{ value: '', label: '— Bog\'lanmagan' }].concat(HRG.data.list('orgTpl').filter(function (t) { return t.kompaniya === c; }).map(function (t) { return { value: t.id, label: t.nomi }; })), first ? d.onboarding_shablon_id : tpl.value);
       if (!first) chosen = {};
       HRG.clear(checks);
-      var fl = F().filter(function (f) { return f.kompaniya === c && (f.faol || chosen[f.id]); }).sort(byT);
+      var fl = F().filter(function (f) { return HRG.filial.has(f, c) && (f.faol || chosen[f.id]); }).sort(byT);
       fl.forEach(function (f) {
         var cb = h('input', { type: 'checkbox', value: f.id, checked: chosen[f.id] ? true : null, onchange: function () { chosen[f.id] = cb.checked; upd(); } });
         checks.appendChild(h('label', { class: 'check' }, cb, ' ' + f.nomi));
@@ -273,7 +320,7 @@
       var sh = Math.floor(+shtat.value); if (!(sh >= 0 && sh <= 999)) { err.textContent = "Shtat 0 dan 999 gacha bo'lishi kerak."; shtat.focus(); return; }
       var mn = Math.floor(+mmin.value || 0), mx = Math.floor(+mmax.value || 0);
       if (canSal() && mn && mx && mn > mx) { err.textContent = "Minimal maosh maksimaldan katta bo'lishi mumkin emas."; mmin.focus(); return; }
-      var fids = F().filter(function (f) { return f.kompaniya === co.value && chosen[f.id]; }).map(function (f) { return f.id; });
+      var fids = F().filter(function (f) { return HRG.filial.has(f, co.value) && chosen[f.id]; }).map(function (f) { return f.id; });
       var out = { kompaniya: co.value, bolim_id: bol.value, nomi: nomi.value.replace(/\s+/g, ' ').trim(), bosh_lavozim_id: boss.value, shtat: sh, toifa: toifa.value, filial_ids: fids,
         talablar: talab.value.trim(), vazifalar: vaz.value.trim(), kpi: kpi.value.trim(), ish_tartibi: tartib.value.trim(), onboarding_shablon_id: tpl.value, faol: faol.checked };
       if (canSal()) { out.grade = grade.value.trim(); out.maosh_min = mn; out.maosh_max = mx; }
@@ -307,10 +354,10 @@
   function tile(label, val, tone) { return h('div', { class: 'org-tile' + (tone ? ' ' + tone : '') }, h('b', { text: String(val) }), h('span', { text: label })); }
   function openView(id) {
     var l = byId(L(), id); if (!l) return;
-    var dr = HRG.drawer({ title: l.nomi, subtitle: (HRG.CO[l.kompaniya] ? HRG.CO[l.kompaniya].name : '') + ' · ' + bolimName(l) });
+    var dr = HRG.drawer({ title: l.nomi, subtitle: (HRG.CO[l.kompaniya] ? HRG.CO[l.kompaniya].name : '') + ' · ' + YO_NAME[yonOf(l)] + ' · ' + bolimName(l) });
     var st = yorState(l.id), subs = L().filter(function (x) { return x.bosh_lavozim_id === l.id; }).sort(byT);
     dr.body.appendChild(h('div', { class: 'org-tiles' }, tile('Shtat', l.shtat), tile('Band', l.band || 0), tile("Bo'sh", vac(l), vac(l) ? 'warn' : ''), over(l) ? tile('Ortiqcha', over(l), 'bad') : null));
-    var rows = [["Bo'lim", bolimName(l)], ["Kimga bo'ysunadi", bossName(l)], ['Toifa', (TOIFA.filter(function (t) { return t.value === l.toifa; })[0] || {}).label], ['Filiallar', filText(l)], ['Holat', l.faol ? 'Faol' : 'Nofaol']];
+    var rows = [["Bo'lim", bolimName(l)], ["Yo'nalish", YO_NAME[yonOf(l)]], ["Kimga bo'ysunadi", bossName(l)], ['Toifa', (TOIFA.filter(function (t) { return t.value === l.toifa; })[0] || {}).label], ['Filiallar', filText(l)], ['Holat', l.faol ? 'Faol' : 'Nofaol']];
     if (canSal() && (l.grade || l.maosh_min || l.maosh_max)) { rows.push(['Daraja (grade)', l.grade || '']); rows.push(['Maosh', l.maosh_min || l.maosh_max ? (HRG.fmtMoney(l.maosh_min) || '…') + ' – ' + (HRG.fmtMoney(l.maosh_max) || '…') + " so'm" : '']); }
     rows.push(['Onboarding shabloni', tplName(l.onboarding_shablon_id) || "Bog'lanmagan"]);
     rows.push(["Yo'riqnoma", yorBadge(l.id)]);
@@ -330,41 +377,69 @@
   }
 
   /* ---------- Org sxema ---------- */
-  var LAY = null;
+  var LAY = null, ZPAD = 22, ZHEAD = 58, ZGAP = 40;
+  // Tanlangan kompaniya sxemasi: tepada rahbariyat lavozimlari, pastda yonma-yon «Front-office» va «Back-office» zonalari (har biri o'z bo'limlari lavozimlari daraxtlari bilan).
+  // Rahbariyat bo'limidagi lavozimdan (Direktor…) pastga bo'ysunuvchilar zonalarga bo'linadi; ulanish chiziqlari direktordan har bir zonaning yuqori lavozimiga tortiladi.
   function layoutAll() {
-    var lay = { nodes: [], links: [], heads: [], W: 0, H: 0, byId: {} }, y0 = 0;
-    coList().forEach(function (co) {
-      var list = L().filter(function (l) { return l.kompaniya === co; });
-      if (!list.length) return;
-      var ids = {}, kids = {}, roots = [], placed = {};
-      list.forEach(function (l) { ids[l.id] = l; });
-      list.forEach(function (l) { var b = l.bosh_lavozim_id; if (b && ids[b] && b !== l.id) (kids[b] = kids[b] || []).push(l); else roots.push(l); });
-      Object.keys(kids).forEach(function (k) { kids[k].sort(byT); });
-      function width(n, stack) {
-        if (stack[n.id]) return NW;
-        stack[n.id] = 1;
-        var ks = U.collapsed[n.id] ? [] : (kids[n.id] || []), w = 0;
-        ks.forEach(function (k, i) { w += width(k, stack) + (i ? GX : 0); });
-        delete stack[n.id];
-        return Math.max(NW, w);
-      }
-      function place(n, left, top, parent) {
-        if (placed[n.id]) return; placed[n.id] = 1;
-        var w = width(n, {}), node = { l: n, x: left + (w - NW) / 2, y: top, nKids: (kids[n.id] || []).length };
-        lay.nodes.push(node); lay.byId[n.id] = node;
-        if (parent) lay.links.push({ from: parent, to: node });
-        var ks = U.collapsed[n.id] ? [] : (kids[n.id] || []), cx = left;
-        ks.forEach(function (k) { var kw = width(k, {}); place(k, cx, top + NH + GY, node); cx += kw + GX; });
-      }
-      var cursor = 0, top = y0 + HEADH, start = lay.nodes.length;
-      roots.sort(byT).forEach(function (r) { var w = width(r, {}); place(r, cursor, top, null); cursor += w + GX * 2; });
-      list.forEach(function (l) { if (!placed[l.id]) { var w = width(l, {}); place(l, cursor, top, null); cursor += w + GX * 2; } });
-      lay.heads.push({ co: co, text: HRG.CO[co].full, x: 0, y: y0 });
-      var bottom = top;
-      lay.nodes.slice(start).forEach(function (n) { bottom = Math.max(bottom, n.y + NH + 14); });
-      lay.W = Math.max(lay.W, cursor - GX * 2); y0 = bottom + 64;
+    var co = curCo(), list = L().filter(function (l) { return l.kompaniya === co; });
+    var lay = { nodes: [], links: [], heads: [], zones: [], topLabel: null, W: 0, H: 0, byId: {} };
+    if (!list.length) return lay;
+    var ids = {}, kids = {}, roots = [], placed = {}, isTop = {};
+    list.forEach(function (l) { ids[l.id] = l; });
+    list.forEach(function (l) { var b = l.bosh_lavozim_id; if (b && ids[b] && b !== l.id) (kids[b] = kids[b] || []).push(l); else roots.push(l); });
+    Object.keys(kids).forEach(function (k) { kids[k].sort(byT); });
+    roots.sort(byT);
+    roots.forEach(function mark(n) { if (isTop[n.id] || yonOf(n) !== 'rahbariyat') return; isTop[n.id] = 1; (kids[n.id] || []).forEach(mark); });
+    function kidsOf(n) { if (U.collapsed[n.id]) return []; var ks = kids[n.id] || []; return isTop[n.id] ? ks.filter(function (c) { return isTop[c.id]; }) : ks; }
+    function width(n, stack) {
+      if (stack[n.id]) return NW;
+      stack[n.id] = 1;
+      var w = 0; kidsOf(n).forEach(function (k, i) { w += width(k, stack) + (i ? GX : 0); });
+      delete stack[n.id];
+      return Math.max(NW, w);
+    }
+    function place(n, left, top, parent) {
+      if (placed[n.id]) return; placed[n.id] = 1;
+      var w = width(n, {}), nk = isTop[n.id] ? (kids[n.id] || []).filter(function (c) { return isTop[c.id]; }).length : (kids[n.id] || []).length;
+      var node = { l: n, x: left + (w - NW) / 2, y: top, nKids: nk };
+      lay.nodes.push(node); lay.byId[n.id] = node;
+      if (parent) lay.links.push({ from: parent, to: node });
+      var cx = left; kidsOf(n).forEach(function (k) { var kw = width(k, {}); place(k, cx, top + NH + GY, node); cx += kw + GX; });
+    }
+    function allDesc(n, acc, seen) { if (seen[n.id]) return acc; seen[n.id] = 1; acc.push(n); (kids[n.id] || []).forEach(function (c) { allDesc(c, acc, seen); }); return acc; }
+    // 1) rahbariyat (yuqori qator)
+    var cursor = 0;
+    roots.filter(function (r) { return isTop[r.id]; }).forEach(function (r) { var w = width(r, {}); place(r, cursor, HEADH, null); cursor += w + GX * 2; });
+    var nTop = lay.nodes.length, topMin = Infinity, topMax = 0, topBottom = HEADH;
+    lay.nodes.forEach(function (n) { topMin = Math.min(topMin, n.x); topMax = Math.max(topMax, n.x + NW); topBottom = Math.max(topBottom, n.y + NH); });
+    var topW = nTop ? topMax - topMin : 0;
+    // 2) zonalar: kirish lavozimlari = rahbariyat lavozimining rahbariyat bo'lmagan bo'ysunuvchilari + boshqa tepa lavozimlar (boshliqsiz)
+    var entries = [];
+    list.forEach(function (l) {
+      if (isTop[l.id]) return;
+      var b = l.bosh_lavozim_id, par = b && ids[b] && b !== l.id ? ids[b] : null;
+      if (!par) entries.push({ n: l, parent: null });
+      else if (isTop[par.id] && lay.byId[par.id]) entries.push({ n: l, parent: lay.byId[par.id] });
     });
-    lay.H = Math.max(0, y0 - 64);
+    var zoneY = nTop ? topBottom + 84 : HEADH, zl = 0, zoneH = ZHEAD + NH + ZPAD;
+    var zs = ['front', 'back'].map(function (zk) {
+      var es = entries.filter(function (e) { return (yonOf(e.n) === 'front' ? 'front' : 'back') === zk; }).sort(function (a, b) { return byT(a.n, b.n); });
+      var start = lay.nodes.length, cur = zl + ZPAD, tot = [];
+      es.forEach(function (e) { var w = width(e.n, {}); place(e.n, cur, zoneY + ZHEAD, e.parent); cur += w + GX; allDesc(e.n, tot, {}); });
+      var inner = es.length ? cur - GX - (zl + ZPAD) : NW, w = Math.max(NW, inner) + ZPAD * 2;
+      lay.nodes.slice(start).forEach(function (n) { zoneH = Math.max(zoneH, n.y + NH + ZPAD - zoneY); });
+      var z = { key: zk, title: YO_NAME[zk], x: zl, y: zoneY, w: w, h: 0, from: start, to: lay.nodes.length, tot: totals(tot), empty: !es.length };
+      zl += w + ZGAP; return z;
+    });
+    var zonesW = zl - ZGAP;
+    lay.W = Math.max(topW, zonesW);
+    var dTop = (lay.W - topW) / 2 - (nTop ? topMin : 0), dZone = (lay.W - zonesW) / 2;
+    lay.nodes.forEach(function (n, i) { n.x += i < nTop ? dTop : dZone; });
+    zs.forEach(function (z) { z.x += dZone; z.h = zoneH; });
+    lay.zones = zs;
+    lay.heads.push({ co: co, text: HRG.CO[co].full, x: 0, y: 0 });
+    if (nTop) lay.topLabel = { text: 'Rahbariyat', x: topMin + dTop, y: HEADH - 24 };
+    lay.H = zoneY + zoneH;
     return lay;
   }
   function badgeFor(l) {
@@ -452,7 +527,13 @@
       body.appendChild(h('p', { class: 'muted org-hint', text: "Tahrirlash rejimi: kartani boshqa kartaning ustiga sudrang — u o'sha lavozimga bo'ysunadi. «+» quyi lavozim qo'shadi, «×» o'chiradi." }));
     }
     stage = h('div', { class: 'org-stage', style: { width: LAY.W + 'px', height: LAY.H + 'px' } });
+    LAY.zones.forEach(function (z) { stage.appendChild(h('div', { class: 'org-zn ' + z.key, style: { left: z.x + 'px', top: z.y + 'px', width: z.w + 'px', height: z.h + 'px' } }, z.empty ? h('div', { class: 'org-zn-e', text: "Bu yo'nalishda lavozim yo'q" }) : null)); });
     stage.appendChild(linksSvg(LAY));
+    LAY.zones.forEach(function (z) {
+      stage.appendChild(h('div', { class: 'org-zn-h ' + z.key, style: { left: z.x + 'px', top: z.y + 'px', width: z.w + 'px' } },
+        h('b', { text: z.title }), h('span', { class: 'org-zn-t', text: 'Shtat ' + z.tot.shtat + ' · band ' + z.tot.band + " · bo'sh " + z.tot.bosh + (z.tot.ortiqcha ? ' · ortiqcha ' + z.tot.ortiqcha : '') })));
+    });
+    if (LAY.topLabel) stage.appendChild(h('div', { class: 'org-top-l', style: { left: LAY.topLabel.x + 'px', top: LAY.topLabel.y + 'px' }, text: LAY.topLabel.text }));
     LAY.heads.forEach(function (hd) { stage.appendChild(h('div', { class: 'org-co-h ' + hd.co, style: { left: hd.x + 'px', top: hd.y + 'px' } }, h('i'), hd.text)); });
     LAY.nodes.forEach(function (n) { stage.appendChild(cardEl(n)); });
     zl = h('span', { class: 'org-zl', 'aria-live': 'polite' });
@@ -507,11 +588,22 @@
     cv.width = Math.ceil((lay.W + pad * 2) * scale); cv.height = Math.ceil((lay.H + pad * 2) * scale);
     ctx = cv.getContext('2d'); ctx.scale(scale, scale); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.translate(pad, pad);
     var FONT = 'Onest, Arial, Helvetica, sans-serif';
+    (lay.zones || []).forEach(function (z) {
+      var zc = z.key === 'front' ? ['#EEF6F1', '#B8D8C5', '#14683A'] : ['#EEF2FB', '#BCCBEB', '#1D4FB0'];
+      ctx.fillStyle = zc[0]; rr(ctx, z.x, z.y, z.w, z.h, 14); ctx.fill(); ctx.strokeStyle = zc[1]; ctx.lineWidth = 1.4; rr(ctx, z.x, z.y, z.w, z.h, 14); ctx.stroke();
+    });
     ctx.strokeStyle = '#B3BDB7'; ctx.lineWidth = 1.6; ctx.lineJoin = 'round';
     lay.links.forEach(function (k) {
       var px = k.from.x + NW / 2, py = k.from.y + NH, cx = k.to.x + NW / 2, cy = k.to.y, my = py + GY / 2;
       ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, my); ctx.lineTo(cx, my); ctx.lineTo(cx, cy); ctx.stroke();
     });
+    (lay.zones || []).forEach(function (z) {
+      var zc = z.key === 'front' ? '#14683A' : '#1D4FB0', t = z.title, sub = 'Shtat ' + z.tot.shtat + ' · band ' + z.tot.band + " · bo'sh " + z.tot.bosh;
+      ctx.textBaseline = 'middle'; ctx.font = '700 15px ' + FONT; var tw = ctx.measureText(t).width + 20;
+      ctx.fillStyle = '#fff'; rr(ctx, z.x + 12, z.y + 10, tw, 24, 12); ctx.fill(); ctx.fillStyle = zc; ctx.fillText(t, z.x + 22, z.y + 23);
+      ctx.fillStyle = '#5B6660'; ctx.font = '600 11.5px ' + FONT; ctx.fillText(sub, z.x + 12, z.y + 46);
+    });
+    if (lay.topLabel) { ctx.textBaseline = 'middle'; ctx.fillStyle = '#5B6660'; ctx.font = '700 11px ' + FONT; ctx.fillText(lay.topLabel.text.toUpperCase(), lay.topLabel.x, lay.topLabel.y + 8); }
     lay.heads.forEach(function (hd) {
       ctx.fillStyle = HRG.CO[hd.co].color; ctx.beginPath(); ctx.arc(hd.x + 8, hd.y + 18, 7, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#131815'; ctx.font = '700 19px ' + FONT; ctx.textBaseline = 'middle'; ctx.fillText(hd.text, hd.x + 24, hd.y + 18);
@@ -543,7 +635,7 @@
       cv.toBlob(function (blob) {
         btn.disabled = false;
         if (!blob) { HRG.toast("PNG yaratib bo'lmadi.", 'err'); return; }
-        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'tashkiliy-tuzilma-' + HRG.today() + '.png'; document.body.appendChild(a); a.click();
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'tashkiliy-tuzilma-' + curCo() + '-' + HRG.today() + '.png'; document.body.appendChild(a); a.click();
         setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 600); HRG.toast('PNG yuklab olindi');
       }, 'image/png');
     });
@@ -553,17 +645,17 @@
     withFonts(function () {
       var url = chartCanvas(LAY, 2).toDataURL('image/png');
       var content = h('div', { class: 'org-pdf' }, h('img', { src: url, alt: 'Tashkiliy tuzilma sxemasi' }));
-      HRG.exportPdf('Tashkiliy tuzilma', 'tashkiliy-tuzilma', 'Kompaniya: ' + HRG.coName(), content, btn, { fullTitle: 'Tashkiliy tuzilma sxemasi — Savod · Avto Akbar', flow: true, landscape: true });
+      HRG.exportPdf('Tashkiliy tuzilma', 'tashkiliy-tuzilma', 'Kompaniya: ' + coName(curCo()), content, btn, { fullTitle: 'Tashkiliy tuzilma sxemasi — ' + HRG.CO[curCo()].full, flow: true, landscape: true });
     });
   }
 
   /* ---------- Bo'limlar ---------- */
   function drawBolimlar() {
     if (canEdit()) bar.appendChild(HRG.btn("Bo'lim qo'shish", 'primary', function () { openBol(null); }));
-    var tb = h('tbody'), n = 0;
-    coList().forEach(function (co) {
-      var order = bolimOrder(co); if (!order.length) return;
-      if (coList().length > 1) tb.appendChild(h('tr', { class: 'org-grp' }, h('td', { colspan: 7 }, HRG.coDot(co), ' ', h('b', { text: HRG.CO[co].full }))));
+    var tb = h('tbody'), n = 0, co = curCo(), allOrder = bolimOrder(co);
+    YO.forEach(function (yo) {
+      var order = allOrder.filter(function (x) { return bolYon(x.b) === yo[0]; }); if (!order.length) return;
+      tb.appendChild(h('tr', { class: 'org-grp org-yo ' + yo[0] }, h('td', { colspan: 7 }, h('b', { text: yo[1] }), h('span', { class: 'muted', text: '  ·  ' + order.length + " ta bo'lim" }))));
       var sum = { n: 0, shtat: 0, band: 0, bosh: 0 };
       order.forEach(function (x) {
         var b = x.b, ls = L().filter(function (l) { return l.bolim_id === b.id; }), t = totals(ls), head = byId(L(), b.rahbar_lavozim_id); n++;
@@ -577,7 +669,7 @@
         tr.appendChild(h('td', { class: 'n' }, canEdit() ? h('button', { type: 'button', class: 'btn ghost sm', 'aria-label': 'Tahrirlash: ' + b.nomi, onclick: function (e) { e.stopPropagation(); openBol(b); } }, 'Tahrirlash') : null));
         tb.appendChild(tr);
       });
-      tb.appendChild(h('tr', { class: 'org-tot' }, h('td', { text: 'Jami: ' + HRG.CO[co].name }), h('td'), h('td', { class: 'n', text: String(sum.n) }), h('td', { class: 'n', text: String(sum.shtat) }), h('td', { class: 'n', text: String(sum.band) }), h('td', { class: 'n', text: String(sum.bosh) }), h('td')));
+      tb.appendChild(h('tr', { class: 'org-tot' }, h('td', { text: 'Jami: ' + yo[1] }), h('td'), h('td', { class: 'n', text: String(sum.n) }), h('td', { class: 'n', text: String(sum.shtat) }), h('td', { class: 'n', text: String(sum.band) }), h('td', { class: 'n', text: String(sum.bosh) }), h('td')));
     });
     if (!n) { body.appendChild(h('div', { class: 'card' }, HRG.empty("Bo'lim yo'q", canEdit() ? "«Bo'lim qo'shish» tugmasi bilan boshlang." : ''))); return; }
     body.appendChild(h('div', { class: 'card flush' }, h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl org-tbl' },
@@ -590,35 +682,36 @@
     var fbar = h('div', { class: 'filters org-filters' });
     var q = h('input', { type: 'search', placeholder: "Qidirish: lavozim, bo'lim…", value: U.F.q, 'aria-label': 'Qidirish', oninput: HRG.debounce(function (e) { U.F.q = e.target.value; list(); }, 150) });
     var bols = [{ value: '', label: "Barcha bo'limlar" }], fils = [{ value: '', label: 'Barcha filiallar' }];
-    coList().forEach(function (co) {
-      bolimOrder(co).forEach(function (x) { bols.push({ value: x.b.id, label: (coList().length > 1 ? coName(co) + ': ' : '') + x.b.nomi }); });
-      F().filter(function (f) { return f.kompaniya === co; }).sort(byT).forEach(function (f) { fils.push({ value: f.id, label: (coList().length > 1 ? coName(co) + ': ' : '') + f.nomi }); });
-    });
+    bolimOrder(curCo()).forEach(function (x) { bols.push({ value: x.b.id, label: x.b.nomi }); });
+    F().filter(function (f) { return HRG.filial.has(f, curCo()); }).sort(byT).forEach(function (f) { fils.push({ value: f.id, label: f.nomi + (f.faol ? '' : ' (nofaol)') }); });
+    var sy = HRG.select([{ value: '', label: "Barcha yo'nalishlar" }].concat(YO.map(function (y) { return { value: y[0], label: y[1] }; })), U.F.yo, { 'aria-label': "Yo'nalish bo'yicha", onchange: function (e) { U.F.yo = e.target.value; list(); } });
     var sb = HRG.select(bols, U.F.bolim, { 'aria-label': "Bo'lim bo'yicha", onchange: function (e) { U.F.bolim = e.target.value; list(); } });
     var sf = HRG.select(fils, U.F.filial, { 'aria-label': "Filial bo'yicha", onchange: function (e) { U.F.filial = e.target.value; list(); } });
     var cb = h('input', { type: 'checkbox', checked: U.F.bosh ? true : null, onchange: function (e) { U.F.bosh = e.target.checked; list(); } });
     var cnt = h('span', { class: 'muted' });
-    fbar.appendChild(q); fbar.appendChild(sb); fbar.appendChild(sf); fbar.appendChild(h('label', { class: 'check' }, cb, " Faqat bo'sh o'rinlar")); fbar.appendChild(cnt);
+    fbar.appendChild(q); fbar.appendChild(sy); fbar.appendChild(sb); fbar.appendChild(sf); fbar.appendChild(h('label', { class: 'check' }, cb, " Faqat bo'sh o'rinlar")); fbar.appendChild(cnt);
     var box = h('div', { class: 'card flush' });
     body.appendChild(fbar); body.appendChild(box);
     function rows() {
       var s = HRG.norm(U.F.q).trim();
       return scopeLav().filter(function (l) {
+        if (U.F.yo && yonOf(l) !== U.F.yo) return false;
         if (U.F.bolim && l.bolim_id !== U.F.bolim) return false;
         if (U.F.filial && (l.filial_ids || []).indexOf(U.F.filial) < 0) return false;
         if (U.F.bosh && !vac(l)) return false;
-        return !s || HRG.norm([l.nomi, bolimName(l), bossName(l), filText(l)].join(' ')).indexOf(s) >= 0;
+        return !s || HRG.norm([l.nomi, bolimName(l), YO_NAME[yonOf(l)], bossName(l), filText(l)].join(' ')).indexOf(s) >= 0;
       }).sort(function (a, b) { return a.kompaniya === b.kompaniya ? (byT(byId(B(), a.bolim_id) || {}, byId(B(), b.bolim_id) || {}) || byT(a, b)) : (a.kompaniya < b.kompaniya ? 1 : -1); });
     }
     function list() {
       var rs = rows(); HRG.clear(box); cnt.textContent = rs.length + ' ta lavozim';
       if (!rs.length) { box.appendChild(HRG.empty('Lavozim topilmadi', "Filtr yoki qidiruvni o'zgartirib ko'ring.")); return; }
-      var heads = ['Lavozim', "Bo'lim", "Kimga bo'ysunadi", 'Filiallar', 'Shtat', 'Band', "Bo'sh", "Yo'riqnoma"].concat(canSal() ? ['Grade'] : []), tb = h('tbody');
+      var heads = ['Lavozim', "Bo'lim", "Yo'nalish", "Kimga bo'ysunadi", 'Filiallar', 'Shtat', 'Band', "Bo'sh", "Yo'riqnoma"].concat(canSal() ? ['Grade'] : []), tb = h('tbody');
       rs.forEach(function (l) {
         var tr = h('tr', { class: 'clickable' + (l.faol ? '' : ' inactive'), tabindex: '0', 'aria-label': l.nomi });
         tr.addEventListener('click', function () { openView(l.id); }); tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') openView(l.id); });
         tr.appendChild(h('td', null, coList().length > 1 ? [HRG.coDot(l.kompaniya), ' '] : null, h('b', { text: l.nomi }), l.faol ? null : [' ', HRG.badge('nofaol', '')]));
         tr.appendChild(h('td', null, h('span', { class: 'org-dot', style: { background: bolimColor(l) } }), bolimName(l)));
+        tr.appendChild(h('td', null, HRG.badge(YO_NAME[yonOf(l)], yonOf(l) === 'front' ? 'ok' : (yonOf(l) === 'back' ? 'info' : ''))));
         tr.appendChild(h('td', { text: bossName(l) })); tr.appendChild(h('td', { class: 'org-fc', text: filText(l), title: filText(l) }));
         tr.appendChild(h('td', { class: 'n', text: String(l.shtat) })); tr.appendChild(h('td', { class: 'n', text: String(l.band || 0) }));
         tr.appendChild(h('td', { class: 'n' }, vac(l) ? HRG.badge(String(vac(l)), 'warn') : '0', over(l) ? [' ', HRG.badge('+' + over(l), 'bad')] : null));
@@ -626,7 +719,7 @@
         if (canSal()) tr.appendChild(h('td', { text: l.grade || '—' }));
         tb.appendChild(tr);
       });
-      box.appendChild(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl org-tbl' }, h('thead', null, h('tr', null, heads.map(function (t, i) { return h('th', { text: t, class: i >= 4 && i <= 6 ? 'n' : '' }); }))), tb)));
+      box.appendChild(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl org-tbl' }, h('thead', null, h('tr', null, heads.map(function (t, i) { return h('th', { text: t, class: i >= 5 && i <= 7 ? 'n' : '' }); }))), tb)));
     }
     list();
   }
@@ -784,26 +877,32 @@
 
   /* ---------- Shtat jadvali ---------- */
   function shtatTable(forPdf) {
-    var tb = h('tbody'), grand = { n: 0, shtat: 0, band: 0, bosh: 0, ortiqcha: 0 }, csv = [['Kompaniya', "Bo'lim", 'Lavozim', 'Filiallar', 'Shtat', 'Band', "Bo'sh", 'Ortiqcha']];
-    coList().forEach(function (co) {
-      var order = bolimOrder(co), cs = { n: 0, shtat: 0, band: 0, bosh: 0, ortiqcha: 0 }, any = false;
-      if (coList().length > 1 || forPdf) tb.appendChild(h('tr', { class: 'org-cg' }, h('td', { colspan: 5 }, HRG.coDot(co), ' ', h('b', { text: HRG.CO[co].full }))));
-      order.forEach(function (x) {
-        var ls = L().filter(function (l) { return l.bolim_id === x.b.id && l.faol; }).sort(byT); if (!ls.length) return; any = true;
+    var tb = h('tbody'), grand = { n: 0, shtat: 0, band: 0, bosh: 0, ortiqcha: 0 }, csv = [['Kompaniya', "Yo'nalish", "Bo'lim", 'Lavozim', 'Filiallar', 'Shtat', 'Band', "Bo'sh", 'Ortiqcha']], co = curCo();
+    var order = bolimOrder(co);
+    tb.appendChild(h('tr', { class: 'org-cg' }, h('td', { colspan: 5 }, HRG.coDot(co), ' ', h('b', { text: HRG.CO[co].full }))));
+    YO.forEach(function (yo) {
+      var ys = { n: 0, shtat: 0, band: 0, bosh: 0, ortiqcha: 0 }, any = false;
+      order.filter(function (x) { return bolYon(x.b) === yo[0]; }).forEach(function (x) {
+        var ls = L().filter(function (l) { return l.bolim_id === x.b.id && l.faol; }).sort(byT); if (!ls.length) return;
+        if (!any) { any = true; tb.appendChild(h('tr', { class: 'org-yg ' + yo[0] }, h('td', { colspan: 5 }, h('b', { text: yo[1] })))); }
         tb.appendChild(h('tr', { class: 'org-bg' }, h('td', { colspan: 5 }, h('span', { class: 'org-dot', style: { background: x.b.rang || '#4B5563' } }), h('b', { text: new Array(x.depth + 1).join('— ') + x.b.nomi }))));
         ls.forEach(function (l) {
           tb.appendChild(h('tr', null, h('td', { class: 'org-ind', text: l.nomi }), h('td', { text: filText(l) }), h('td', { class: 'n', text: String(l.shtat) }), h('td', { class: 'n', text: String(l.band || 0) }),
             h('td', { class: 'n' }, vac(l) ? HRG.badge(String(vac(l)), 'warn') : '0', over(l) ? [' ', HRG.badge('+' + over(l) + ' ortiqcha', 'bad')] : null)));
-          csv.push([coName(co), x.b.nomi, l.nomi, filText(l), l.shtat, l.band || 0, vac(l), over(l)]);
+          csv.push([coName(co), yo[1], x.b.nomi, l.nomi, filText(l), l.shtat, l.band || 0, vac(l), over(l)]);
         });
         var t = totals(ls);
         tb.appendChild(h('tr', { class: 'org-st' }, h('td', { text: 'Jami: ' + x.b.nomi }), h('td'), h('td', { class: 'n', text: String(t.shtat) }), h('td', { class: 'n', text: String(t.band) }), h('td', { class: 'n', text: String(t.bosh) })));
-        csv.push([coName(co), x.b.nomi, 'JAMI (bo\'lim)', '', t.shtat, t.band, t.bosh, t.ortiqcha]);
-        ['n', 'shtat', 'band', 'bosh', 'ortiqcha'].forEach(function (k) { cs[k] += t[k]; grand[k] += t[k]; });
+        csv.push([coName(co), yo[1], x.b.nomi, "JAMI (bo'lim)", '', t.shtat, t.band, t.bosh, t.ortiqcha]);
+        ['n', 'shtat', 'band', 'bosh', 'ortiqcha'].forEach(function (k) { ys[k] += t[k]; grand[k] += t[k]; });
       });
-      if (any) { tb.appendChild(h('tr', { class: 'org-ct' }, h('td', { text: 'JAMI: ' + HRG.CO[co].full }), h('td'), h('td', { class: 'n', text: String(cs.shtat) }), h('td', { class: 'n', text: String(cs.band) }), h('td', { class: 'n', text: String(cs.bosh) }))); csv.push([coName(co), '', 'JAMI (kompaniya)', '', cs.shtat, cs.band, cs.bosh, cs.ortiqcha]); }
+      if (any) {
+        tb.appendChild(h('tr', { class: 'org-yt ' + yo[0] }, h('td', { text: 'JAMI: ' + yo[1] }), h('td'), h('td', { class: 'n', text: String(ys.shtat) }), h('td', { class: 'n', text: String(ys.band) }), h('td', { class: 'n', text: String(ys.bosh) })));
+        csv.push([coName(co), yo[1], '', "JAMI (yo'nalish)", '', ys.shtat, ys.band, ys.bosh, ys.ortiqcha]);
+      }
     });
-    if (coList().length > 1) { tb.appendChild(h('tr', { class: 'org-ct' }, h('td', { text: 'UMUMIY JAMI' }), h('td'), h('td', { class: 'n', text: String(grand.shtat) }), h('td', { class: 'n', text: String(grand.band) }), h('td', { class: 'n', text: String(grand.bosh) }))); csv.push(['', '', 'UMUMIY JAMI', '', grand.shtat, grand.band, grand.bosh, grand.ortiqcha]); }
+    tb.appendChild(h('tr', { class: 'org-ct' }, h('td', { text: 'JAMI: ' + HRG.CO[co].full }), h('td'), h('td', { class: 'n', text: String(grand.shtat) }), h('td', { class: 'n', text: String(grand.band) }), h('td', { class: 'n', text: String(grand.bosh) })));
+    csv.push([coName(co), '', '', 'JAMI (kompaniya)', '', grand.shtat, grand.band, grand.bosh, grand.ortiqcha]);
     var table = h('table', { class: 'tbl org-tbl org-shtat' }, h('thead', null, h('tr', null, ['Lavozim', 'Filiallar', 'Shtat', 'Band', "Bo'sh"].map(function (t, i) { return h('th', { text: t, class: i > 1 ? 'n' : '' }); }))), tb);
     return { table: table, csv: csv, grand: grand };
   }
@@ -817,18 +916,18 @@
     return kp;
   }
   function drawShtat() {
-    var csvBtn = HRG.btn('CSV', '', function () { HRG.download('shtat-jadvali-' + HRG.today() + '.csv', '﻿' + HRG.toCsv(shtatTable(false).csv), 'text/csv;charset=utf-8'); }); csvBtn.prepend(HRG.icon('down', 16)); bar.appendChild(csvBtn);
+    var csvBtn = HRG.btn('CSV', '', function () { HRG.download('shtat-jadvali-' + curCo() + '-' + HRG.today() + '.csv', '﻿' + HRG.toCsv(shtatTable(false).csv), 'text/csv;charset=utf-8'); }); csvBtn.prepend(HRG.icon('down', 16)); bar.appendChild(csvBtn);
     if (HRG.perm('pdf')) {
       var pdf = HRG.btn('PDF yuklab olish', '', function () {
         var content = h('div', { class: 'org-pdf-shtat' }, kpiRow(), shtatTable(true).table);
-        HRG.exportPdf('Shtat jadvali', 'shtat-jadvali', 'Kompaniya: ' + HRG.coName(), content, pdf, { fullTitle: 'Shtat jadvali — Savod · Avto Akbar', flow: true, avoid: ['tr', '.kpi'] });
+        HRG.exportPdf('Shtat jadvali', 'shtat-jadvali', 'Kompaniya: ' + coName(curCo()), content, pdf, { fullTitle: 'Shtat jadvali — ' + HRG.CO[curCo()].full, flow: true, avoid: ['tr', '.kpi'] });
       }); pdf.prepend(HRG.icon('down', 16)); bar.appendChild(pdf);
     }
     body.appendChild(kpiRow());
     if (!scopeLav().length) { body.appendChild(h('div', { class: 'card' }, HRG.empty('Shtat jadvali bo\'sh', 'Avval lavozimlarni kiriting.'))); return; }
     body.appendChild(h('h2', { class: 'sec-t', text: "Bo'limlar bo'yicha shtat" }));
     body.appendChild(h('div', { class: 'card flush' }, h('div', { class: 'tbl-wrap' }, shtatTable(false).table)));
-    var nom = HRG.data.list('orgNom').filter(function (x) { return HRG.coOk(x.kompaniya); });
+    var nom = HRG.data.list('orgNom').filter(function (x) { return okCo(x.kompaniya); });
     if (nom.length) {
       body.appendChild(h('div', { class: 'notice warn org-nom' }, h('b', { text: "Xodimlar bazasida bor, lekin tuzilmada topilmagan lavozimlar: " }),
         nom.map(function (x) { return coName(x.kompaniya) + ' — ' + x.lavozim + ' (' + x.soni + ')'; }).join('; '),
@@ -836,28 +935,68 @@
     }
   }
 
-  /* ---------- Filiallar ---------- */
+  /* ---------- Filiallar: umumiy tahrirlanadigan ro'yxat (kompaniya tugmasiga bog'liq emas) ---------- */
+  function cfgOf(id) { var c = HRG.data.list('orgCfg').filter(function (x) { return x.id === id; })[0]; return c ? c.v : false; }
   function drawFiliallar() {
     if (canEdit()) bar.appendChild(HRG.btn("Filial qo'shish", 'primary', function () { openFil(null); }));
-    var fl = F().filter(function (f) { return HRG.coOk(f.kompaniya); }).sort(function (a, b) { return a.kompaniya === b.kompaniya ? byT(a, b) : (a.kompaniya < b.kompaniya ? 1 : -1); });
-    if (!fl.length) { body.appendChild(h('div', { class: 'card' }, HRG.empty("Filial yo'q", canEdit() ? "«Filial qo'shish» tugmasi bilan boshlang." : ''))); return; }
-    var tb = h('tbody');
-    fl.forEach(function (f) {
-      var cover = L().filter(function (l) { return l.faol && l.kompaniya === f.kompaniya && (l.filial_ids || []).indexOf(f.id) >= 0; });
-      var mgrs = cover.filter(function (l) { return l.toifa === 'rahbar'; }), others = cover.filter(function (l) { return l.toifa !== 'rahbar'; });
-      var band = L().reduce(function (a, l) { return a + ((l.band_filial && l.band_filial[f.id]) || 0); }, 0);
-      var tr = h('tr', { class: (canEdit() ? 'clickable' : '') + (f.faol ? '' : ' inactive'), tabindex: canEdit() ? '0' : null });
-      if (canEdit()) { tr.addEventListener('click', function () { openFil(f); }); tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') openFil(f); }); }
-      tr.appendChild(h('td', null, h('b', { text: f.nomi }), f.manzil ? h('div', { class: 'muted org-bi', text: f.manzil }) : null));
-      tr.appendChild(h('td', null, HRG.coChips([f.kompaniya])));
-      tr.appendChild(h('td', null, f.faol ? HRG.badge('Faol', 'ok') : HRG.badge('Nofaol', '')));
-      tr.appendChild(h('td', null, mgrs.length ? mgrs.map(function (l) { return h('button', { type: 'button', class: 'org-sub', onclick: function (e) { e.stopPropagation(); openView(l.id); } }, h('i', { style: { background: bolimColor(l) } }), l.nomi, h('em', { text: filNames(l).length + ' filial' })); }) : h('span', { class: 'muted', text: '—' })));
-      tr.appendChild(h('td', null, others.length ? others.map(function (l) { return h('span', { class: 'org-oc', text: l.nomi + ' (' + l.shtat + ')' }); }) : h('span', { class: 'muted', text: '—' })));
-      tr.appendChild(h('td', { class: 'n', text: String(band) }));
-      tb.appendChild(tr);
-    });
-    body.appendChild(h('div', { class: 'card flush' }, h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl org-tbl' }, h('thead', null, h('tr', null, ['Filial', 'Kompaniya', 'Holat', 'Rahbar (filial menejerlari)', 'Boshqa lavozimlar (shtat)', 'Band xodim'].map(function (t, i) { return h('th', { text: t, class: i === 5 ? 'n' : '' }); }))), tb))));
-    body.appendChild(h('p', { class: 'muted org-hint', text: "Filiali belgilanmagan lavozimlar «barcha filiallar / markaziy» hisoblanadi va bu jadvalda ko'rinmaydi. Bitta menejer bir nechta filialni boshqarsa, uning lavozimida shu filiallarni belgilang. «Band xodim» — xodimlar bazasidagi «Filial» ustuni nomga mos kelganlar soni." }));
+    if (!cfgOf('filial_tekshirildi')) {
+      var nb = h('div', { class: 'notice warn org-fnote' }, h('span', null, h('b', { text: 'Filiallarning qaysi kompaniyaga tegishliligi taxminiy — tekshirib belgilang. ' }), "Hozircha hamma filial ikkala kompaniyada deb belgilangan («Avtodrom» faqat Avto Akbar'da)."));
+      if (canEdit()) nb.appendChild(HRG.btn('Tekshirildi', 'sm primary', function () {
+        var snap = HRG.data.snapshot(['orgCfg']); HRG.data.upsert('orgCfg', { id: 'filial_tekshirildi', v: true }); paint();
+        HRG.mutate('orgFilialCheck', { qiymat: true }).then(function () { HRG.toast('Belgilandi'); }, function (e) { HRG.data.restore(snap); paint(); HRG.toast(e.message, 'err'); });
+      }));
+      body.appendChild(nb);
+    }
+    var q = h('input', { type: 'search', placeholder: 'Qidirish: nom, muqobil nom, manzil…', value: U.FF.q, 'aria-label': 'Qidirish', oninput: HRG.debounce(function (e) { U.FF.q = e.target.value; list(); }, 150) });
+    var sel = HRG.select([{ value: '', label: 'Hammasi' }, { value: 'savod', label: 'Faqat Savod' }, { value: 'avto', label: 'Faqat Avto Akbar' }, { value: 'ikki', label: 'Ikkalasida' }, { value: 'off', label: 'Faolsiz' }], U.FF.f, { 'aria-label': 'Filtr', onchange: function (e) { U.FF.f = e.target.value; list(); } });
+    var cnt = h('span', { class: 'muted' }), box = h('div', { class: 'card flush' });
+    body.appendChild(h('div', { class: 'filters org-filters' }, q, sel, cnt)); body.appendChild(box);
+    body.appendChild(h('p', { class: 'muted org-hint', text: "Bu umumiy ro'yxat: shu yerda nomini o'zgartirsangiz, nomzodlar, vakansiya so'rovlari, xodimlar, eNPS va tashqi formalar (so'rov, anketa, eNPS) yangi nomni ko'rsatadi. Eski nom «Muqobil nomlar»da saqlanadi. Lavozimga biriktirilgan filialni o'chirib bo'lmaydi — faolsizlantiring. Strelkalar tartibni o'zgartiradi (filtr yoqilmagan bo'lsa)." }));
+    function rows() {
+      var s = HRG.norm(U.FF.q).trim();
+      return F().slice().sort(byT).filter(function (f) {
+        var c = f.kompaniyalar || [];
+        if (U.FF.f === 'savod' && !(c.length === 1 && c[0] === 'savod')) return false;
+        if (U.FF.f === 'avto' && !(c.length === 1 && c[0] === 'avto')) return false;
+        if (U.FF.f === 'ikki' && c.length < 2) return false;
+        if (U.FF.f === 'off' && f.faol) return false;
+        return !s || HRG.norm([f.nomi, (f.muqobil_nomlar || []).join(' '), f.manzil].join(' ')).indexOf(s) >= 0;
+      });
+    }
+    function toggleCo(f, co, on, cb) {
+      var cs = (f.kompaniyalar || []).filter(function (c) { return c !== co; }); if (on) cs.push(co);
+      cs = ['savod', 'avto'].filter(function (c) { return cs.indexOf(c) >= 0; });
+      if (!cs.length) { cb.checked = true; HRG.toast('Kamida bitta kompaniya belgilangan bo\'lishi kerak.', 'warn'); return; }
+      saveFil(filBody(f, { kompaniyalar: cs }), f, null, null, true);
+    }
+    function list() {
+      var rs = rows(), canMove = canEdit() && !U.FF.q && !U.FF.f; HRG.clear(box); cnt.textContent = rs.length + ' ta filial';
+      if (!rs.length) { box.appendChild(HRG.empty("Filial topilmadi", F().length ? "Filtr yoki qidiruvni o'zgartirib ko'ring." : (canEdit() ? "«Filial qo'shish» tugmasi bilan boshlang." : ''))); return; }
+      var all = F().slice().sort(byT), tb = h('tbody');
+      rs.forEach(function (f) {
+        var u = useOf(f.id), at = all.indexOf(f), tr = h('tr', { class: (canEdit() ? 'clickable' : '') + (f.faol ? '' : ' inactive'), tabindex: canEdit() ? '0' : null, 'data-id': f.id });
+        if (canEdit()) { tr.addEventListener('click', function () { openFil(f); }); tr.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target === tr) openFil(f); }); }
+        var mv = h('td', { class: 'org-mv' });
+        if (canMove) {
+          mv.appendChild(h('button', { type: 'button', class: 'btn ghost sm', 'aria-label': 'Yuqoriga: ' + f.nomi, title: 'Yuqoriga', disabled: at === 0 ? true : null, onclick: function (e) { e.stopPropagation(); moveFil(f, -1); } }, '▲'));
+          mv.appendChild(h('button', { type: 'button', class: 'btn ghost sm', 'aria-label': 'Pastga: ' + f.nomi, title: 'Pastga', disabled: at === all.length - 1 ? true : null, onclick: function (e) { e.stopPropagation(); moveFil(f, 1); } }, '▼'));
+        }
+        tr.appendChild(mv);
+        tr.appendChild(h('td', null, h('b', { text: f.nomi }), f.manzil ? h('div', { class: 'muted org-bi', text: f.manzil }) : null,
+          (f.muqobil_nomlar || []).length ? h('div', { class: 'muted org-bi', text: 'Muqobil: ' + f.muqobil_nomlar.join(' · ') }) : null));
+        tr.appendChild(h('td', { text: HRG.filial.TURI[f.turi] || 'Filial' }));
+        ['savod', 'avto'].forEach(function (co) {
+          var cb = h('input', { type: 'checkbox', checked: (f.kompaniyalar || []).indexOf(co) >= 0 ? true : null, disabled: !canEdit() || isTmp(f) ? true : null, 'aria-label': f.nomi + ': ' + coName(co),
+            onclick: function (e) { e.stopPropagation(); }, onchange: function (e) { toggleCo(f, co, cb.checked, cb); } });
+          tr.appendChild(h('td', { class: 'c org-co-c', onclick: function (e) { e.stopPropagation(); } }, cb));
+        });
+        tr.appendChild(h('td', null, f.faol ? HRG.badge('Faol', 'ok') : HRG.badge('Nofaol', '')));
+        tr.appendChild(h('td', { class: 'org-use', title: 'lavozim · xodim · nomzod · vakansiya so\'rovi' }, [[u.lav, 'lavozim'], [u.emp, 'xodim'], [u.cand, 'nomzod'], [u.vak, "so'rov"]].map(function (x) { return h('span', { class: 'org-oc' + (x[0] ? '' : ' z'), text: x[0] + ' ' + x[1] }); })));
+        tb.appendChild(tr);
+      });
+      box.appendChild(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl org-tbl org-ftbl' }, h('thead', null, h('tr', null, ['', 'Filial', 'Turi', 'Savod', 'Avto Akbar', 'Holat', 'Ishlatilishi'].map(function (t, i) { return h('th', { text: t, class: i === 3 || i === 4 ? 'c' : '' }); }))), tb)));
+    }
+    list();
   }
 
   /* ---------- Sahifa ---------- */
@@ -865,23 +1004,31 @@
     HRG.clear(body); HRG.clear(bar);
     if (noteBox) {
       HRG.clear(noteBox);
-      var seed = B().filter(function (b) { return HRG.coOk(b.kompaniya) && /taxminiy\s*[—-]\s*tekshiring/i.test(b.izoh || ''); });
+      var seed = B().filter(function (b) { return okCo(b.kompaniya) && /taxminiy\s*[—-]\s*tekshiring/i.test(b.izoh || ''); });
       if (seed.length) noteBox.appendChild(h('div', { class: 'notice warn' }, h('b', { text: "Boshlang'ich tuzilma taxminiy — tekshiring. " }), "Uni HR bilan solishtirib to'g'rilang. Bu xabar «" + seed.map(function (b) { return coName(b.kompaniya) + ': ' + b.nomi; }).join('», «') + "» bo'limi izohidan «Taxminiy — tekshiring» yozuvi o'chirilgach yo'qoladi."));
     }
     ({ sxema: drawSxema, bolimlar: drawBolimlar, lavozimlar: drawLavozimlar, yoriqnoma: drawYoriqnoma, shtat: drawShtat, filiallar: drawFiliallar })[U.tab]();
+    if (coBar) HRG.$$('button', coBar).forEach(function (b) { var on = b.getAttribute('data-co') === curCo(); b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.hidden = false; });
+    if (coBar) coBar.classList.toggle('dim', U.tab === 'filiallar');
     HRG.$$('button', tabsEl).forEach(function (b) { var on = b.getAttribute('data-tab') === U.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
   }
   HRG.views.org = {
     render: function (root, tok) {
-      if (U.co !== HRG.state.company) { U.co = HRG.state.company; U.view = null; }   // kompaniya filtri o'zgarsa, sxema qayta moslanadi
-      root.appendChild(HRG.pageHead('Tashkiliy tuzilma', "Bo'limlar, lavozimlar, shtat va yo'riqnomalar · Kompaniya: " + HRG.coName()));
+      if (HRG.state.company !== 'all' && U.gco !== HRG.state.company) setCo(HRG.state.company);   // global filtr aniq kompaniya bo'lsa — modul shuni oladi; «Hammasi» bo'lsa oxirgi tanlov (yoki Avto Akbar)
+      U.gco = HRG.state.company; curCo();
+      root.appendChild(HRG.pageHead('Tashkiliy tuzilma', "Bo'limlar, lavozimlar, shtat va yo'riqnomalar · Modul bir vaqtda bitta kompaniya bilan ishlaydi"));
+      coBar = h('div', { class: 'org-cos', role: 'tablist', 'aria-label': 'Kompaniya' });
+      ['avto', 'savod'].forEach(function (k) {
+        coBar.appendChild(h('button', { type: 'button', role: 'tab', 'data-co': k, class: 'org-co-b ' + k, onclick: function () { if (curCo() !== k) { setCo(k); drawTab(); } } }, h('i'), HRG.CO[k].full));
+      });
+      root.appendChild(coBar);
       tabsEl = h('div', { class: 'cm-tabs', role: 'tablist', 'aria-label': "Tashkiliy tuzilma bo'limlari" });
       TABS.forEach(function (t) {
         tabsEl.appendChild(h('button', { type: 'button', role: 'tab', 'data-tab': t[0], onclick: function () { if (U.tab !== t[0]) { U.tab = t[0]; drawTab(); } } }, t[1]));
       });
       noteBox = h('div', { class: 'org-note' }); bar = h('div', { class: 'org-bar' }); body = h('div', { class: 'org-body' }, HRG.skeleton(4));
       root.appendChild(h('div', { class: 'cm-bar' }, tabsEl)); root.appendChild(noteBox); root.appendChild(bar); root.appendChild(body);
-      HRG.data.all(['orgLav', 'orgBol', 'orgFil', 'orgYor', 'orgTpl', 'orgNom']).then(function () { if (!HRG.stale(tok)) drawTab(); },
+      HRG.data.all(['orgLav', 'orgBol', 'orgFil', 'orgYor', 'orgTpl', 'orgNom', 'orgUse', 'orgCfg']).then(function () { if (!HRG.stale(tok)) drawTab(); },
         function (e) { if (!HRG.stale(tok)) { HRG.clear(body); body.appendChild(HRG.errBox(e)); } });
     }
   };

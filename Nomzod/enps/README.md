@@ -37,6 +37,8 @@ Har chorakda takrorlanadi: jadvaldagi "Sozlamalar" > B1 ("Faol davr") ni o'zgart
 ## Filial va yo'nalishlarni tahrirlash
 "Sozlamalar" varag'ida o'zgartiring — forma ularni avtomatik oladi. Har bir filial va yo'nalish alohida qatorda; kompaniya ID (`savod`, `avtoakbar`) o'zgarmasin. "Aytmaslikni afzal ko'raman" filiallar oxiriga o'zi qo'shiladi. Filial qo'shsangiz, "Hisobot" dagi filiallar jadvali uchun `setup` ni qayta ishga tushiring.
 
+**Umumiy filiallar ro'yxati (HR Group).** `config.js` dagi `orgEndpoint` to'ldirilgan bo'lsa, forma filiallarni HR Group «Tashkiliy tuzilma > Filiallar» ro'yxatidan oladi (tanlangan kompaniya bo'yicha; ustuvorlik: HR Group > «Sozlamalar» varag'i > ichki ro'yxat; 3 soniya kutadi, 10 daqiqa brauzerda keshlanadi). Javob kelmasa yoki xato bo'lsa — jimgina «Sozlamalar» varag'idagi yoki ichki ro'yxat. Tarkibi o'zgargan bo'lsa ham eski qiymatli qoralama qayta tanlanishi mumkin.
+
 ## Anonimlik qoidalari
 - Ism, telefon, email, lavozim nomi so'ralmaydi; IP, user-agent, qurilma ma'lumoti yuborilmaydi va saqlanmaydi.
 - Vaqt aniq soat bilan emas, faqat sana (yyyy-mm-dd) sifatida saqlanadi (sanani server o'zi qo'yadi).
