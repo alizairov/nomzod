@@ -1,29 +1,28 @@
 /**
- * Xodimlar anketasi — Google Apps Script web app.
+ * Anketalar (Xodim + Ustoz/Instruktor) — Google Apps Script web app.
  * CONTAINER-BOUND skript: jadvalga bog'langan, ID kerak emas.
+ *
+ * IKKITA FORMA, BITTA WEB APP:
+ * - Xodim anketasi (xodim/) — `form` parametri yo'q: ma'lumot "Xodimlar" varag'iga yoziladi.
+ * - Ustoz va instruktorlar anketasi (ustoz/) — `form=ustoz` yuboradi: ma'lumot roliga qarab "Ustozlar"
+ *   (Ustoz — Savod O'quv Markazi) yoki "Instruktorlar" (Avtoinstruktor — Avto Akbar) varag'iga yoziladi.
+ *   Kompaniya serverda rolidan aniqlanadi. Xodimlar varag'iga bu forma yozmaydi.
  *
  * ULASH TARTIBI:
  * 1. Yangi Google Sheet yarating (masalan, "Xodimlar bazasi").
  * 2. Jadvalda Extensions > Apps Script ni oching, shu fayl mazmunini o'sha yerga qo'ying va saqlang.
- * 3. Funksiyalar ro'yxatidan setup ni tanlab, bir marta Run bosing (ruxsat bering). "Xodimlar" varag'i tayyor bo'ladi.
- *    (Keyin jadvalda "HR baza" > "Jadvalni sozlash" menyusi ham paydo bo'ladi.)
+ * 3. Funksiyalar ro'yxatidan setup ni tanlab, bir marta Run bosing (ruxsat bering). "Xodimlar", "Ustozlar" va
+ *    "Instruktorlar" varaqlari tayyor bo'ladi. (Keyin jadvalda "HR baza" > "Jadvalni sozlash" menyusi ham paydo bo'ladi.)
  * 4. (Ixtiyoriy, Telegram xabari uchun) Project Settings > Script Properties: TELEGRAM_TOKEN va CHAT_ID.
  * 5. Deploy > New deployment > Web app. Execute as: Me; Who has access: Anyone. Deploy bosing.
- * 6. Olingan Web app URL ni xodim papkasidagi config.js faylida endpoint ga yozing:
+ * 6. Olingan Web app URL ni xodim/config.js va ustoz/config.js fayllarida endpoint ga yozing (ikkalasida bir xil):
  *    window.XODIM_CONFIG = { endpoint: "https://script.google.com/macros/s/.../exec" };
  * 7. Kod o'zgarsa: Deploy > Manage deployments > Edit > New version.
  *
- * Bir xil telefon raqami qayta yuborilsa, yangi qator qo'shilmaydi: eski qator yangilanadi
- * (№, HR izohi saqlanadi, Holat "Yangilandi" bo'ladi).
- *
- * VARAQLAR:
- * - "Xodimlar" — asosiy baza (ustun "Lavozim turi": Ustoz / Avtoinstruktor / Boshqa, "Lavozim" dan keyin).
- * - "Ustozlar" — Lavozim turi "Ustoz" bo'lganlarning qo'shimcha ma'lumotlari (fan, ma'lumot, tajriba, ish yuki).
- * - "Instruktorlar" — Lavozim turi "Avtoinstruktor" bo'lganlarning qo'shimcha ma'lumotlari (toifalar, staj, mashina).
- *   Ikkala varaq ham setup() bilan yoki birinchi mos anketa kelganda avtomatik yaratiladi. Telefon bo'yicha takror
- *   bo'lsa, o'sha varaqdagi qator yangilanadi. Lavozim turi keyin "Boshqa" ga o'zgarsa, eski qatorlar o'chirilmaydi.
- * - setup() qayta ishga tushirilsa ma'lumot o'chmaydi. Eski "Xodimlar" varag'ida "Lavozim turi" ustuni bo'lmasa,
- *   setup() uni "Lavozim" dan keyin qo'shadi (mavjud qatorlar joyida qoladi).
+ * Bir xil telefon raqami qayta yuborilsa, yangi qator qo'shilmaydi: eski qator yangilanadi.
+ * "Xodimlar" da № va HR izohi saqlanadi, Holat "Yangilandi" bo'ladi. "Ustozlar"/"Instruktorlar" da
+ * telefon bo'yicha o'sha varaqdagi qator yangilanadi.
+ * setup() qayta ishga tushirilsa ma'lumot o'chmaydi va ustun qo'shmaydi/o'chirmaydi.
  */
 var SHEET_NAME = 'Xodimlar';
 // Jadval ID'si (havoladagi /d/ dan keyingi qism). Skript jadvalga bog'langan bo'lsa ham, alohida bo'lsa ham ishlaydi.
@@ -32,9 +31,9 @@ var SPREADSHEET_ID = '1WH7pX8xe163V2J-NJjtQR0I2w17IpaV4eRAjPx-sdYI';
 function ss_() { return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SPREADSHEET_ID); }
 var TZ = 'Asia/Tashkent';
 var HEADERS = ['№', 'Yuborilgan sana', 'F.I.Sh', 'Jinsi', "Tug'ilgan sana", 'Telefon', 'Telegram', 'Yashash tumani', 'Oilaviy holati', 'Farzandlar soni', 'Talaba', 'Kompaniya', 'Filial',
-  "Bo'lim", 'Lavozim', 'Lavozim turi', 'Ishga kirgan sana', 'Ish kunlari', 'Ish vaqti', 'Tushlik vaqti', 'Grafik izohi', 'Holat', 'HR izohi'];
-var COL = { NUM: 1, SENT: 2, PHONE: 6, STATUS: 22, NOTE: 23 };
-var WIDTHS = [50, 130, 240, 80, 110, 140, 140, 170, 110, 110, 260, 160, 230, 170, 190, 130, 120, 170, 120, 130, 220, 110, 240];
+  "Bo'lim", 'Lavozim', 'Ishga kirgan sana', 'Ish kunlari', 'Ish vaqti', 'Tushlik vaqti', 'Grafik izohi', 'Holat', 'HR izohi'];
+var COL = { NUM: 1, SENT: 2, PHONE: 6, STATUS: 21, NOTE: 22 };
+var WIDTHS = [50, 130, 240, 80, 110, 140, 140, 170, 110, 110, 260, 160, 230, 170, 190, 120, 170, 120, 130, 220, 110, 240];
 var STATUSES = ['Yangi', 'Tekshirildi', 'Xato bor'];
 var COMPANIES = ["Savod O'quv Markazi", 'Avto Akbar'];
 var DAYS = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'];
@@ -44,7 +43,9 @@ var MARITAL = ['Oilali', 'Oilasiz'];
 var YEARS = ['1', '2', '3', '4', '5', 'Magistratura'];
 var FORMS = ['Kunduzgi', 'Kechki', 'Sirtqi', 'Masofaviy'];
 var OTHER_BRANCH = "Boshqa (o'zim yozaman)";
-var ROLE_TYPES = ['Ustoz', 'Avtoinstruktor', 'Boshqa'];
+
+var ROLE_TYPES = ['Ustoz', 'Avtoinstruktor'];
+var ROLE_COMPANY = { 'Ustoz': "Savod O'quv Markazi", 'Avtoinstruktor': 'Avto Akbar' };
 
 // Rolga xos varaqlar. Telefon ustuni — 3 (Yuborilgan sana, F.I.Sh, Telefon, ...)
 var ROLE_PHONE_COL = 3;
@@ -101,16 +102,10 @@ function roleSheet_(def) {
   return sh;
 }
 
-// Varaqlarni yaratadi/formatlaydi (qayta ishga tushirish xavfsiz, ma'lumot o'chmaydi)
+// Varaqlarni yaratadi/formatlaydi (qayta ishga tushirish xavfsiz, ma'lumot o'chmaydi, ustun qo'shmaydi/o'chirmaydi)
 function setup() {
   var ss = ss_();
   var sh = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
-  // eski varaq: "Lavozim turi" ustuni yo'q bo'lsa, "Lavozim" dan keyin qo'shamiz (qatorlar joyida qoladi)
-  if (sh.getLastRow() >= 1 && sh.getLastColumn() >= 1) {
-    var cur = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
-    var pi = cur.indexOf('Lavozim');
-    if (pi >= 0 && cur.indexOf('Lavozim turi') < 0) sh.insertColumnAfter(pi + 1);
-  }
   styleHeader_(sh, HEADERS, WIDTHS);
   var rows = Math.max(sh.getMaxRows() - 1, 1);
   var rule = SpreadsheetApp.newDataValidation().requireValueInList(STATUSES.concat(['Yangilandi']), true).setAllowInvalid(true).build();
@@ -122,14 +117,14 @@ function setup() {
 
 function getSheet_() {
   var sh = ss_().getSheetByName(SHEET_NAME);
-  if (!sh || sh.getLastRow() < 1 || sh.getLastColumn() < HEADERS.length) sh = setup();
+  if (!sh || sh.getLastRow() < 1) sh = setup();
   return sh;
 }
 
 // Rolga xos qatorni yozadi: telefon bo'yicha mavjud qator yangilanadi, yo'qsa qo'shiladi
 function writeRole_(d, now) {
   var def = ROLE_SHEETS[d.roleType];
-  if (!def || !d.role) return;
+  if (!def || !d.role) return false;
   var sh = roleSheet_(def);
   var row = [now, d.fullName, d.phone, d.company, d.branch].concat(d.role);
   var last = sh.getLastRow(), want = String(d.phoneDigits), r = 0;
@@ -141,8 +136,10 @@ function writeRole_(d, now) {
       if (v === want) { r = i + 2; break; }
     }
   }
+  var updated = !!r;
   if (!r) r = last + 1;
   sh.getRange(r, 1, 1, row.length).setValues([row]);
+  return updated;
 }
 
 function doPost(e) {
@@ -151,13 +148,14 @@ function doPost(e) {
     lock.waitLock(15000);
     var p = (e && e.parameter) || {};
     if (p.website) return json_({ ok: true }); // spam-bot (honeypot)
+    if (p.form === 'ustoz') return roleFlow_(p);
     var d = parse_(p);
     if (d.error) return json_({ ok: false, error: d.error });
     var sh = getSheet_();
     var now = Utilities.formatDate(new Date(), TZ, 'dd.MM.yyyy HH:mm');
     // sanalar va telefon boshidagi ' — Sheets ularni sana/formula deb o'zgartirmasligi uchun (matn bo'lib qoladi)
     var row = [null, now, d.fullName, d.gender, "'" + d.birthDate, d.phone, d.telegram, d.district, d.marital, d.kids, d.student, d.company, d.branch,
-      d.department, d.position, d.roleType, "'" + d.startDate, d.workDays, d.workTime, d.lunchTime, d.note];
+      d.department, d.position, "'" + d.startDate, d.workDays, d.workTime, d.lunchTime, d.note];
     // bitta o'qish: № va telefon ustunlari (A..F) — takrorni topish va keyingi № uchun
     var last = sh.getLastRow(), want = String(d.phone).replace(/\D/g, ''), r = 0, max = 0;
     if (last >= 2) {
@@ -178,7 +176,6 @@ function doPost(e) {
       row.push('Yangi');
       sh.getRange(r, 1, 1, row.length).setValues([row]);
     }
-    writeRole_(d, now); // Ustoz / Avtoinstruktor bo'lsa, tegishli varaqqa ham yoziladi
     notifyTelegram_(d, updated);
     return json_({ ok: true, updated: updated });
   } catch (err) {
@@ -186,6 +183,54 @@ function doPost(e) {
   } finally {
     try { lock.releaseLock(); } catch (x) {}
   }
+}
+
+// Ustoz / instruktor anketasi: tekshiradi va rolga mos varaqqa yozadi (Xodimlar varag'iga tegmaydi)
+function roleFlow_(p) {
+  var d = parseRoleForm_(p);
+  if (d.error) return json_({ ok: false, error: d.error });
+  var now = Utilities.formatDate(new Date(), TZ, 'dd.MM.yyyy HH:mm');
+  var updated = writeRole_(d, now);
+  notifyRoleTelegram_(d, updated);
+  return json_({ ok: true, updated: updated });
+}
+
+function parseRoleForm_(p) {
+  var s = function (k, max) { return String(p[k] || '').replace(/\s+/g, ' ').trim().slice(0, max || 200); };
+  var fullName = s('fullName', 120), roleType = s('roleType', 20);
+  var branch = s('branch', 120), branchOther = s('branchOther', 120);
+  var digits = String(p.phone || '').replace(/\D/g, '');
+  if (digits.indexOf('998') === 0) digits = digits.slice(3);
+  if (fullName.split(' ').length < 2) return { error: 'F.I.Sh noto\'g\'ri' };
+  if (digits.length !== 9) return { error: 'Telefon noto\'g\'ri' };
+  if (ROLE_TYPES.indexOf(roleType) < 0) return { error: 'Lavozim turi noto\'g\'ri' };
+  if (!branch) return { error: 'Filial kiritilmagan' };
+  if (branch === OTHER_BRANCH && !branchOther) return { error: 'Filial nomi kiritilmagan' };
+  var rr = parseRole_(p, roleType);
+  if (rr.error) return { error: rr.error };
+  var pretty = digits.slice(0, 2) + ' ' + digits.slice(2, 5) + ' ' + digits.slice(5, 7) + ' ' + digits.slice(7, 9);
+  return {
+    fullName: clean_(fullName), phone: "'+998 " + pretty, phoneDigits: digits, roleType: roleType,
+    company: ROLE_COMPANY[roleType],
+    branch: clean_(branch === OTHER_BRANCH ? branchOther : branch),
+    role: rr.values
+  };
+}
+
+function notifyRoleTelegram_(d, updated) {
+  var props = PropertiesService.getScriptProperties();
+  var token = props.getProperty('TELEGRAM_TOKEN');
+  var chat = props.getProperty('CHAT_ID');
+  if (!token || !chat) return;
+  var text = (updated ? 'Ustoz/instruktor anketasi yangilandi' : 'Yangi ustoz/instruktor anketasi') + '\n\n' +
+    'F.I.Sh: ' + d.fullName + '\nTelefon: ' + String(d.phone).replace(/^'/, '') +
+    '\nLavozim turi: ' + d.roleType + '\nKompaniya: ' + d.company + '\nFilial: ' + d.branch;
+  try {
+    UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
+      method: 'post', contentType: 'application/json',
+      payload: JSON.stringify({ chat_id: chat, text: text }), muteHttpExceptions: true
+    });
+  } catch (e) {}
 }
 
 function doGet() {
@@ -220,16 +265,6 @@ function parse_(p) {
   if (!branch) return { error: 'Filial kiritilmagan' };
   if (branch === OTHER_BRANCH && !branchOther) return { error: 'Filial nomi kiritilmagan' };
   if (!dep || !pos) return { error: "Bo'lim yoki lavozim kiritilmagan" };
-  var roleType = s('roleType', 20);
-  if (ROLE_TYPES.indexOf(roleType) < 0) return { error: 'Lavozim turi noto\'g\'ri' };
-  if (roleType === 'Ustoz' && coList.indexOf("Savod O'quv Markazi") < 0) return { error: "Ustoz faqat Savod O'quv Markazi uchun" };
-  if (roleType === 'Avtoinstruktor' && coList.indexOf('Avto Akbar') < 0) return { error: 'Avtoinstruktor faqat Avto Akbar uchun' };
-  var role = null;
-  if (roleType === 'Ustoz' || roleType === 'Avtoinstruktor') {
-    var rr = parseRole_(p, roleType);
-    if (rr.error) return { error: rr.error };
-    role = rr.values;
-  }
   if (!sd) return { error: 'Ishga kirgan sana noto\'g\'ri' };
   if (!days.length) return { error: 'Ish kunlari tanlanmagan' };
   if (!flexible && (!T.test(ws) || !T.test(we) || ws === we)) return { error: 'Ish vaqti noto\'g\'ri' };
@@ -271,7 +306,6 @@ function parse_(p) {
     telegram: tg ? clean_('@' + tg) : '—',
     district: clean_(district), marital: marital, kids: kids, student: clean_(student), company: company,
     branch: clean_(branch === OTHER_BRANCH ? branchOther : branch), department: clean_(dep), position: clean_(pos),
-    roleType: roleType, role: role,
     startDate: sd, workDays: days.join(', '),
     workTime: flexible ? 'Smenali' : ws + '–' + we,
     lunchTime: lunchTime,
@@ -379,7 +413,7 @@ function notifyTelegram_(d, updated) {
   var text = (updated ? 'Xodim ma\'lumoti yangilandi' : 'Yangi xodim anketasi') + '\n\n' +
     'F.I.Sh: ' + d.fullName + '\nTelefon: ' + String(d.phone).replace(/^'/, '') +
     '\nTuman: ' + d.district + '\nOilaviy holati: ' + d.marital + '\nFarzandlar: ' + d.kids + '\nTalaba: ' + d.student +
-    '\nKompaniya: ' + d.company + '\nFilial: ' + d.branch + "\nBo'lim: " + d.department + '\nLavozim: ' + d.position + '\nLavozim turi: ' + d.roleType +
+    '\nKompaniya: ' + d.company + '\nFilial: ' + d.branch + "\nBo'lim: " + d.department + '\nLavozim: ' + d.position +
     '\nIsh vaqti: ' + d.workTime + '\nTushlik: ' + d.lunchTime;
   try {
     UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/sendMessage', {

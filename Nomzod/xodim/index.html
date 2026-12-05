@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="xodim.css?v=5">
+<link rel="stylesheet" href="xodim.css?v=6">
 </head>
 <body class="xd">
 <script>
@@ -47,9 +47,9 @@
 
     <div class="xd-hp" aria-hidden="true"><label>Veb-sayt <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
 
-    <!-- 1-qadam (personal) -->
-    <section class="xd-step" data-step="personal" aria-labelledby="h-personal">
-      <h2 class="xd-h" id="h-personal" tabindex="-1">Shaxsiy ma'lumotlar</h2>
+    <!-- 1-qadam -->
+    <section class="xd-step" data-step="1" aria-labelledby="h-1">
+      <h2 class="xd-h" id="h-1" tabindex="-1">Shaxsiy ma'lumotlar</h2>
 
       <div class="field" data-field="fullName">
         <label for="f-fullName">Familiya, ism, otasining ismi <span class="req" aria-hidden="true">*</span></label>
@@ -93,9 +93,9 @@
       </div>
     </section>
 
-    <!-- 2-qadam (family) -->
-    <section class="xd-step" data-step="family" aria-labelledby="h-family" hidden>
-      <h2 class="xd-h" id="h-family" tabindex="-1">Yashash joyi va oila</h2>
+    <!-- 2-qadam -->
+    <section class="xd-step" data-step="2" aria-labelledby="h-2" hidden>
+      <h2 class="xd-h" id="h-2" tabindex="-1">Yashash joyi va oila</h2>
 
       <fieldset class="field" data-field="district" aria-describedby="err-district">
         <legend>Qaysi tumanda yashaysiz? <span class="req" aria-hidden="true">*</span></legend>
@@ -170,9 +170,9 @@
       </div></div>
     </section>
 
-    <!-- 3-qadam (work) -->
-    <section class="xd-step" data-step="work" aria-labelledby="h-work" hidden>
-      <h2 class="xd-h" id="h-work" tabindex="-1">Ish joyi</h2>
+    <!-- 3-qadam -->
+    <section class="xd-step" data-step="3" aria-labelledby="h-3" hidden>
+      <h2 class="xd-h" id="h-3" tabindex="-1">Ish joyi</h2>
 
       <fieldset class="field" data-field="company" aria-describedby="err-company">
         <legend>Kompaniya <span class="req" aria-hidden="true">*</span></legend>
@@ -212,17 +212,6 @@
         <small class="err" id="err-position" aria-live="polite"></small>
       </div>
 
-      <fieldset class="field" data-field="roleType" aria-describedby="err-roleType">
-        <legend>Lavozim turi <span class="req" aria-hidden="true">*</span></legend>
-        <div class="xd-seg xd-seg--col">
-          <label><input type="radio" name="roleType" value="Ustoz"><span>Ustoz (o'qituvchi)</span></label>
-          <label><input type="radio" name="roleType" value="Avtoinstruktor"><span>Avtoinstruktor</span></label>
-          <label><input type="radio" name="roleType" value="Boshqa"><span>Boshqa</span></label>
-        </div>
-        <small class="hint">Ustoz yoki avtoinstruktor bo'lsangiz, keyingi qadamda qo'shimcha savollar chiqadi.</small>
-        <small class="err" id="err-roleType" aria-live="polite"></small>
-      </fieldset>
-
       <div class="field" data-field="startDate">
         <label for="f-startDate">Ishga kirgan sana <span class="req" aria-hidden="true">*</span></label>
         <input type="date" id="f-startDate" name="startDate" data-ctl min="1980-01-01" aria-describedby="err-startDate">
@@ -230,162 +219,9 @@
       </div>
     </section>
 
-    <!-- rol qadami (role) — faqat Ustoz / Avtoinstruktor uchun -->
-    <section class="xd-step" data-step="role" aria-labelledby="h-role" hidden>
-      <h2 class="xd-h" id="h-role" tabindex="-1">Ustoz ma'lumotlari</h2>
-      <div id="role-teacher" hidden>
-        <h3 class="xd-sub">Mutaxassislik</h3>
-        <fieldset class="field" data-field="t_subjects" aria-describedby="err-t_subjects">
-          <legend>Qaysi fandan dars berasiz? <span class="req" aria-hidden="true">*</span></legend>
-          <div class="xd-opts xd-opts--2" id="xd-t_subjects"></div>
-          <small class="err" id="err-t_subjects" aria-live="polite"></small>
-        </fieldset>
-        <div class="xd-cond" id="cond-subjectOther"><div class="xd-cond__in">
-        <div class="field" data-field="subjectOther">
-          <label for="f-subjectOther">Fan nomini yozing <span class="req" aria-hidden="true">*</span></label>
-          <input type="text" id="f-subjectOther" name="subjectOther" data-ctl placeholder="" maxlength="80" aria-describedby="err-subjectOther">
-          <small class="err" id="err-subjectOther" aria-live="polite"></small>
-        </div>
-        </div></div>
-        <fieldset class="field" data-field="t_education" aria-describedby="err-t_education">
-          <legend>Ma'lumotingiz <span class="req" aria-hidden="true">*</span></legend>
-          <div class="xd-opts xd-opts--2" id="xd-t_education"></div>
-          <small class="err" id="err-t_education" aria-live="polite"></small>
-        </fieldset>
-        <div class="field" data-field="t_studyPlace">
-          <label for="f-t_studyPlace">O'qigan joyingiz va mutaxassisligingiz <span class="req" id="req-t_studyPlace" aria-hidden="true">*</span></label>
-          <input type="text" id="f-t_studyPlace" name="t_studyPlace" data-ctl placeholder="Masalan: TDShU, arab filologiyasi" maxlength="120" aria-describedby="err-t_studyPlace">
-          <small class="err" id="err-t_studyPlace" aria-live="polite"></small>
-        </div>
-        <div class="field" data-field="t_gradYear">
-          <label for="f-t_gradYear">Tugatgan yilingiz <span class="req" id="req-t_gradYear" aria-hidden="true">*</span></label>
-          <small class="hint hint--top" id="hint-t_gradYear" hidden>O'qiyotgan bo'lsangiz bo'sh qoldiring</small>
-          <input type="text" id="f-t_gradYear" name="t_gradYear" data-ctl inputmode="numeric" placeholder="Masalan: 2018" maxlength="4" autocomplete="off" aria-describedby="err-t_gradYear">
-          <small class="err" id="err-t_gradYear" aria-live="polite"></small>
-        </div>
-
-        <h3 class="xd-sub">Tajriba va malaka</h3>
-        <fieldset class="field" data-field="t_experience" aria-describedby="err-t_experience">
-          <legend>Umumiy pedagogik tajribangiz <span class="req" aria-hidden="true">*</span></legend>
-          <div class="xd-opts xd-opts--2" id="xd-t_experience"></div>
-          <small class="err" id="err-t_experience" aria-live="polite"></small>
-        </fieldset>
-        <div class="field" data-field="t_certs">
-          <label for="f-t_certs">Sertifikatlaringiz</label>
-          <textarea id="f-t_certs" name="t_certs" data-ctl rows="2" maxlength="300" aria-describedby="hint-t_certs err-t_certs"></textarea>
-          <small class="hint" id="hint-t_certs">Bor bo'lsa, nomi va darajasini yozing. Masalan: CEFR C1, IELTS 7.0, tajvid bo'yicha ijozat</small>
-          <small class="err" id="err-t_certs" aria-live="polite"></small>
-        </div>
-        <fieldset class="field" data-field="t_methodTraining" aria-describedby="err-t_methodTraining">
-          <legend>Metodika yoki o'qituvchilik treningidan o'tganmisiz? <span class="req" aria-hidden="true">*</span></legend>
-          <div class="xd-seg"><label><input type="radio" name="t_methodTraining" value="Ha"><span>Ha</span></label><label><input type="radio" name="t_methodTraining" value="Yo'q"><span>Yo'q</span></label></div>
-          <small class="err" id="err-t_methodTraining" aria-live="polite"></small>
-        </fieldset>
-
-        <h3 class="xd-sub">Hozirgi ish yuki</h3>
-        <fieldset class="field" data-field="t_ageGroups" aria-describedby="err-t_ageGroups">
-          <legend>Kimlarga dars berasiz? <span class="req" aria-hidden="true">*</span></legend>
-          <div class="xd-opts xd-opts--1" id="xd-t_ageGroups"></div>
-          <small class="err" id="err-t_ageGroups" aria-live="polite"></small>
-        </fieldset>
-        <fieldset class="field" data-field="t_levels" aria-describedby="err-t_levels">
-          <legend>Qaysi darajalarga? <span class="req" aria-hidden="true">*</span></legend>
-          <div class="xd-opts xd-opts--3" id="xd-t_levels"></div>
-          <small class="err" id="err-t_levels" aria-live="polite"></small>
-        </fieldset>
-        <div class="field" data-field="t_groups">
-          <label for="f-t_groups">Hozir nechta guruhingiz bor? <span class="req" aria-hidden="true">*</span></label>
-          <div class="xd-step-n">
-            <button type="button" class="xd-stp" id="t_groups-minus" aria-label="Kamaytirish">&minus;</button>
-            <input type="text" id="f-t_groups" name="t_groups" data-ctl inputmode="numeric" class="xd-typ" maxlength="2" aria-describedby="err-t_groups">
-            <button type="button" class="xd-stp" id="t_groups-plus" aria-label="Ko'paytirish">+</button>
-          </div>
-          <small class="err" id="err-t_groups" aria-live="polite"></small>
-        </div>
-        <div class="field" data-field="t_weeklyHours">
-          <label for="f-t_weeklyHours">Haftasiga taxminan necha soat dars berasiz? <span class="req" aria-hidden="true">*</span></label>
-          <div class="xd-step-n">
-            <button type="button" class="xd-stp" id="t_weeklyHours-minus" aria-label="Kamaytirish">&minus;</button>
-            <input type="text" id="f-t_weeklyHours" name="t_weeklyHours" data-ctl inputmode="numeric" class="xd-typ" maxlength="2" aria-describedby="err-t_weeklyHours">
-            <button type="button" class="xd-stp" id="t_weeklyHours-plus" aria-label="Ko'paytirish">+</button>
-          </div>
-          <small class="err" id="err-t_weeklyHours" aria-live="polite"></small>
-        </div>
-        <fieldset class="field" data-field="t_format" aria-describedby="err-t_format">
-          <legend>Dars formati <span class="req" aria-hidden="true">*</span></legend>
-          <div class="xd-seg xd-seg--3"><label><input type="radio" name="t_format" value="Oflayn"><span>Oflayn</span></label><label><input type="radio" name="t_format" value="Onlayn"><span>Onlayn</span></label><label><input type="radio" name="t_format" value="Ikkalasi"><span>Ikkalasi</span></label></div>
-          <small class="err" id="err-t_format" aria-live="polite"></small>
-        </fieldset>
-        <fieldset class="field" data-field="t_employment" aria-describedby="err-t_employment">
-          <legend>Bandlik turi <span class="req" aria-hidden="true">*</span></legend>
-          <div class="xd-seg xd-seg--3"><label><input type="radio" name="t_employment" value="To'liq stavka"><span>To'liq stavka</span></label><label><input type="radio" name="t_employment" value="Yarim stavka"><span>Yarim stavka</span></label><label><input type="radio" name="t_employment" value="Soatbay"><span>Soatbay</span></label></div>
-          <small class="err" id="err-t_employment" aria-live="polite"></small>
-        </fieldset>
-        <fieldset class="field" data-field="t_otherJob" aria-describedby="err-t_otherJob">
-          <legend>Boshqa joyda ham dars berasizmi? <span class="req" aria-hidden="true">*</span></legend>
-          <div class="xd-seg"><label><input type="radio" name="t_otherJob" value="Ha"><span>Ha</span></label><label><input type="radio" name="t_otherJob" value="Yo'q"><span>Yo'q</span></label></div>
-          <small class="err" id="err-t_otherJob" aria-live="polite"></small>
-        </fieldset>
-      </div>
-
-      <div id="role-instr" hidden>
-        <h3 class="xd-sub">Toifalar va staj</h3>
-        <fieldset class="field" data-field="i_teachCats" aria-describedby="err-i_teachCats">
-          <legend>Qaysi toifalarga o'qitasiz? <span class="req" aria-hidden="true">*</span></legend>
-          <div class="xd-opts xd-opts--2" id="xd-i_teachCats"></div>
-          <small class="err" id="err-i_teachCats" aria-live="polite"></small>
-        </fieldset>
-        <div class="xd-cond" id="cond-teachCatsOther"><div class="xd-cond__in">
-        <div class="field" data-field="i_teachCatsOther">
-          <label for="f-i_teachCatsOther">Toifani yozing <span class="req" aria-hidden="true">*</span></label>
-          <input type="text" id="f-i_teachCatsOther" name="i_teachCatsOther" data-ctl placeholder="Masalan: BE" maxlength="40" aria-describedby="err-i_teachCatsOther">
-          <small class="err" id="err-i_teachCatsOther" aria-live="polite"></small>
-        </div>
-        </div></div>
-        <fieldset class="field" data-field="i_licenseCats" aria-describedby="err-i_licenseCats">
-          <legend>Haydovchilik guvohnomangiz toifalari <span class="req" aria-hidden="true">*</span></legend>
-          <div class="xd-opts xd-opts--3" id="xd-i_licenseCats"></div>
-          <small class="err" id="err-i_licenseCats" aria-live="polite"></small>
-        </fieldset>
-        <fieldset class="field" data-field="i_driveExp" aria-describedby="err-i_driveExp">
-          <legend>Haydovchilik stajingiz <span class="req" aria-hidden="true">*</span></legend>
-          <div class="xd-opts xd-opts--2" id="xd-i_driveExp"></div>
-          <small class="err" id="err-i_driveExp" aria-live="polite"></small>
-        </fieldset>
-        <fieldset class="field" data-field="i_instrExp" aria-describedby="err-i_instrExp">
-          <legend>Instruktorlik tajribangiz <span class="req" aria-hidden="true">*</span></legend>
-          <div class="xd-opts xd-opts--2" id="xd-i_instrExp"></div>
-          <small class="err" id="err-i_instrExp" aria-live="polite"></small>
-        </fieldset>
-        <div class="field" data-field="i_cert">
-          <label for="f-i_cert">Instruktorlik guvohnomasi / sertifikati</label>
-          <input type="text" id="f-i_cert" name="i_cert" data-ctl placeholder="" maxlength="200" aria-describedby="hint-i_cert err-i_cert">
-          <small class="hint" id="hint-i_cert">Bor bo'lsa, nomi va amal qilish muddatini yozing. Masalan: Instruktor guvohnomasi, 2027-yil martgacha</small>
-          <small class="err" id="err-i_cert" aria-live="polite"></small>
-        </div>
-
-        <h3 class="xd-sub">Ish</h3>
-        <fieldset class="field" data-field="i_teaches" aria-describedby="err-i_teaches">
-          <legend>Nima o'qitasiz? <span class="req" aria-hidden="true">*</span></legend>
-          <div class="xd-seg xd-seg--3"><label><input type="radio" name="i_teaches" value="Amaliyot (haydash)"><span>Amaliyot (haydash)</span></label><label><input type="radio" name="i_teaches" value="Nazariya"><span>Nazariya</span></label><label><input type="radio" name="i_teaches" value="Ikkalasi"><span>Ikkalasi</span></label></div>
-          <small class="err" id="err-i_teaches" aria-live="polite"></small>
-        </fieldset>
-        <fieldset class="field" data-field="i_langs" aria-describedby="err-i_langs">
-          <legend>O'qitish tili <span class="req" aria-hidden="true">*</span></legend>
-          <div class="xd-opts xd-opts--2" id="xd-i_langs"></div>
-          <small class="err" id="err-i_langs" aria-live="polite"></small>
-        </fieldset>
-        <fieldset class="field" data-field="i_car" aria-describedby="err-i_car">
-          <legend>O'quv mashinasi <span class="req" aria-hidden="true">*</span></legend>
-          <div class="xd-seg"><label><input type="radio" name="i_car" value="Kompaniyaniki"><span>Kompaniyaniki</span></label><label><input type="radio" name="i_car" value="O'ziniki"><span>O'ziniki</span></label></div>
-          <small class="err" id="err-i_car" aria-live="polite"></small>
-        </fieldset>
-      </div>
-    </section>
-
-    <!-- ish grafigi (schedule) — oxirgi qadam -->
-    <section class="xd-step" data-step="schedule" aria-labelledby="h-schedule" hidden>
-      <h2 class="xd-h" id="h-schedule" tabindex="-1">Ish grafigi</h2>
+    <!-- 4-qadam -->
+    <section class="xd-step" data-step="4" aria-labelledby="h-4" hidden>
+      <h2 class="xd-h" id="h-4" tabindex="-1">Ish grafigi</h2>
 
       <fieldset class="field" data-field="workDays" aria-describedby="err-workDays">
         <legend>Ish kunlari <span class="req" aria-hidden="true">*</span></legend>
@@ -453,7 +289,7 @@
 
 <footer class="xd-foot">HR bo'limi · Savod O'quv Markazi · Avto Akbar</footer>
 
-<script src="config.js?v=2" defer></script>
-<script src="xodim.js?v=7" defer></script>
+<script src="config.js?v=3" defer></script>
+<script src="xodim.js?v=8" defer></script>
 </body>
 </html>
