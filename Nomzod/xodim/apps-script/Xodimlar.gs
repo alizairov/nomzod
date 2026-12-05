@@ -15,6 +15,15 @@
  *
  * Bir xil telefon raqami qayta yuborilsa, yangi qator qo'shilmaydi: eski qator yangilanadi
  * (№, HR izohi saqlanadi, Holat "Yangilandi" bo'ladi).
+ *
+ * VARAQLAR:
+ * - "Xodimlar" — asosiy baza (ustun "Lavozim turi": Ustoz / Avtoinstruktor / Boshqa, "Lavozim" dan keyin).
+ * - "Ustozlar" — Lavozim turi "Ustoz" bo'lganlarning qo'shimcha ma'lumotlari (fan, ma'lumot, tajriba, ish yuki).
+ * - "Instruktorlar" — Lavozim turi "Avtoinstruktor" bo'lganlarning qo'shimcha ma'lumotlari (toifalar, staj, mashina).
+ *   Ikkala varaq ham setup() bilan yoki birinchi mos anketa kelganda avtomatik yaratiladi. Telefon bo'yicha takror
+ *   bo'lsa, o'sha varaqdagi qator yangilanadi. Lavozim turi keyin "Boshqa" ga o'zgarsa, eski qatorlar o'chirilmaydi.
+ * - setup() qayta ishga tushirilsa ma'lumot o'chmaydi. Eski "Xodimlar" varag'ida "Lavozim turi" ustuni bo'lmasa,
+ *   setup() uni "Lavozim" dan keyin qo'shadi (mavjud qatorlar joyida qoladi).
  */
 var SHEET_NAME = 'Xodimlar';
 // Jadval ID'si (havoladagi /d/ dan keyingi qism). Skript jadvalga bog'langan bo'lsa ham, alohida bo'lsa ham ishlaydi.
@@ -23,9 +32,9 @@ var SPREADSHEET_ID = '1WH7pX8xe163V2J-NJjtQR0I2w17IpaV4eRAjPx-sdYI';
 function ss_() { return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SPREADSHEET_ID); }
 var TZ = 'Asia/Tashkent';
 var HEADERS = ['№', 'Yuborilgan sana', 'F.I.Sh', 'Jinsi', "Tug'ilgan sana", 'Telefon', 'Telegram', 'Yashash tumani', 'Oilaviy holati', 'Farzandlar soni', 'Talaba', 'Kompaniya', 'Filial',
-  "Bo'lim", 'Lavozim', 'Ishga kirgan sana', 'Ish kunlari', 'Ish vaqti', 'Tushlik vaqti', 'Grafik izohi', 'Holat', 'HR izohi'];
-var COL = { NUM: 1, SENT: 2, PHONE: 6, STATUS: 21, NOTE: 22 };
-var WIDTHS = [50, 130, 240, 80, 110, 140, 140, 170, 110, 110, 260, 160, 230, 170, 190, 120, 170, 120, 130, 220, 110, 240];
+  "Bo'lim", 'Lavozim', 'Lavozim turi', 'Ishga kirgan sana', 'Ish kunlari', 'Ish vaqti', 'Tushlik vaqti', 'Grafik izohi', 'Holat', 'HR izohi'];
+var COL = { NUM: 1, SENT: 2, PHONE: 6, STATUS: 22, NOTE: 23 };
+var WIDTHS = [50, 130, 240, 80, 110, 140, 140, 170, 110, 110, 260, 160, 230, 170, 190, 130, 120, 170, 120, 130, 220, 110, 240];
 var STATUSES = ['Yangi', 'Tekshirildi', 'Xato bor'];
 var COMPANIES = ["Savod O'quv Markazi", 'Avto Akbar'];
 var DAYS = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'];
@@ -35,32 +44,105 @@ var MARITAL = ['Oilali', 'Oilasiz'];
 var YEARS = ['1', '2', '3', '4', '5', 'Magistratura'];
 var FORMS = ['Kunduzgi', 'Kechki', 'Sirtqi', 'Masofaviy'];
 var OTHER_BRANCH = "Boshqa (o'zim yozaman)";
+var ROLE_TYPES = ['Ustoz', 'Avtoinstruktor', 'Boshqa'];
+
+// Rolga xos varaqlar. Telefon ustuni — 3 (Yuborilgan sana, F.I.Sh, Telefon, ...)
+var ROLE_PHONE_COL = 3;
+var ROLE_SHEETS = {
+  'Ustoz': {
+    name: 'Ustozlar',
+    headers: ['Yuborilgan sana', 'F.I.Sh', 'Telefon', 'Kompaniya', 'Filial', 'Fanlar', "Ma'lumoti", "O'qigan joyi va mutaxassisligi", 'Tugatgan yili', 'Pedagogik tajriba',
+      'Sertifikatlar', 'Metodika treningi', 'Yosh toifalari', 'Darajalar', 'Guruhlar soni', 'Haftalik soat', 'Dars formati', 'Bandlik turi', 'Boshqa joyda dars beradi'],
+    widths: [130, 240, 140, 160, 230, 200, 140, 260, 100, 130, 260, 130, 200, 160, 100, 100, 110, 130, 150]
+  },
+  'Avtoinstruktor': {
+    name: 'Instruktorlar',
+    headers: ['Yuborilgan sana', 'F.I.Sh', 'Telefon', 'Kompaniya', 'Filial', "O'qitadigan toifalar", 'Guvohnoma toifalari', 'Haydovchilik staji', 'Instruktorlik tajribasi',
+      'Guvohnoma/sertifikat', 'Nima o\'qitadi', "O'qitish tili", "O'quv mashinasi"],
+    widths: [130, 240, 140, 160, 230, 170, 160, 140, 150, 280, 140, 130, 130]
+  }
+};
+var T_SUBJECTS = ['Arab tili', "Qur'on (tajvid)", 'Ingliz tili'];
+var T_EDU = ['Oliy', 'Tugallanmagan oliy', "O'rta maxsus", "O'rta"];
+var T_EXP = ['1 yilgacha', '1–3 yil', '3–5 yil', '5–10 yil', '10 yildan ortiq'];
+var T_AGES = ['Bolalar (7–12)', "O'smirlar (13–17)", 'Kattalar'];
+var T_LEVELS = ["Boshlang'ich", "O'rta", 'Yuqori'];
+var T_FORMAT = ['Oflayn', 'Onlayn', 'Ikkalasi'];
+var T_EMPL = ["To'liq stavka", 'Yarim stavka', 'Soatbay'];
+var YES_NO = ['Ha', "Yo'q"];
+var I_TEACH = ['B', 'BC', 'C'];
+var I_LIC = ['A', 'B', 'BC', 'C', 'D', 'CE'];
+var I_DRIVE = ['3 yilgacha', '3–5 yil', '5–10 yil', '10–20 yil', '20 yildan ortiq'];
+var I_INSTR = ['1 yilgacha', '1–3 yil', '3–5 yil', '5 yildan ortiq'];
+var I_WHAT = ['Amaliyot (haydash)', 'Nazariya', 'Ikkalasi'];
+var I_LANGS = ["O'zbek", 'Rus'];
+var I_CAR = ['Kompaniyaniki', "O'ziniki"];
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('HR baza').addItem('Jadvalni sozlash', 'setup').addToUi();
 }
 
-// Varaqni yaratadi/formatlaydi (qayta ishga tushirish xavfsiz, ma'lumot o'chmaydi)
-function setup() {
-  var ss = ss_();
-  var sh = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
-  var n = HEADERS.length;
-  sh.getRange(1, 1, 1, n).setValues([HEADERS])
+// Sarlavha qatorini bir xil uslubda yozadi (qayta ishga tushirish xavfsiz)
+function styleHeader_(sh, headers, widths) {
+  var n = headers.length;
+  sh.getRange(1, 1, 1, n).setValues([headers])
     .setFontWeight('bold').setFontColor('#FFFFFF').setBackground('#131815')
     .setVerticalAlignment('middle').setWrap(true);
   sh.setRowHeight(1, 36);
   sh.setFrozenRows(1);
-  for (var i = 0; i < n; i++) sh.setColumnWidth(i + 1, WIDTHS[i]);
+  for (var i = 0; i < n; i++) sh.setColumnWidth(i + 1, widths[i]);
+}
+
+// Rolga xos varaqni oladi; yo'q bo'lsa (yoki bo'sh bo'lsa) yaratib sarlavhalarini yozadi
+function roleSheet_(def) {
+  var ss = ss_();
+  var sh = ss.getSheetByName(def.name) || ss.insertSheet(def.name);
+  if (sh.getLastRow() < 1) styleHeader_(sh, def.headers, def.widths);
+  return sh;
+}
+
+// Varaqlarni yaratadi/formatlaydi (qayta ishga tushirish xavfsiz, ma'lumot o'chmaydi)
+function setup() {
+  var ss = ss_();
+  var sh = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
+  // eski varaq: "Lavozim turi" ustuni yo'q bo'lsa, "Lavozim" dan keyin qo'shamiz (qatorlar joyida qoladi)
+  if (sh.getLastRow() >= 1 && sh.getLastColumn() >= 1) {
+    var cur = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+    var pi = cur.indexOf('Lavozim');
+    if (pi >= 0 && cur.indexOf('Lavozim turi') < 0) sh.insertColumnAfter(pi + 1);
+  }
+  styleHeader_(sh, HEADERS, WIDTHS);
   var rows = Math.max(sh.getMaxRows() - 1, 1);
   var rule = SpreadsheetApp.newDataValidation().requireValueInList(STATUSES.concat(['Yangilandi']), true).setAllowInvalid(true).build();
   sh.getRange(2, COL.STATUS, rows, 1).setDataValidation(rule);
+  roleSheet_(ROLE_SHEETS['Ustoz']);
+  roleSheet_(ROLE_SHEETS['Avtoinstruktor']);
   return sh;
 }
 
 function getSheet_() {
   var sh = ss_().getSheetByName(SHEET_NAME);
-  if (!sh || sh.getLastRow() < 1) sh = setup();
+  if (!sh || sh.getLastRow() < 1 || sh.getLastColumn() < HEADERS.length) sh = setup();
   return sh;
+}
+
+// Rolga xos qatorni yozadi: telefon bo'yicha mavjud qator yangilanadi, yo'qsa qo'shiladi
+function writeRole_(d, now) {
+  var def = ROLE_SHEETS[d.roleType];
+  if (!def || !d.role) return;
+  var sh = roleSheet_(def);
+  var row = [now, d.fullName, d.phone, d.company, d.branch].concat(d.role);
+  var last = sh.getLastRow(), want = String(d.phoneDigits), r = 0;
+  if (last >= 2) {
+    var vals = sh.getRange(2, ROLE_PHONE_COL, last - 1, 1).getValues();
+    for (var i = vals.length - 1; i >= 0; i--) {
+      var v = String(vals[i][0]).replace(/\D/g, '');
+      if (v.indexOf('998') === 0) v = v.slice(3);
+      if (v === want) { r = i + 2; break; }
+    }
+  }
+  if (!r) r = last + 1;
+  sh.getRange(r, 1, 1, row.length).setValues([row]);
 }
 
 function doPost(e) {
@@ -75,7 +157,7 @@ function doPost(e) {
     var now = Utilities.formatDate(new Date(), TZ, 'dd.MM.yyyy HH:mm');
     // sanalar va telefon boshidagi ' — Sheets ularni sana/formula deb o'zgartirmasligi uchun (matn bo'lib qoladi)
     var row = [null, now, d.fullName, d.gender, "'" + d.birthDate, d.phone, d.telegram, d.district, d.marital, d.kids, d.student, d.company, d.branch,
-      d.department, d.position, "'" + d.startDate, d.workDays, d.workTime, d.lunchTime, d.note];
+      d.department, d.position, d.roleType, "'" + d.startDate, d.workDays, d.workTime, d.lunchTime, d.note];
     // bitta o'qish: № va telefon ustunlari (A..F) — takrorni topish va keyingi № uchun
     var last = sh.getLastRow(), want = String(d.phone).replace(/\D/g, ''), r = 0, max = 0;
     if (last >= 2) {
@@ -96,6 +178,7 @@ function doPost(e) {
       row.push('Yangi');
       sh.getRange(r, 1, 1, row.length).setValues([row]);
     }
+    writeRole_(d, now); // Ustoz / Avtoinstruktor bo'lsa, tegishli varaqqa ham yoziladi
     notifyTelegram_(d, updated);
     return json_({ ok: true, updated: updated });
   } catch (err) {
@@ -137,6 +220,14 @@ function parse_(p) {
   if (!branch) return { error: 'Filial kiritilmagan' };
   if (branch === OTHER_BRANCH && !branchOther) return { error: 'Filial nomi kiritilmagan' };
   if (!dep || !pos) return { error: "Bo'lim yoki lavozim kiritilmagan" };
+  var roleType = s('roleType', 20);
+  if (ROLE_TYPES.indexOf(roleType) < 0) return { error: 'Lavozim turi noto\'g\'ri' };
+  var role = null;
+  if (roleType === 'Ustoz' || roleType === 'Avtoinstruktor') {
+    var rr = parseRole_(p, roleType);
+    if (rr.error) return { error: rr.error };
+    role = rr.values;
+  }
   if (!sd) return { error: 'Ishga kirgan sana noto\'g\'ri' };
   if (!days.length) return { error: 'Ish kunlari tanlanmagan' };
   if (!flexible && (!T.test(ws) || !T.test(we) || ws === we)) return { error: 'Ish vaqti noto\'g\'ri' };
@@ -178,12 +269,71 @@ function parse_(p) {
     telegram: tg ? clean_('@' + tg) : '—',
     district: clean_(district), marital: marital, kids: kids, student: clean_(student), company: company,
     branch: clean_(branch === OTHER_BRANCH ? branchOther : branch), department: clean_(dep), position: clean_(pos),
+    roleType: roleType, role: role,
     startDate: sd, workDays: days.join(', '),
     workTime: flexible ? 'Smenali' : ws + '–' + we,
     lunchTime: lunchTime,
     note: clean_(String(p.scheduleNote || '').replace(/\s+/g, ' ').trim().slice(0, 500)),
     phoneDigits: digits
   };
+}
+
+// Ro'yxat maydoni (vergul bilan ajratilgan) tekshiriladi. allowed — ruxsat etilgan qiymatlar;
+// withOther=true bo'lsa, ro'yxatda yo'q bitta qiymat ("Boshqa" o'rniga yozilgan matn) ham qabul qilinadi.
+// Natija: { list: [...] } yoki null (xato)
+function pickList_(raw, allowed, withOther) {
+  var items = String(raw || '').split(',').map(function (x) { return x.replace(/\s+/g, ' ').trim(); }).filter(String);
+  var known = [], other = [];
+  items.forEach(function (x) {
+    var idx = allowed.indexOf(x);
+    if (idx >= 0) { if (known.indexOf(x) < 0) known.push(x); }
+    else if (other.indexOf(x) < 0) other.push(x);
+  });
+  if (!known.length && !other.length) return null;
+  if (other.length && (!withOther || other.length > 1 || other[0].length < 1 || other[0].length > 60)) return null;
+  known.sort(function (a, b) { return allowed.indexOf(a) - allowed.indexOf(b); });
+  return { list: known.concat(other) };
+}
+
+// Rolga xos maydonlarni tekshiradi. Natija: { values: [...] } (varaq ustunlari tartibida, F.I.Sh dan keyingi qismi) yoki { error }
+function parseRole_(p, roleType) {
+  var norm = function (v) { return String(v === undefined || v === null ? '' : v).replace(/[ʻʼ‘’`´]/g, "'").replace(/\s+/g, ' ').trim(); };
+  var one = function (k, allowed) { var v = norm(p[k]); return allowed.indexOf(v) >= 0 ? v : null; };
+  var np = {};
+  Object.keys(p).forEach(function (k) { np[k] = norm(p[k]); });
+  var q = function (k, allowed, other) { return pickList_(np[k], allowed, other); };
+  var txt = function (k, max) { return clean_(norm(p[k]).slice(0, max)) || '—'; };
+  var bad = function (m) { return { error: m }; };
+  if (roleType === 'Ustoz') {
+    var subj = q('t_subjects', T_SUBJECTS, true); if (!subj) return bad('Fanlar noto\'g\'ri');
+    var edu = one('t_education', T_EDU); if (!edu) return bad("Ma'lumot noto'g'ri");
+    var place = norm(p.t_studyPlace).slice(0, 120);
+    if (edu !== "O'rta" && place.length < 2) return bad("O'qigan joyi kiritilmagan");
+    if (edu === "O'rta") place = '';
+    var gy = norm(p.t_gradYear), cy = new Date().getFullYear();
+    if (!gy) { if (edu !== 'Tugallanmagan oliy') return bad('Tugatgan yil kiritilmagan'); }
+    else if (!/^\d{4}$/.test(gy) || Number(gy) < 1960 || Number(gy) > cy) return bad('Tugatgan yil noto\'g\'ri');
+    var exp = one('t_experience', T_EXP); if (!exp) return bad('Pedagogik tajriba noto\'g\'ri');
+    var mt = one('t_methodTraining', YES_NO); if (!mt) return bad('Metodika treningi noto\'g\'ri');
+    var ages = q('t_ageGroups', T_AGES, false); if (!ages) return bad('Yosh toifalari noto\'g\'ri');
+    var lev = q('t_levels', T_LEVELS, false); if (!lev) return bad('Darajalar noto\'g\'ri');
+    var gr = norm(p.t_groups), wh = norm(p.t_weeklyHours);
+    if (!/^\d{1,2}$/.test(gr) || Number(gr) > 30) return bad('Guruhlar soni noto\'g\'ri');
+    if (!/^\d{1,2}$/.test(wh) || Number(wh) < 1 || Number(wh) > 60) return bad('Haftalik soat noto\'g\'ri');
+    var fmt = one('t_format', T_FORMAT); if (!fmt) return bad('Dars formati noto\'g\'ri');
+    var emp = one('t_employment', T_EMPL); if (!emp) return bad('Bandlik turi noto\'g\'ri');
+    var oj = one('t_otherJob', YES_NO); if (!oj) return bad('Boshqa joyda dars berish maydoni noto\'g\'ri');
+    return { values: [clean_(subj.list.join(', ')), edu, clean_(place) || '—', gy || '—', exp, txt('t_certs', 300), mt, ages.list.join(', '), lev.list.join(', '),
+      Number(gr), Number(wh), fmt, emp, oj] };
+  }
+  var tc = q('i_teachCats', I_TEACH, true); if (!tc) return bad("O'qitadigan toifalar noto'g'ri");
+  var lic = q('i_licenseCats', I_LIC, false); if (!lic) return bad('Guvohnoma toifalari noto\'g\'ri');
+  var de = one('i_driveExp', I_DRIVE); if (!de) return bad('Haydovchilik staji noto\'g\'ri');
+  var ie = one('i_instrExp', I_INSTR); if (!ie) return bad('Instruktorlik tajribasi noto\'g\'ri');
+  var tw = one('i_teaches', I_WHAT); if (!tw) return bad('Nima o\'qitishi noto\'g\'ri');
+  var lg = q('i_langs', I_LANGS, false); if (!lg) return bad("O'qitish tili noto'g'ri");
+  var car = one('i_car', I_CAR); if (!car) return bad("O'quv mashinasi noto'g'ri");
+  return { values: [clean_(tc.list.join(', ')), lic.list.join(', '), de, ie, txt('i_cert', 200), tw, lg.list.join(', '), car] };
 }
 
 // yyyy-mm-dd -> dd.MM.yyyy ('' agar noto'g'ri)
@@ -227,7 +377,7 @@ function notifyTelegram_(d, updated) {
   var text = (updated ? 'Xodim ma\'lumoti yangilandi' : 'Yangi xodim anketasi') + '\n\n' +
     'F.I.Sh: ' + d.fullName + '\nTelefon: ' + String(d.phone).replace(/^'/, '') +
     '\nTuman: ' + d.district + '\nOilaviy holati: ' + d.marital + '\nFarzandlar: ' + d.kids + '\nTalaba: ' + d.student +
-    '\nKompaniya: ' + d.company + '\nFilial: ' + d.branch + "\nBo'lim: " + d.department + '\nLavozim: ' + d.position +
+    '\nKompaniya: ' + d.company + '\nFilial: ' + d.branch + "\nBo'lim: " + d.department + '\nLavozim: ' + d.position + '\nLavozim turi: ' + d.roleType +
     '\nIsh vaqti: ' + d.workTime + '\nTushlik: ' + d.lunchTime;
   try {
     UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
