@@ -396,27 +396,40 @@
     }));
     add('Davrlar dinamikasi', trendBody, { sub: 'eNPS davrlar bo\'yicha' + (F.branch ? ' · ' + F.branch : ''), wide: !showCmp });
 
-    /* 7. Sohalar xaritasi (heatmap) */
-    var cols = HRG.state.company === 'all' ? ['savod', 'avto', 'all'] : [HRG.state.company];
+    /* 7. Sohalar bo'yicha baholar (heatmap) */
+    var toneOf = function (m) { return m < 3 ? 'r' : m < SPLIT_X ? 'y' : 'g'; };
+    var TONE_TXT = { g: 'Yaxshi', y: "O'rtacha", r: 'Muammo' };
+    var cols = (HRG.state.company === 'all' ? ['savod', 'avto'] : [HRG.state.company]).filter(function (k) { return coRows(sel, k).length >= MIN_N; });
+    if (HRG.state.company === 'all' && cols.length > 1) cols.push('all');
+    if (!cols.length) cols = [HRG.state.company === 'all' ? 'all' : HRG.state.company];
     var colRows = cols.map(function (k) { return coRows(sel, k); });
     var tbl = h('table', { class: 'hm' });
-    tbl.appendChild(h('thead', null, h('tr', null, h('th', { text: 'Bayonot' }), cols.map(function (k, ci) { return h('th', { class: 'hm-ch' }, h('span', { style: { color: coColor(k) }, text: coLabel(k) }), h('small', { text: n && colRows[ci].length ? colRows[ci].length + ' ta' : '' })); }))));
+    tbl.appendChild(h('thead', null, h('tr', null, h('th', { text: 'Xodimlar shu fikrga qanchalik qo\'shiladi?' }), cols.map(function (k, ci) { return h('th', { class: 'hm-ch' }, h('span', { style: { color: coColor(k) }, text: coLabel(k) }), h('small', { text: colRows[ci].length + ' ta javob' })); }))));
     var tb = h('tbody');
     GROUPS.forEach(function (g, gx) {
-      tb.appendChild(h('tr', { class: 'hm-g' }, h('td', null, h('i', { style: { background: g.color } }), g.name), cols.map(function (k, ci) { var m = groupMean(colRows[ci], gx); return h('td', { class: 'hm-gm', text: m == null ? '' : 'o\'rt. ' + f1(m) }); })));
+      tb.appendChild(h('tr', { class: 'hm-g' }, h('td', null, h('i', { style: { background: g.color } }), g.name), cols.map(function (k, ci) {
+        var m = groupMean(colRows[ci], gx);
+        return h('td', { class: 'hm-gm' }, m == null ? '' : h('span', { class: 'hm-tag ' + toneOf(m), text: 'Soha o\'rtachasi ' + f1(m) + ' · ' + TONE_TXT[toneOf(m)] }));
+      })));
       g.idx.forEach(function (si) {
         var s = STMT[si];
-        tb.appendChild(h('tr', null, h('th', { class: 'hm-s', title: s.full, scope: 'row', text: s.name }), cols.map(function (k, ci) {
+        tb.appendChild(h('tr', null, h('th', { class: 'hm-s', scope: 'row' }, h('span', { class: 'hm-full', text: s.full.replace(/\.$/, '') }), h('small', { text: s.name })), cols.map(function (k, ci) {
           var st = stmtStat(colRows[ci], si);
-          if (st.n < MIN_N) return h('td', { class: 'hm-c na', title: 'Javoblar < 5', text: '—' });
-          var tone = st.mean < 3 ? 'r' : st.mean < SPLIT_X ? 'y' : 'g';
-          return h('td', { class: 'hm-c ' + tone, title: s.full + ' — o\'rtacha ' + f1(st.mean) + ', 4–5 berganlar ' + pc(st.hi) }, h('b', { text: f1(st.mean) }), h('small', { text: '4–5: ' + pc(st.hi) }));
+          if (st.n < MIN_N) return h('td', { class: 'hm-c na', title: '5 tadan kam javob' }, h('b', { text: '—' }), h('small', { text: 'javob kam' }));
+          var tone = toneOf(st.mean), agree = Math.max(0, Math.min(100, Math.round(st.hi)));
+          return h('td', { class: 'hm-c ' + tone, title: s.full + ' — o\'rtacha ' + f1(st.mean) + ' / 5; ' + agree + '% xodim rozi (4–5 ball)' },
+            h('b', null, f1(st.mean), h('em', { text: ' / 5' })),
+            h('span', { class: 'hm-bar' }, h('i', { style: { width: agree + '%' } })),
+            h('small', { text: agree + '% rozi' }));
         })));
       });
     });
     tbl.appendChild(tb);
-    var hm = h('div', null, h('div', { class: 'hm-wrap' }, tbl), h('p', { class: 'muted hm-note', text: "Rang: < 3,0 qizil · 3,0–3,7 sariq · ≥ 3,8 yashil. Katakdagi kichik raqam — 4–5 ball berganlar ulushi. Bayonot nomi ustiga olib borsangiz, to'liq matni chiqadi (5 tadan kam javob — «—»)." }));
-    add('Sohalar xaritasi', hm, { wide: true, sub: '24 bayonot, o\'rtacha ball (1–5) · «Bilmayman» hisobga olinmaydi' });
+    var legend = h('div', { class: 'hm-legend' },
+      h('p', { text: "Xodimlar har bir fikrga 1 dan 5 gacha baho berdi: 1 — mutlaqo qo'shilmayman, 5 — to'liq qo'shilaman. Katakda: o'rtacha ball va 4–5 ball bergan (ya'ni rozi bo'lgan) xodimlar ulushi." }),
+      h('div', { class: 'hm-keys' }, h('span', { class: 'hm-tag g', text: 'Yaxshi: 3,8–5' }), h('span', { class: 'hm-tag y', text: "O'rtacha: 3,0–3,7" }), h('span', { class: 'hm-tag r', text: 'Muammo: 3,0 dan past' }), h('span', { class: 'hm-tag na', text: '— : 5 tadan kam javob' })));
+    var hm = h('div', null, legend, h('div', { class: 'hm-wrap' }, tbl), h('p', { class: 'muted hm-note', text: "«Bilmayman» javoblari hisobga olinmaydi." }));
+    add("Sohalar bo'yicha baholar", hm, { wide: true, sub: "24 ta fikr, 6 ta soha · qizil — birinchi navbatda e'tibor kerak" });
 
     /* 8. Soha o'rtachalari: radar + chiziqlar */
     add("6 soha bo'yicha o'rtacha", h('div', { class: 'grp' }, E.radar(gm), E.meanBars(gm)), { wide: true, sub: 'Soha ichidagi barcha bayonotlar bo\'yicha o\'rtacha ball (1–5)' });
