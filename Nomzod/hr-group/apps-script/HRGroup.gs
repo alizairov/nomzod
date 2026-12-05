@@ -2126,7 +2126,7 @@ var ORG_PUB_TTL = 600;    // ochiq ro'yxat keshi: 10 daqiqa
 // Foydalanuvchi buni Tashkiliy tuzilma > Filiallar'da o'zi to'g'rilaydi («Tekshirildi» tugmasi bilan banner o'chadi).
 var ORG_REAL_FILIALLAR = ["MINOR filiali", "INTEGRO filiali", "PARKETSKIY filiali", "UCHTEPA filiali", "QORASUV 6 filiali", "IBN SINO filiali", "YUNUSOBOD filiali", "KADISHEVA filiali", "TTZ filiali", "Yunusobod tumani Bog'ishamol filiali", "OHUNBOBOYEV filiali", "SERGELI filiali", "KO'KCHA filiali", "CHILONZOR 19 filiali", "QORAQAMISH filiali", "QATORTOL BOZOR filiali", "RISIVIY filiali", "ANGREN filiali", "Chorsu filiali (IYMAN)", "Chorsu filiali (AZHAR)", "Chorsu filiali (TABAYYUN)", "Avtodrom", "Bosh ofis"];
 // setupOrg2 faqat shu (birinchi seeddagi soxta) filiallarni, id VA nomi o'zgarmagan bo'lsa, o'chiradi. (Manba: commit 0a011a0, orgSeedData_.)
-var ORG_OLD_SEED_FIL = [['FL-0001', 'Chilonzor'], ['FL-0002', 'Yunusobod'], ['FL-0003', 'Sergeli'], ['FL-0004', 'Olmazor'], ['FL-0005', 'Chilonzor'], ['FL-0006', 'Yunusobod']];
+var ORG_OLD_SEED_FIL = [['FL-0001', 'Chilonzor', 'Toshkent, Chilonzor tumani'], ['FL-0002', 'Yunusobod', 'Toshkent, Yunusobod tumani'], ['FL-0003', 'Sergeli', 'Toshkent, Sergeli tumani'], ['FL-0004', 'Olmazor', 'Toshkent, Olmazor tumani'], ['FL-0005', 'Chilonzor', 'Toshkent, Chilonzor tumani'], ['FL-0006', 'Yunusobod', 'Toshkent, Yunusobod tumani']];
 function orgRealFilial_(nomi) {
   var n = orgNorm_(nomi);
   if (n === 'avtodrom') return { turi: 'avtodrom', kompaniyalar: ['avto'] };
@@ -2674,11 +2674,12 @@ function setupOrg2() {
     if (ORG_FIL_TURI.indexOf(r.turi) < 0) { r.turi = orgRealFilial_(r.nomi).turi; rep.turi_toldirildi++; ch = true; }
     if (ch) { writeRow_(t, r._r, strip_(r)); touch_('orgfil'); }
   });
-  // 3) soxta seed filiallarni o'chirish (faqat id va nomi aynan seeddagidek va manzil bo'sh bo'lsa)
+  // 3) soxta seed filiallarni o'chirish (faqat id, nomi va manzil seeddagidek yoki manzil bo'sh bo'lsa)
   var removed = {};
   fils.slice().forEach(function (r) {
-    var hit = ORG_OLD_SEED_FIL.some(function (o) { return o[0] === r.id && o[1] === r.nomi; });
-    if (!hit || String(r.manzil || '').trim()) return;   // foydalanuvchi manzil kiritgan bo'lsa — tegilmaydi
+    var m = String(r.manzil || '').trim();
+    var hit = ORG_OLD_SEED_FIL.some(function (o) { return o[0] === r.id && o[1] === r.nomi && (!m || m === o[2]); });
+    if (!hit) return;   // foydalanuvchi nom yoki manzilni o'zgartirgan bo'lsa — tegilmaydi
     removed[r.id] = true; rep.ochirildi.push(r.id + ' ' + r.nomi);
     dropRow_('orgfil', r);
   });
