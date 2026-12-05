@@ -633,36 +633,71 @@ function bind() {
   $("restartBtn").addEventListener("click", restart);
 }
 
-// HR Group "orgPublic" (login talab qilinmaydi): har bir kompaniya uchun faol lavozim nomlari. 3 soniyada javob bo'lmasa yoki xato bo'lsa — jimgina null.
-async function loadOrgPositions() {
+// HR Group "orgPublic" (login talab qilinmaydi): bitta so'rov — ham lavozim nomlari, ham umumiy filiallar ro'yxati. 3 soniyada javob bo'lmasa yoki xato bo'lsa — jimgina null.
+// Javob brauzerda (localStorage) 10 daqiqa saqlanadi (forma tez ochilsin). Filiallar «Tashkiliy tuzilma > Filiallar»da tahrirlanadi; kompaniya kaliti: savod | avto (formada avtoakbar).
+const ORG_KEY = "hrg_org_sorov_v1", ORG_TTL = 600000;
+let orgPromise = null;
+function orgPublic() {
+  if (!orgPromise) orgPromise = fetchOrgPublic();
+  return orgPromise;
+}
+async function fetchOrgPublic() {
   if (!ORG_URL || ORG_URL.indexOf("PASTE_") === 0) return null;
+  try {
+    const c = JSON.parse(localStorage.getItem(ORG_KEY) || "null");
+    if (c && c.u === ORG_URL && c.data && Date.now() - c.t < ORG_TTL) return c.data;
+  } catch (e) { /* kesh yo'q */ }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 3000);
   try {
     const res = await fetch(ORG_URL, { method: "POST", body: JSON.stringify({ action: "orgPublic" }), redirect: "follow", signal: ctrl.signal });
     if (!res.ok) throw new Error("http");
     const j = await res.json();
-    const all = j && j.ok && j.data && j.data.kompaniyalar;
-    if (!all || typeof all !== "object") return null;
-    const out = {};
-    Object.keys(all).forEach((k) => {
-      const list = (all[k] && Array.isArray(all[k].lavozimlar) ? all[k].lavozimlar : []).map((x) => String(x && x.nomi || "").trim()).filter(Boolean);
-      const uniq = list.filter((n, i) => list.indexOf(n) === i);
-      if (uniq.length) out[k === "avto" ? "avtoakbar" : k] = uniq;
-    });
-    return Object.keys(out).length ? out : null;
+    const d = j && j.ok && j.data;
+    if (!d || typeof d !== "object") return null;
+    try { localStorage.setItem(ORG_KEY, JSON.stringify({ t: Date.now(), u: ORG_URL, data: d })); } catch (e) { /* kesh yozilmadi */ }
+    return d;
   } catch (e) {
     return null;
   } finally {
     clearTimeout(timer);
   }
 }
+async function loadOrgPositions() {
+  const d = await orgPublic();
+  const all = d && d.kompaniyalar;
+  if (!all || typeof all !== "object") return null;
+  const out = {};
+  Object.keys(all).forEach((k) => {
+    const list = (all[k] && Array.isArray(all[k].lavozimlar) ? all[k].lavozimlar : []).map((x) => String(x && x.nomi || "").trim()).filter(Boolean);
+    const uniq = list.filter((n, i) => list.indexOf(n) === i);
+    if (uniq.length) out[k === "avto" ? "avtoakbar" : k] = uniq;
+  });
+  return Object.keys(out).length ? out : null;
+}
+async function loadOrgFilials() {
+  const d = await orgPublic();
+  const l = d && d.filiallar;
+  if (!Array.isArray(l)) return null;
+  const list = l.filter((x) => x && typeof x.nomi === "string" && x.nomi.trim()).map((x) => ({ nomi: x.nomi.trim(), kompaniyalar: Array.isArray(x.kompaniyalar) ? x.kompaniyalar : [] }));
+  return list.length ? list : null;
+}
+// Kompaniyaning filiallarini umumiy ro'yxat bilan almashtiradi. Ro'yxat yo'q yoki kompaniya uchun bo'sh bo'lsa — o'zgarmaydi (o'z backendi / ichki zaxira).
+function withOrgBranches(cfg, org) {
+  if (!org || !cfg) return cfg;
+  return Object.assign({}, cfg, { companies: cfg.companies.map((c) => {
+    const key = c.id === "avtoakbar" ? "avto" : c.id;
+    const names = org.filter((f) => f.kompaniyalar.indexOf(key) >= 0).map((f) => f.nomi);
+    return names.length ? Object.assign({}, c, { branches: names }) : c;
+  }) });
+}
 
 // ====== BOSHLASH ======
 async function init() {
   buildStatic();
-  const [cfg, orgPos] = await Promise.all([loadConfig(), loadOrgPositions()]);
-  CONFIG = cfg;
+  const [cfg, orgPos, orgFil] = await Promise.all([loadConfig(), loadOrgPositions(), loadOrgFilials()]);
+  // filial manbalari: umumiy ro'yxat (orgPublic) > o'z backendi (Sozlamalar varag'i) > ichki zaxira ro'yxat
+  CONFIG = withOrgBranches(cfg, orgFil);
   if (orgPos) {
     // Zaxira obyektni o'zgartirmaslik uchun nusxa; tuzilmada lavozimi bo'lmagan kompaniya eski ro'yxatida qoladi
     CONFIG = { companies: CONFIG.companies, positions: Object.assign({}, CONFIG.positions) };

@@ -162,6 +162,46 @@ async function loadConfig() {
   }
 }
 
+
+// ====== FILIALLAR: HR Group umumiy ro'yxati (orgPublic) ======
+// Ro'yxat «Tashkiliy tuzilma > Filiallar»da tahrirlanadi. 3 soniyada javob bo'lmasa yoki xato bo'lsa — jimgina keyingi manba (quyida ketma-ketlik).
+// Natija brauzerda (localStorage) 10 daqiqa saqlanadi. Kompaniya kaliti: savod | avto (formada avtoakbar).
+const ORG_URL = (window.ENPS_CONFIG && window.ENPS_CONFIG.orgEndpoint) || "";
+const ORG_KEY = "hrg_org_filiallar_v1", ORG_TTL = 600000;
+async function loadOrgFilials() {
+  if (!ORG_URL) return null;
+  try {
+    const c = JSON.parse(localStorage.getItem(ORG_KEY) || "null");
+    if (c && c.u === ORG_URL && Array.isArray(c.list) && c.list.length && Date.now() - c.t < ORG_TTL) return c.list;
+  } catch (e) { /* kesh yo'q */ }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 3000);
+  try {
+    const res = await fetch(ORG_URL, { method: "POST", body: JSON.stringify({ action: "orgPublic" }), redirect: "follow", signal: ctrl.signal });
+    if (!res.ok) throw new Error("http");
+    const j = await res.json();
+    const l = j && j.ok && j.data && j.data.filiallar;
+    if (!Array.isArray(l)) return null;
+    const list = l.filter((x) => x && typeof x.nomi === "string" && x.nomi.trim()).map((x) => ({ nomi: x.nomi.trim(), kompaniyalar: Array.isArray(x.kompaniyalar) ? x.kompaniyalar : [] }));
+    if (!list.length) return null;
+    try { localStorage.setItem(ORG_KEY, JSON.stringify({ t: Date.now(), u: ORG_URL, list: list })); } catch (e) { /* kesh yozilmadi */ }
+    return list;
+  } catch (e) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+// cfg.companies[].branches ni umumiy ro'yxat bilan almashtiradi (kompaniyaga tegishlilari). Ro'yxat yo'q yoki kompaniya uchun bo'sh bo'lsa — o'zgarmaydi.
+function withOrgBranches(cfg, org) {
+  if (!org || !cfg) return cfg;
+  return Object.assign({}, cfg, { companies: cfg.companies.map((c) => {
+    const key = c.id === "avtoakbar" ? "avto" : c.id;
+    const names = org.filter((f) => f.kompaniyalar.indexOf(key) >= 0).map((f) => f.nomi);
+    return names.length ? Object.assign({}, c, { branches: names }) : c;
+  }) });
+}
+
 // ====== STATIK QISMLARNI YASASH ======
 function buildChips(containerId, name, items, multi) {
   const box = $(containerId);
@@ -642,7 +682,9 @@ function bind() {
 
 // ====== BOSHLASH ======
 async function init() {
-  CONFIG = await loadConfig();
+  // manba ketma-ketligi: umumiy ro'yxat (orgPublic) > o'z backendi (Sozlamalar varag'i) > ichki zaxira ro'yxat
+  const [base, org] = await Promise.all([loadConfig(), loadOrgFilials()]);
+  CONFIG = withOrgBranches(base, org);
   buildStatic();
   renderCompanies();
   onCompanyChange();

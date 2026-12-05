@@ -177,9 +177,33 @@
     var coSel = HRG.select([{ value: '', label: 'Tanlang…' }, { value: 'savod', label: HRG.CO.savod.full }, { value: 'avto', label: HRG.CO.avto.full }], d.kompaniya, { id: 'cd-ko' }); F_.kompaniya = coSel;
     var vakSel = h('select', { id: 'cd-vak' }); F_.vakansiya_id = vakSel;
     var filDl = h('datalist', { id: 'cd-fil' }), posDl = h('datalist', { id: 'cd-pos' });
+    // Filial: umumiy ro'yxatdan (nomzod kompaniyasining faol filiallari) tanlanadi + «Boshqa» (matn). Saqlanadigan qiymat — filial NOMI (matn), eski format bilan mos.
+    var OTHER = '__other', filSel = h('select', { id: 'cd-fil-s', 'aria-label': 'Filial' }), filOth = h('input', { type: 'text', maxlength: 120, placeholder: 'Filial nomini yozing', 'aria-label': 'Boshqa filial nomi' }), filCur = d.filial || '';
+    var filOk = false;   // umumiy ro'yxat bor-yo'qligi (yo'q bo'lsa eski matn maydoni + datalist)
+    function filFill(init) {
+      var co = coSel.value, act = HRG.filial.active(co), keep = init !== undefined ? init : filCtl.value;
+      filOk = HRG.filial.all().length > 0; HRG.clear(filSel);
+      filSel.appendChild(h('option', { value: '', text: 'Tanlang…' }));
+      act.forEach(function (f) { filSel.appendChild(h('option', { value: f.nomi, text: f.nomi })); });
+      filSel.appendChild(h('option', { value: OTHER, text: "Boshqa (o'zim yozaman)" }));
+      filSet(keep);
+    }
+    function filSet(v) {
+      v = String(v || '').trim(); filCur = v;
+      var f = v ? HRG.filial.resolve(v) : null, name = f ? f.nomi : v, has = false;
+      Array.prototype.forEach.call(filSel.options, function (o) { if (o.value === name && name) has = true; });
+      if (!v) { filSel.value = ''; filOth.value = ''; }
+      else if (has) { filSel.value = name; filOth.value = ''; }
+      else { filSel.value = OTHER; filOth.value = v; }
+      filOth.hidden = filSel.value !== OTHER;
+    }
+    var filCtl = { get value() { return filSel.value === OTHER ? filOth.value.trim() : filSel.value; }, set value(v) { filSet(v); } };
+    filSel.addEventListener('change', function () { filOth.hidden = filSel.value !== OTHER; if (!filOth.hidden) filOth.focus(); });
+    F_.filial = filCtl;
     function fillLists() {
       var co = coSel.value, lists = boot.lists || { companies: [], positions: {} };
       HRG.clear(filDl); HRG.clear(posDl);
+      filFill();
       var comp = lists.companies.filter(function (x) { return x.id === co; })[0], brs = comp ? comp.branches : lists.companies.reduce(function (a, x) { return a.concat(x.branches); }, []);
       brs.filter(function (b, i) { return brs.indexOf(b) === i; }).forEach(function (b) { filDl.appendChild(h('option', { value: b })); });
       ((lists.positions || {})[co] || []).forEach(function (p) { posDl.appendChild(h('option', { value: p })); });
@@ -205,13 +229,14 @@
       HRG.field('Telegram', inp('telegram', { placeholder: '@username' })),
       HRG.field('Kompaniya', coSel, { req: true }),
       HRG.field('Vakansiya (so\'rov)', vakSel),
-      HRG.field('Filial', inp('filial', { list: 'cd-fil' })), HRG.field('Lavozim', inp('lavozim', { list: 'cd-pos' })),
+      HRG.field('Filial', h('div', { class: 'org-filsel' }, filSel, filOth)), HRG.field('Lavozim', inp('lavozim', { list: 'cd-pos' })),
       HRG.field('Manba', manba), HRG.field('Baho', stars),
       HRG.field("Mas'ul", masul), HRG.field('Maosh kutilmasi', inp('maosh_kutilmasi', { placeholder: 'Masalan: 5 000 000' })),
       HRG.field('Rezyume havolasi', inp('rezyume_link', { type: 'url', placeholder: 'https://…', maxlength: 500 }), { wide: true }),
       d.bosqich === 'rad' ? HRG.field('Rad etish sababi', inp('rad_sababi'), { wide: true }) : null,
       d.bosqich === 'qabul' ? HRG.field('Ishga chiqish sanasi', inp('ishga_chiqish_sana', { type: 'date' }), { wide: true }) : null,
       HRG.field('Izoh', izoh, { wide: true }), filDl, posDl);
+    filFill(d.filial);
     fillLists();
     var top = h('div');
     function quick() {

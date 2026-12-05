@@ -24,3 +24,6 @@ Server kodi: `../xodim/apps-script/Xodimlar.gs` (bitta fayl, bitta Web app). For
 - `?k=avtoakbar` — Avtoinstruktor oldindan tanlanadi.
 
 Qoralama brauzerda saqlanadi (`ustoz-anketa-v2`), yuborilmay qolgan so'rovlar `ustoz-outbox-v1` da. Bir xil telefon qayta yuborilsa, varaqdagi qator yangilanadi.
+
+## Filiallar
+`ustoz.js` ichida ichki `BRANCHES` ro'yxati bor. `config.js` dagi `orgEndpoint` to'ldirilgan bo'lsa, forma filiallarni HR Group «Tashkiliy tuzilma > Filiallar» ro'yxatidan oladi (Ustoz — Savod, Avtoinstruktor — Avto Akbar bo'yicha; 3 soniya kutadi, 10 daqiqa brauzerda keshlanadi). Javob kelmasa — jimgina ichki ro'yxat.

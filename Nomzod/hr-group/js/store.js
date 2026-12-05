@@ -5,8 +5,8 @@
   var HRG = window.HRG;
   var OB_NAMES = ['obTemplates', 'obTplTasks', 'obPlans', 'obTasks', 'obTests', 'obFeedback'];   // Onboarding (faqat admin/hr uchun serverdan keladi)
   var LY_NAMES = ['loyiha', 'loyihaSet'];   // Shartnoma ishlari (faqat admin/hr uchun serverdan keladi)
-  var ORG_NAMES = ['orgFil', 'orgBol', 'orgLav', 'orgYor', 'orgTpl', 'orgNom'];   // Tashkiliy tuzilma: filiallar, bo'limlar, lavozimlar, yo'riqnomalar, onboarding shablon nomlari, tuzilmada yo'q lavozimlar (server: out.org)
-  var ORG_KEYS = ['filiallar', 'bolimlar', 'lavozimlar', 'yoriqnomalar', 'shablonlar', 'nomalum'];
+  var ORG_NAMES = ['orgFil', 'orgBol', 'orgLav', 'orgYor', 'orgTpl', 'orgNom', 'orgUse', 'orgCfg'];   // Tashkiliy tuzilma: filiallar, bo'limlar, lavozimlar, yo'riqnomalar, onboarding shablon nomlari, tuzilmada yo'q lavozimlar, filial ishlatilishi (orgUse: {id, lav, emp, cand, vak}), sozlamalar (orgCfg: {id, v}) (server: out.org)
+  var ORG_KEYS = ['filiallar', 'bolimlar', 'lavozimlar', 'yoriqnomalar', 'shablonlar', 'nomalum', 'filUsage', 'sozlamalar'];
   var NAMES = ['candidates', 'events', 'vacancies', 'tasks', 'employees'].concat(OB_NAMES, LY_NAMES, ORG_NAMES);
   var PFX = HRG.demo ? 'd_' : '';
   var S = { lists: {}, enps: null, boot: null, loaded: false, lastSync: 0, serverTime: '', status: 'idle', pending: 0, seq: 0, resync: false };

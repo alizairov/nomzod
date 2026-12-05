@@ -29,5 +29,7 @@ Havolalar (sahifa qidiruvdan yopiq, menyuga qo'shilmagan):
 ## Filial va lavozimlarni tahrirlash
 HR ro'yxatlarni jadvaldagi "Sozlamalar" varag'ida o'zgartiradi — forma ularni avtomatik oladi, kodni o'zgartirish shart emas. Har bir filial va lavozim alohida qatorda; kompaniya ID (`savod`, `avtoakbar`) o'zgarmasin. Lavozimlar formada tanlash tugmalari sifatida chiqadi, oxirida har doim "Boshqa — qo'lda yozaman" bo'ladi.
 
+**Umumiy filiallar ro'yxati (HR Group).** `config.js` dagi `orgEndpoint` to'ldirilgan bo'lsa, forma filiallarni HR Group «Tashkiliy tuzilma > Filiallar» ro'yxatidan oladi (tanlangan kompaniya bo'yicha; ustuvorlik: HR Group > «Sozlamalar» varag'i > ichki ro'yxat; 3 soniya kutadi, 10 daqiqa brauzerda keshlanadi). Javob kelmasa yoki xato bo'lsa — jimgina «Sozlamalar» varag'idagi yoki ichki ro'yxat. Tarkibi o'zgargan bo'lsa ham eski qiymatli qoralama qayta tanlanishi mumkin.
+
 ## Boshqa joyda joylashtirish
 Bu oddiy statik sayt: papkani (`sorov`) istalgan statik hosting'ga nusxalang (GitHub Pages, Cloudflare Pages, Netlify, oddiy hosting va h.k.). Server yoki build kerak emas, barcha yo'llar nisbiy. Faqat Onest shrifti Google Fonts'dan yuklanadi (internet kerak). Joylashtirgandan keyin `config.js` dagi `endpoint` to'ldirilganini tekshiring. Topshirishda Google Sheet egaligini ham kompaniya hisobiga o'tkazing (Share > Owner).

@@ -11,6 +11,7 @@
     'Chorsu filiali (IYMAN)', 'Chorsu filiali (AZHAR)', 'Chorsu filiali (TABAYYUN)', 'Bosh ofis', "Boshqa (o'zim yozaman)"
   ];
   var OTHER = BRANCHES[BRANCHES.length - 1];
+  var ALLB = BRANCHES.slice();   // tanlash mumkin bo'lgan barcha nomlar (tekshirish uchun); BRANCHES — joriy kompaniyaga ko'rinadigan ro'yxat
   /* ===== Tumanlar (Toshkent shahri) — tartib saqlanadi ===== */
   var DISTRICTS = ['Bektemir', 'Chilonzor', 'Mirobod', "Mirzo Ulug'bek", 'Olmazor', 'Sergeli', 'Shayxontohur', 'Uchtepa', 'Yakkasaroy', 'Yangihayot', 'Yashnobod', 'Yunusobod', 'Toshkent viloyati', 'Boshqa viloyat'];
   var DIST_REGION = 'Toshkent viloyati', DIST_OTHER = 'Boshqa viloyat';
@@ -148,7 +149,7 @@
   Array.prototype.forEach.call(coBoxes, function (c) {
     c.addEventListener('change', function () {
       S.company = Array.prototype.filter.call(coBoxes, function (x) { return x.checked; }).map(function (x) { return x.value; }).join(', ');
-      setErr('company', ''); paintBrand(); save();
+      setErr('company', ''); paintBrand(); save(); applyBranches();
     });
   });
 
@@ -243,10 +244,44 @@
   bList.addEventListener('click', function (e) { var o = e.target.closest('li[role=option]'); if (o) choose(o.dataset.v); });
   bIn.addEventListener('blur', function () {
     closeList();
-    var m = BRANCHES.filter(function (b) { return norm(b) === norm(bIn.value); })[0];
+    var m = ALLB.filter(function (b) { return norm(b) === norm(bIn.value); })[0];
     if (m && S.branch !== m) choose(m);
   });
   doc.addEventListener('click', function (e) { if (!combo.contains(e.target)) closeList(); });
+
+  /* ===== Filiallar: HR Group umumiy ro'yxatidan (orgPublic) =====
+     Ro'yxat «Tashkiliy tuzilma > Filiallar»da tahrirlanadi. Javob 3 soniyadan oshsa yoki xato bo'lsa — jimgina yuqoridagi ichki ro'yxat.
+     Natija brauzerda (localStorage) 10 daqiqa saqlanadi. Kompaniya kaliti: savod | avto. */
+  var ORG_KEY = 'hrg_org_filiallar_v1', ORG_TTL = 600000;
+  function orgFilials(done) {   // done(null | [{nomi, kompaniyalar}])
+    var url = cfg.orgEndpoint; if (!url) return done(null);
+    try { var c = JSON.parse(localStorage.getItem(ORG_KEY) || 'null'); if (c && c.u === url && Array.isArray(c.list) && c.list.length && Date.now() - c.t < ORG_TTL) return done(c.list); } catch (e) {}
+    var fin = false, ctrl = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (ctrl) { try { ctrl.abort(); } catch (e) {} } finish(null); }, 3000);
+    function finish(l) { if (fin) return; fin = true; clearTimeout(timer); done(l); }
+    try {
+      fetch(url, { method: 'POST', body: JSON.stringify({ action: 'orgPublic' }), redirect: 'follow', signal: ctrl ? ctrl.signal : undefined })
+        .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
+        .then(function (j) {
+          var l = j && j.ok && j.data && j.data.filiallar;
+          if (!Array.isArray(l)) return finish(null);
+          l = l.filter(function (x) { return x && typeof x.nomi === 'string' && x.nomi.trim(); }).map(function (x) { return { nomi: x.nomi.trim(), kompaniyalar: Array.isArray(x.kompaniyalar) ? x.kompaniyalar : [] }; });
+          if (!l.length) return finish(null);
+          try { localStorage.setItem(ORG_KEY, JSON.stringify({ t: Date.now(), u: url, list: l })); } catch (e) {}
+          finish(l);
+        })['catch'](function () { finish(null); });
+    } catch (e) { finish(null); }
+  }
+  var REMOTE = null;
+  var CO_KEY = { "Savod O'quv Markazi": 'savod', 'Avto Akbar': 'avto' };
+  function applyBranches() {   // umumiy ro'yxat (bor bo'lsa) tanlangan kompaniya(lar) bo'yicha; ikkala kompaniya belgilansa — birlashma
+    if (!REMOTE) return;
+    var keys = S.company.split(', ').map(function (c) { return CO_KEY[c]; }).filter(Boolean);
+    var vis = REMOTE.filter(function (f) { return !keys.length || !f.kompaniyalar.length || keys.some(function (k) { return f.kompaniyalar.indexOf(k) >= 0; }); }).map(function (f) { return f.nomi; });
+    BRANCHES = vis.concat([OTHER]);
+    ALLB = REMOTE.map(function (f) { return f.nomi; }).concat([OTHER]);
+    if (!bList.hidden) render(bIn.value);
+  }
+  orgFilials(function (l) { if (l) { REMOTE = l; applyBranches(); } });
 
   /* ===== ish kunlari ===== */
   var daysBox = $('xd-days');
@@ -377,7 +412,7 @@
   function v3() {
     var L = [];
     bad(L, 'company', S.company ? '' : 'Kompaniyani tanlang', form.querySelector('input[name=company]'));
-    bad(L, 'branch', BRANCHES.indexOf(S.branch) >= 0 ? '' : "Filialni ro'yxatdan tanlang", bIn);
+    bad(L, 'branch', ALLB.indexOf(S.branch) >= 0 ? '' : "Filialni ro'yxatdan tanlang", bIn);
     bad(L, 'branchOther', S.branch === OTHER && S.branchOther.trim().length < 2 ? 'Filial nomini yozing' : '', $('f-branchOther'));
     bad(L, 'department', S.department.trim().length < 2 ? "Bo'limni yozing" : '', $('f-department'));
     bad(L, 'position', S.position.trim().length < 2 ? 'Lavozimni yozing' : '', $('f-position'));
@@ -576,7 +611,7 @@
     Object.keys(TP).forEach(function (k) { TP[k].set(''); });
     paintFlex(); consent.checked = false; paintDays();
     Array.prototype.forEach.call(form.querySelectorAll('input[type=radio]'), function (r) { r.checked = S[r.name] === r.value; });
-    syncRes(); paintCo(); paintBrand();
+    syncRes(); paintCo(); paintBrand(); applyBranches();
     $('xd-done').hidden = true; form.hidden = false;
     go(1);
   });
