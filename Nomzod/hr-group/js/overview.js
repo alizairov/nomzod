@@ -38,6 +38,10 @@
         if (P.vac) kp.appendChild(C.kpi('Ochiq vakansiyalar', String(openV.length), openV.reduce(function (a, v) { return a + (v.soni || 0); }, 0) + ' ta o\'rin', { href: '#/vakansiyalar' }));
         if (P.cand) kp.appendChild(C.kpi('Jarayondagi nomzodlar', String(inProc.length), 'kanbanda', { href: '#/kanban' }));
         if (P.vac) kp.appendChild(C.kpi("Muddati o'tgan so'rovlar", String(overdue.length), overdue.length ? 'e\'tibor bering' : 'hammasi muddatida', { tone: overdue.length ? 'bad' : '', href: '#/vakansiyalar' }));
+        if (HRG.perm('org.view')) {   // Tashkiliy tuzilma: bo'sh o'rinlar (shtat - band)
+          var orgV = HRG.data.list('orgLav').filter(function (l) { return l.faol && HRG.coOk(l.kompaniya); }).reduce(function (a, l) { return a + Math.max(0, (l.shtat || 0) - (l.band || 0)); }, 0);
+          kp.appendChild(C.kpi("Bo'sh o'rinlar", String(orgV), 'shtat bo\'yicha', { tone: orgV ? 'warn' : '', href: '#/org' }));
+        }
         if (P.task) kp.appendChild(C.kpi('Mening vazifalarim', String(mine.length), mine.filter(function (t) { return t.muddat && t.muddat < T; }).length + ' ta muddati o\'tgan', { href: '#/vazifalar' }));
 
         // Shoshilinch so'rovlar
