@@ -11,8 +11,8 @@ const DEFAULT_CONFIG = {
     { id: "avtoakbar", name: "Avto Akbar avtomaktabi", branches: BR }
   ],
   areas: {
-    savod: ["O'qituvchi", "Administrator / qabulxona", "Sotuv / marketing", "Metodist / o'quv bo'limi", "Ofis (buxgalteriya, HR, IT)", "Texnik xodim", "Boshqa"],
-    avtoakbar: ["Haydovchilik instruktori", "Nazariya o'qituvchisi", "Administrator / qabulxona", "Sotuv / marketing", "Ofis (buxgalteriya, HR, IT)", "Texnik xodim / mexanik", "Boshqa"]
+    savod: ["O'qituvchi / ta'lim", "Mijozlar bilan ishlash", "Ofis va boshqaruv", "Texnik va xo'jalik"],
+    avtoakbar: ["O'qituvchi / instruktor", "Mijozlar bilan ishlash", "Ofis va boshqaruv", "Texnik va xo'jalik"]
   },
   period: CFG_PERIOD
 };
@@ -21,7 +21,7 @@ const DEFAULT_CONFIG = {
 const STEP_LABELS = ["Siz haqingizda", "Asosiy savol", "Ish va rahbar", "Muhit va o'sish", "Muammolar", "Tekshirish"];
 const LAST = STEP_LABELS.length - 1;
 const NO_ANSWER = "Aytmaslikni afzal ko'raman";
-const TENURE = ["3 oygacha", "3–12 oy", "1–3 yil", "3 yildan ortiq"];
+const TENURE = ["1 yilgacha", "1–3 yil", "3 yildan ortiq"];
 const STAY = ["Albatta", "Ehtimol ha", "Bilmayman", "Ehtimol yo'q", "Yo'q"];
 const JOBSEARCH = ["Yo'q", "Ba'zan o'ylayman", "Faol qidiryapman"];
 const UNFAIR = ["Yo'q", "Ha", "Aytishni xohlamayman"];
