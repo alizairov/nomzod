@@ -16,9 +16,11 @@ Havolalar (sahifa qidiruvdan yopiq, menyuga qo'shilmagan):
 - `apps-script/EnpsSorovnoma.gs` — Google Sheet uchun server kodi.
 
 ## Google Sheet'ga ulash
-1. "HR Group — eNPS so'rovnomasi" jadvalini oching (yo'q bo'lsa, yangi Google Sheet yarating).
-2. Extensions > Apps Script ni oching, `apps-script/EnpsSorovnoma.gs` mazmunini qo'ying va saqlang. (Skript jadvaldan ochilgani uchun jadval ID si kerak emas.)
-3. `setup` funksiyasini bir marta Run qiling (ruxsat bering). "Javoblar", "Hisobot" va "Sozlamalar" varaqlari tayyor bo'ladi. `setup` ni qayta ishga tushirish ma'lumotni o'chirmaydi: faqat yetishmagani qo'shiladi, "Hisobot" varag'i esa qayta yoziladi.
+Javoblar xodimlar bazasi jadvaliga tushadi: "Savod & Avto Akbar — Xodimlar bazasi" (ID skriptda `SPREADSHEET_ID` da yozilgan). Jadvalda alohida "eNPS javoblar", "eNPS hisobot", "eNPS sozlamalar" varaqlari yaratiladi; mavjud "Xodimlar", "Instruktorlar", "Ustozlar" varaqlariga tegilmaydi.
+
+1. script.google.com > **New project** (ALOHIDA loyiha — jadvalning o'z Apps Script'iga qo'shmang, u yerda Xodimlar.gs bor va ikkala doPost to'qnashadi). Nomi: "HR Group - eNPS".
+2. `apps-script/EnpsSorovnoma.gs` mazmunini qo'ying va saqlang. Jadval egasi akkauntida oching.
+3. `setup` funksiyasini bir marta Run qiling (ruxsat bering). "eNPS javoblar", "eNPS hisobot" va "eNPS sozlamalar" varaqlari tayyor bo'ladi. `setup` ni qayta ishga tushirish ma'lumotni o'chirmaydi: faqat yetishmagani qo'shiladi, "eNPS hisobot" esa qayta yoziladi.
 4. Deploy > New deployment > Web app. Execute as: Me; Who has access: **Anyone**.
 5. Olingan URL ni `config.js` dagi `endpoint` ga yozing: `window.ENPS_CONFIG = { endpoint: "https://script.google.com/macros/s/.../exec", period: "2026-Q4" };`
 6. (Ixtiyoriy, Telegram xabari uchun) Project Settings > Script Properties: `TG_BOT_TOKEN` va `TG_CHAT_ID`; tekshirish uchun `testTelegram` ni Run qiling. Xabar faqat "Yangi javob: Savod o'quv markazi, eNPS 8" ko'rinishida bo'ladi, javob matnlari yuborilmaydi.
@@ -40,7 +42,7 @@ Har chorakda takrorlanadi: jadvaldagi "Sozlamalar" > B1 ("Faol davr") ni o'zgart
 - Vaqt aniq soat bilan emas, faqat sana (yyyy-mm-dd) sifatida saqlanadi (sanani server o'zi qo'yadi).
 - Javob ID si tasodifiy (masalan `E-7K3Q9`), ketma-ket raqam emas, va foydalanuvchiga ko'rsatilmaydi.
 - 5 kishidan kam guruh (kompaniya, filial, bayonot) natijasi Hisobotda "<5 javob" deb yashirinadi. Natijani jamoaga ko'rsatganda ham shu qoidaga amal qiling, filial + yo'nalish + staj kabi kesimlarni yig'ib, bitta kishini aniqlab bo'ladigan jadval tuzmang.
-- "Javoblar" varag'ini faqat HR rahbari ko'rsin (Share ro'yxatini cheklang). Google Sheets o'zgarishlar tarixida tahrir vaqti ko'rinishi mumkin, shuning uchun jadvalni qo'lda tahrirlamang.
+- "eNPS javoblar" varag'i xodimlar bazasi jadvalida turadi — jadvalga kirish huquqi borlarning hammasi uni ko'radi. Kirishni faqat HR rahbari bilan cheklang (Share ro'yxati); kerak bo'lsa varaqni Protect range bilan himoyalang. Google Sheets o'zgarishlar tarixida tahrir vaqti ko'rinishi mumkin, shuning uchun jadvalni qo'lda tahrirlamang.
 - Brauzerda (localStorage) qoralama 3 kun saqlanadi va yuborilgach o'chadi; yuborilgandan keyin faqat `enps_done_<davr>` belgisi qoladi (javoblar emas).
 - Adolatsizlik (haqorat, bosim) haqidagi javoblar anonim bo'lgani uchun HR yozuvchi bilan bog'lana olmaydi; forma buni foydalanuvchiga aytadi.
 

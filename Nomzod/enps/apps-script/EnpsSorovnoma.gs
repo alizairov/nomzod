@@ -8,18 +8,19 @@
  * ANONIMLIK: ism, telefon, email, IP, user-agent saqlanmaydi. Vaqt faqat sana (yyyy-mm-dd). ID tasodifiy (masalan E-7K3Q9).
  */
 
-const SHEET_ANSWERS = "Javoblar";
-const SHEET_REPORT = "Hisobot";
-const SHEET_SETTINGS = "Sozlamalar";
+const SHEET_ANSWERS = "eNPS javoblar";
+const SHEET_REPORT = "eNPS hisobot";
+const SHEET_SETTINGS = "eNPS sozlamalar";
 const TZ_DEFAULT = "Asia/Tashkent";
 const MAX_ROWS = 5000;      // Hisobot formulalari shu qatorgacha o'qiydi
 const MIN_GROUP = 5;        // shundan kam javobli guruh natijasi ko'rsatilmaydi
 
-// Jadval: skript jadvalga bog'langan bo'lsa o'sha jadval; bo'lmasa shu ID bo'yicha ochiladi
-// (jadval havolasidagi /d/ dan keyingi qism). Jadvaldan "Kengaytmalar > Apps Script" orqali ochsangiz, ID kerak emas.
-const SPREADSHEET_ID = "";
+// Jadval: "Savod & Avto Akbar — Xodimlar bazasi" (javoblar shu jadvalning "eNPS ..." varaqlariga tushadi).
+// Bu skript ALOHIDA Apps Script loyihasi bo'lishi kerak (script.google.com > New project): jadvalga bog'langan
+// Xodimlar.gs bilan bitta loyihada bo'lsa, ikkala doPost to'qnashadi.
+const SPREADSHEET_ID = "1WH7pX8xe163V2J-NJjtQR0I2w17IpaV4eRAjPx-sdYI";
 function ss_() {
-  const s = SpreadsheetApp.getActiveSpreadsheet() || (SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : null);
+  const s = SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
   if (!s) throw new Error("Skript jadvalga bog'lanmagan. Jadvaldan: Kengaytmalar > Apps Script orqali oching yoki SPREADSHEET_ID ni yozing.");
   return s;
 }
@@ -87,7 +88,7 @@ function colLetter_(n) {
   return s;
 }
 // Javoblar varag'idagi ustun diapazoni (Hisobot formulalari uchun): Javoblar!$X$2:$X$5000
-function rng_(name) { const L = colLetter_(col_(name)); return SHEET_ANSWERS + "!$" + L + "$2:$" + L + "$" + MAX_ROWS; }
+function rng_(name) { const L = colLetter_(col_(name)); return "'" + SHEET_ANSWERS + "'!$" + L + "$2:$" + L + "$" + MAX_ROWS; }
 
 // Boshlang'ich ro'yxatlar (Sozlamalar bo'sh bo'lsa shu yoziladi; index.html bilan bir xil)
 const BR = ["MINOR filiali", "INTEGRO filiali", "PARKETSKIY filiali", "UCHTEPA filiali", "QORASUV 6 filiali", "IBN SINO filiali", "YUNUSOBOD filiali", "KADISHEVA filiali", "TTZ filiali", "Yunusobod tumani Bog'ishamol filiali", "OHUNBOBOYEV filiali", "SERGELI filiali", "KO'KCHA filiali", "CHILONZOR 19 filiali", "QORAQAMISH filiali", "QATORTOL BOZOR filiali", "RISIVIY filiali", "ANGREN filiali", "Chorsu filiali (IYMAN)", "Chorsu filiali (AZHAR)", "Chorsu filiali (TABAYYUN)", "Bosh ofis"];
@@ -212,7 +213,7 @@ function setupReport_(ss) {
 
   // Tepa: davr tanlash va izoh
   sh.getRange("A1").setValue("Davr").setFontWeight("bold");
-  sh.getRange("B1").setFormula("=" + SHEET_SETTINGS + "!$B$1").setBackground("#FFF1CC").setFontWeight("bold").setNumberFormat("@");
+  sh.getRange("B1").setFormula("='" + SHEET_SETTINGS + "'!$B$1").setBackground("#FFF1CC").setFontWeight("bold").setNumberFormat("@");
   sh.getRange("B1").setDataValidation(SpreadsheetApp.newDataValidation()
     .requireValueInRange(ss.getSheetByName(SHEET_ANSWERS).getRange("C2:C" + MAX_ROWS), true).setAllowInvalid(true)
     .setHelpText("Davrni tanlang yoki qo'lda yozing (masalan 2026-Q4)").build());
