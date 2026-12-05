@@ -4,7 +4,7 @@ const API_URL = (window.ENPS_CONFIG && window.ENPS_CONFIG.endpoint) || "";
 const CFG_PERIOD = (window.ENPS_CONFIG && window.ENPS_CONFIG.period) || "2026-Q4";
 
 // Zaxira ro'yxatlar: API ishlamasa yoki API_URL qo'yilmagan bo'lsa shu ishlatiladi ("Sozlamalar" varag'ida tahrirlanadi).
-const BR = ["MINOR filiali", "INTEGRO filiali", "PARKETSKIY filiali", "UCHTEPA filiali", "QORASUV 6 filiali", "IBN SINO filiali", "YUNUSOBOD filiali", "KADISHEVA filiali", "TTZ filiali", "Yunusobod tumani Bog'ishamol filiali", "OHUNBOBOYEV filiali", "SERGELI filiali", "KO'KCHA filiali", "CHILONZOR 19 filiali", "QORAQAMISH filiali", "QATORTOL BOZOR filiali", "RISIVIY filiali", "ANGREN filiali", "Chorsu filiali (IYMAN)", "Chorsu filiali (AZHAR)", "Chorsu filiali (TABAYYUN)", "Bosh ofis"];
+const BR = ["MINOR filiali", "INTEGRO filiali", "PARKETSKIY filiali", "UCHTEPA filiali", "QORASUV 6 filiali", "IBN SINO filiali", "YUNUSOBOD filiali", "KADISHEVA filiali", "TTZ filiali", "Yunusobod tumani Bog'ishamol filiali", "OHUNBOBOYEV filiali", "SERGELI filiali", "KO'KCHA filiali", "CHILONZOR 19 filiali", "QORAQAMISH filiali", "QATORTOL BOZOR filiali", "RISIVIY filiali", "ANGREN filiali", "Chorsu filiali (IYMAN)", "Chorsu filiali (AZHAR)", "Chorsu filiali (TABAYYUN)", "Avtodrom", "Bosh ofis"];
 const DEFAULT_CONFIG = {
   companies: [
     { id: "savod", name: "Savod o'quv markazi", branches: BR },
@@ -21,6 +21,7 @@ const DEFAULT_CONFIG = {
 const STEP_LABELS = ["Siz haqingizda", "Asosiy savol", "Ish va rahbar", "Muhit va o'sish", "Muammolar", "Tekshirish"];
 const LAST = STEP_LABELS.length - 1;
 const NO_ANSWER = "Aytmaslikni afzal ko'raman";
+const BR_MANUAL = "__manual__";   // "Boshqa — qo'lda yozaman"
 const TENURE = ["1 yilgacha", "1–3 yil", "3 yildan ortiq"];
 const STAY = ["Albatta", "Ehtimol ha", "Bilmayman", "Ehtimol yo'q", "Yo'q"];
 const JOBSEARCH = ["Yo'q", "Ba'zan o'ylayman", "Faol qidiryapman"];
@@ -243,11 +244,19 @@ function onCompanyChange() {
   } else {
     sel.disabled = false;
     sel.append(h("option", { value: "", text: "Filialni tanlang" }));
-    c.branches.filter((b) => b !== NO_ANSWER).concat([NO_ANSWER]).forEach((b) => sel.append(h("option", { value: b, text: b })));
+    c.branches.filter((b) => b !== NO_ANSWER).forEach((b) => sel.append(h("option", { value: b, text: b })));
+    sel.append(h("option", { value: BR_MANUAL, text: "Boshqa — qo'lda yozaman" }));
+    sel.append(h("option", { value: NO_ANSWER, text: NO_ANSWER }));
     if (prev && Array.from(sel.options).some((o) => o.value === prev)) sel.value = prev;
   }
   buildAreas(c);
+  updateBranchOther();
   updateStep1Texts();
+}
+function updateBranchOther() {
+  const on = $("branch").value === BR_MANUAL;
+  $("branchOtherWrap").hidden = !on;
+  if (!on) setErr("branchOther", "");
 }
 // Yo'nalish: kompaniyaga qarab chip; kompaniya o'zgarsa, ro'yxatda yo'q tanlov tozalanadi.
 function buildAreas(c) {
@@ -312,7 +321,9 @@ function limitMulti(t) {
 function collect() {
   const d = {
     company: radio("company"),
-    branch: $("branch").value,
+    branchSel: $("branch").value,
+    branchOther: $("branchOther").value.trim(),
+    branch: $("branch").value === BR_MANUAL ? $("branchOther").value.trim() : $("branch").value,
     area: radio("area"),
     tenure: radio("tenure"),
     isManager: radio("isManager"),
@@ -336,7 +347,10 @@ function apply(d) {
   const cid = companyById(d.company) ? d.company : "";
   setRadio("company", cid);
   onCompanyChange();
-  if (cid && d.branch && Array.from($("branch").options).some((o) => o.value === d.branch)) $("branch").value = d.branch;
+  const bs = d.branchSel || d.branch;
+  if (cid && bs && Array.from($("branch").options).some((o) => o.value === bs)) $("branch").value = bs;
+  if (typeof d.branchOther === "string") $("branchOther").value = d.branchOther;
+  updateBranchOther();
   setRadio("area", d.area || "");
   ["tenure", "isManager", "enps", "serviceNps", "stay1y", "jobSearch", "unfair"].forEach((k) => setRadio(k, d[k] || ""));
   setChecked("blockers", Array.isArray(d.blockers) ? d.blockers : []);
@@ -405,7 +419,8 @@ const VALIDATORS = [
   function (d) {
     const e = {};
     if (!d.company) e.company = "Kompaniyani tanlang.";
-    if (!d.branch) e.branch = "Filialni tanlang.";
+    if (!d.branchSel) e.branch = "Filialni tanlang.";
+    else if (d.branchSel === BR_MANUAL && d.branchOther.length < 2) e.branchOther = "Filial nomini yozing.";
     return e;
   },
   function (d) {
@@ -523,7 +538,7 @@ function buildPayload(d) {
     hp: $("website").value,
     period: CONFIG.period,
     date: toISO(new Date()),
-    company: d.company, branch: d.branch,
+    company: d.company, branch: d.branch, branchManual: d.branchSel === BR_MANUAL,
     enps: Number(d.enps), enpsReason: d.enpsReason, serviceNps: Number(d.serviceNps),
     stay1y: d.stay1y, jobSearch: d.jobSearch
   };
@@ -610,6 +625,7 @@ function bind() {
   });
 
   $("company").addEventListener("change", onCompanyChange);
+  $("branch").addEventListener("change", updateBranchOther);
   $("enps").addEventListener("change", updateReasonLabel);
   ["blockers", "retainers"].forEach((id) => $(id).addEventListener("change", (e) => {
     if (e.target.type === "checkbox") { limitMulti(e.target); updateOthers(); }

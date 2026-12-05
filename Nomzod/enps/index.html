@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="enps.css?v=2">
+<link rel="stylesheet" href="enps.css?v=3">
 </head>
 <body class="sv">
 <script>
@@ -77,6 +77,11 @@
           <div class="field" data-field="branch">
             <label for="branch">Filial <span class="req" aria-hidden="true">*</span></label>
             <select id="branch" aria-describedby="hint-branch err-branch"></select>
+            <div class="sv-sub-field" id="branchOtherWrap" hidden>
+              <label class="lbl-t" for="branchOther">Filial nomi <span class="req" aria-hidden="true">*</span></label>
+              <input type="text" id="branchOther" maxlength="60" autocomplete="off" aria-describedby="err-branchOther">
+              <small class="err" id="err-branchOther" aria-live="polite"></small>
+            </div>
             <p class="hint" id="hint-branch">Filialda 5 kishidan kam javob bo'lsa, natija alohida ko'rsatilmaydi.</p>
             <small class="err" id="err-branch" aria-live="polite"></small>
           </div>
@@ -219,7 +224,7 @@
 
 <footer class="sv-foot">HR bo'limi · Savod O'quv Markazi · Avto Akbar</footer>
 
-<script src="config.js?v=2" defer></script>
-<script src="enps.js?v=2" defer></script>
+<script src="config.js?v=3" defer></script>
+<script src="enps.js?v=3" defer></script>
 </body>
 </html>

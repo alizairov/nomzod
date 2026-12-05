@@ -91,7 +91,7 @@ function colLetter_(n) {
 function rng_(name) { const L = colLetter_(col_(name)); return "'" + SHEET_ANSWERS + "'!$" + L + "$2:$" + L + "$" + MAX_ROWS; }
 
 // Boshlang'ich ro'yxatlar (Sozlamalar bo'sh bo'lsa shu yoziladi; index.html bilan bir xil)
-const BR = ["MINOR filiali", "INTEGRO filiali", "PARKETSKIY filiali", "UCHTEPA filiali", "QORASUV 6 filiali", "IBN SINO filiali", "YUNUSOBOD filiali", "KADISHEVA filiali", "TTZ filiali", "Yunusobod tumani Bog'ishamol filiali", "OHUNBOBOYEV filiali", "SERGELI filiali", "KO'KCHA filiali", "CHILONZOR 19 filiali", "QORAQAMISH filiali", "QATORTOL BOZOR filiali", "RISIVIY filiali", "ANGREN filiali", "Chorsu filiali (IYMAN)", "Chorsu filiali (AZHAR)", "Chorsu filiali (TABAYYUN)", "Bosh ofis"];
+const BR = ["MINOR filiali", "INTEGRO filiali", "PARKETSKIY filiali", "UCHTEPA filiali", "QORASUV 6 filiali", "IBN SINO filiali", "YUNUSOBOD filiali", "KADISHEVA filiali", "TTZ filiali", "Yunusobod tumani Bog'ishamol filiali", "OHUNBOBOYEV filiali", "SERGELI filiali", "KO'KCHA filiali", "CHILONZOR 19 filiali", "QORAQAMISH filiali", "QATORTOL BOZOR filiali", "RISIVIY filiali", "ANGREN filiali", "Chorsu filiali (IYMAN)", "Chorsu filiali (AZHAR)", "Chorsu filiali (TABAYYUN)", "Avtodrom", "Bosh ofis"];
 const DEFAULTS = {
   period: "2026-Q4",
   companies: [
@@ -490,7 +490,9 @@ function validate_(raw, config) {
   d.companyName = co.name;
 
   d.branch = clean_(raw.branch, 80);
-  if (!d.branch || (d.branch !== NO_ANSWER && co.branches.indexOf(d.branch.replace(/^'/, "")) < 0)) return fail("Filial noto'g'ri tanlangan.");
+  const manual = raw.branchManual === true;
+  if (manual) { d.branch = clean_(raw.branch, 60); if (str_(raw.branch).length < 2) return fail("Filial nomini yozing."); }
+  else if (!d.branch || (d.branch !== NO_ANSWER && co.branches.indexOf(d.branch.replace(/^'/, "")) < 0)) return fail("Filial noto'g'ri tanlangan.");
 
   d.enps = intIn_(raw.enps, 0, 10);
   if (isNaN(d.enps)) return fail("eNPS bahosi 0 dan 10 gacha butun son bo'lishi kerak.");
