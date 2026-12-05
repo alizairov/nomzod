@@ -27,6 +27,11 @@
   { key: 'shartnoma', label: 'Shartnoma ishlari', icon: 'clipcheck', items: [
     { key: 'ly.view', label: "Shartnoma ishlari — ko'rish", desc: "Kelishilgan ishlar ro'yxati va bajarilish holati" },
     { key: 'ly.edit', label: 'Belgilash va tahrirlash', desc: "Bajarildi belgisi, ish qo'shish, tahrirlash va o'chirish" }] },
+  { key: 'tuzilma', label: 'Tashkiliy tuzilma', icon: 'org', items: [
+    { key: 'org.view', label: "Tashkiliy tuzilma — ko'rish", desc: "Org sxema, bo'limlar, lavozimlar, shtat jadvali va yo'riqnomalar (maoshsiz)" },
+    { key: 'org.edit', label: "Tuzilmani tahrirlash", desc: "Bo'lim, lavozim va filial qo'shish, tahrirlash, o'chirish, sxemada ko'chirish" },
+    { key: 'org.doc', label: "Yo'riqnomalarni yuritish", desc: "Lavozim yo'riqnomasini yaratish, tasdiqlash va o'chirish" },
+    { key: 'org.salary', label: "Daraja (grade) va maoshni ko'rish/tahrirlash", desc: "Lavozimning grade va maosh oralig'i (boshqalarga serverdan yuborilmaydi)" }] },
   { key: 'dashboard', label: 'Dashboard', icon: 'chart', items: [
     { key: 'stat.emp', label: 'Xodimlar statistikasi', desc: "Xodimlar bo'yicha diagrammalar" },
     { key: 'stat.rek', label: 'Rekruting statistikasi', desc: "Vakansiya va nomzodlar bo'yicha diagrammalar" },
@@ -41,13 +46,14 @@
   var DEPS = {
   'kanban.edit': 'kanban.view', 'kanban.delete': 'kanban.view', 'vak.edit': 'vak.view',
   'task.all': 'task.view', 'task.edit': 'task.view', 'emp.edit': 'emp.view', 'emp.export': 'emp.view',
-  'ob.edit': 'ob.view', 'ob.delete': 'ob.view', 'ly.edit': 'ly.view'
+  'ob.edit': 'ob.view', 'ob.delete': 'ob.view', 'ly.edit': 'ly.view',
+  'org.edit': 'org.view', 'org.doc': 'org.view', 'org.salary': 'org.view'
 };
 // Standart ruxsatlar = huquqlar moduli kiritilishidan oldingi rollar xatti-harakati bilan bir xil
   var DEFAULTS = {
   hr: ['bosh', 'kanban.view', 'kanban.edit', 'kanban.delete', 'vak.view', 'vak.edit', 'task.view', 'task.all', 'task.edit', 'emp.view', 'emp.edit', 'emp.export',
-    'ob.view', 'ob.edit', 'ly.view', 'ly.edit', 'stat.emp', 'stat.rek', 'stat.enps', 'pdf'],
-  rekruter: ['bosh', 'kanban.view', 'kanban.edit', 'vak.view', 'vak.edit', 'task.view', 'task.edit', 'stat.rek', 'pdf']
+    'ob.view', 'ob.edit', 'ly.view', 'ly.edit', 'org.view', 'org.edit', 'org.doc', 'org.salary', 'stat.emp', 'stat.rek', 'stat.enps', 'pdf'],
+  rekruter: ['bosh', 'kanban.view', 'kanban.edit', 'vak.view', 'vak.edit', 'task.view', 'task.edit', 'org.view', 'stat.rek', 'pdf']
 };
   HRG.PERMS = { groups: GROUPS, deps: DEPS, defaults: DEFAULTS, labels: { admin: 'Administrator', hr: 'HR mutaxassisi', rekruter: 'Rekruter' } };
 })();

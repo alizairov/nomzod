@@ -2,6 +2,8 @@
 // ====== SOZLAMALAR ======
 // Apps Script "Web app" manzili config.js dagi endpoint dan olinadi (README ga qarang).
 const API_URL = (window.SOROV_CONFIG && window.SOROV_CONFIG.endpoint) || "";
+// HR Group tashkiliy tuzilmasi (ixtiyoriy): lavozim chiplari shu yerdan olinadi. Bo'sh yoki xato bo'lsa, quyidagi zaxira ro'yxat ishlaydi.
+const ORG_URL = (window.SOROV_CONFIG && window.SOROV_CONFIG.orgEndpoint) || "";
 
 // Zaxira ro'yxatlar: API ishlamasa yoki API_URL qo'yilmagan bo'lsa shu ishlatiladi.
 // Filiallar (xodimlar anketasidagi ro'yxat). Kompaniyaga xos qilish uchun "Sozlamalar" varag'ida tahrirlang.
@@ -631,10 +633,41 @@ function bind() {
   $("restartBtn").addEventListener("click", restart);
 }
 
+// HR Group "orgPublic" (login talab qilinmaydi): har bir kompaniya uchun faol lavozim nomlari. 3 soniyada javob bo'lmasa yoki xato bo'lsa — jimgina null.
+async function loadOrgPositions() {
+  if (!ORG_URL || ORG_URL.indexOf("PASTE_") === 0) return null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 3000);
+  try {
+    const res = await fetch(ORG_URL, { method: "POST", body: JSON.stringify({ action: "orgPublic" }), redirect: "follow", signal: ctrl.signal });
+    if (!res.ok) throw new Error("http");
+    const j = await res.json();
+    const all = j && j.ok && j.data && j.data.kompaniyalar;
+    if (!all || typeof all !== "object") return null;
+    const out = {};
+    Object.keys(all).forEach((k) => {
+      const list = (all[k] && Array.isArray(all[k].lavozimlar) ? all[k].lavozimlar : []).map((x) => String(x && x.nomi || "").trim()).filter(Boolean);
+      const uniq = list.filter((n, i) => list.indexOf(n) === i);
+      if (uniq.length) out[k === "avto" ? "avtoakbar" : k] = uniq;
+    });
+    return Object.keys(out).length ? out : null;
+  } catch (e) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // ====== BOSHLASH ======
 async function init() {
   buildStatic();
-  CONFIG = await loadConfig();
+  const [cfg, orgPos] = await Promise.all([loadConfig(), loadOrgPositions()]);
+  CONFIG = cfg;
+  if (orgPos) {
+    // Zaxira obyektni o'zgartirmaslik uchun nusxa; tuzilmada lavozimi bo'lmagan kompaniya eski ro'yxatida qoladi
+    CONFIG = { companies: CONFIG.companies, positions: Object.assign({}, CONFIG.positions) };
+    CONFIG.companies.forEach((c) => { if (orgPos[c.id]) CONFIG.positions[c.id] = orgPos[c.id]; });
+  }
   renderCompanies();
   onCompanyChange();
   bind();

@@ -42,7 +42,7 @@
     clipcheck: 'M9 4h6v3H9zM8 5.5H6a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1h-2M9 14l2 2 4-4',
     shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4', lock: 'M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3M12 15v2',
     pencil: 'M4 20h4L19 9l-4-4L4 16z', trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6', dots: 'M5 12h.01M12 12h.01M19 12h.01',
-    undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3', pulse: 'M3 12h4l3-8 4 16 3-8h4', info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 11v5M12 8h.01'
+    org: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4', undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3', pulse: 'M3 12h4l3-8 4 16 3-8h4', info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 11v5M12 8h.01'
   };
   HRG.icon = function (n, size) {
     return HRG.svg('svg', { viewBox: '0 0 24 24', width: size || 18, height: size || 18, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'ico' }, HRG.svg('path', { d: ICONS[n] || ICONS.home }));
@@ -58,6 +58,7 @@
     { group: 'HR ish muhiti' },
     { id: 'vazifalar', label: 'Vazifalar', icon: 'check', perm: 'task.view' },
     { id: 'xodimlar', label: 'Xodimlar', icon: 'users', perm: 'emp.view' },
+    { id: 'org', label: 'Tashkiliy tuzilma', icon: 'org', perm: 'org.view' },
     { id: 'onboarding', label: 'Onboarding', icon: 'flag', perm: 'ob.view' },
     { id: 'shartnoma', label: 'Shartnoma ishlari', icon: 'clipcheck', perm: 'ly.view' },
     { group: 'Dashboard' },

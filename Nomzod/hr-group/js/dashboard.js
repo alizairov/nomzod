@@ -29,7 +29,7 @@
       h('div', { class: 'pdf-logos' }, h('img', { src: logos[0], alt: '', width: 57, height: 30 }), h('span', { class: 'vdiv' }), h('img', { src: logos[1], alt: '', width: 98, height: 32 })),
       h('h1', { text: opts.fullTitle || ('HR Group — ' + title) }),
       h('p', { class: 'pdf-meta' }, h('span', { text: 'Filtrlar: ' + filters }), h('span', { text: 'Sana: ' + stamp() }), h('span', { text: 'Eksport qildi: ' + u.ism + ' (' + (HRG.ROLES[u.rol] || u.rol) + ')' })));
-    var clone = content.cloneNode(true), root = h('div', { class: 'pdf-root' }, head, clone);
+    var clone = content.cloneNode(true), root = h('div', { class: 'pdf-root' + (opts.landscape ? ' land' : '') }, opts.plain ? null : head, clone);
     // html2canvas uchun SVG: aniq o'lcham va inline uslublar (CSS sinflari rasmga o'tmaydi)
     var src = HRG.$$('svg', content), dst = HRG.$$('svg', clone);
     src.forEach(function (s, i) {
@@ -61,7 +61,7 @@
     }
     HRG.$$('.pdf-page', pages).forEach(function (p) { p.classList.add('fixed'); });
   }
-  // opts (ixtiyoriy): { fullTitle: sarlavha butunlay almashadi, flow: true — diagramma kartalariga bo'lmasdan, tabiiy oqim (jadvallar), avoid: html2pdf uchun qo'shimcha selektorlar }
+  // opts (ixtiyoriy): { landscape: A4 yotiq, plain: dashboard sarlavhasisiz (kontent o'z sarlavhasiga ega), fullTitle: sarlavha butunlay almashadi, flow: true — diagramma kartalariga bo'lmasdan, tabiiy oqim (jadvallar), avoid: html2pdf uchun qo'shimcha selektorlar }
   HRG.exportPdf = function (title, slug, filters, content, btn, opts) {
     opts = opts || {};
     var label = btn.textContent; btn.disabled = true; btn.textContent = 'Tayyorlanmoqda…';
@@ -71,11 +71,12 @@
     function done() { holder.remove(); window.scrollTo(0, scrollY); btn.disabled = false; btn.textContent = label; }
     Promise.all([loadLib(), raster('logos/savod.svg', 57, 30), raster('logos/avtoakbar.svg', 98, 32)]).then(function (r) {
       root = pdfRoot(title, filters, content, [r[1], r[2]], opts); holder.appendChild(root); document.body.appendChild(holder); if (!opts.flow) paginate(root);
+      if (opts.landscape) holder.classList.add('land');
       return new Promise(function (r2) { setTimeout(r2, 80); }).then(function () {
         return window.html2pdf().set({
           margin: [8, 8, 10, 8], filename: name, image: { type: 'jpeg', quality: 0.95 },
           html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['.chart-card'].concat(opts.avoid || []) }
+          jsPDF: { unit: 'mm', format: 'a4', orientation: opts.landscape ? 'landscape' : 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['.chart-card'].concat(opts.avoid || []) }
         }).from(root).save();
       });
     }).then(function () { done(); HRG.toast('PDF yuklab olindi'); }, function (e) {
