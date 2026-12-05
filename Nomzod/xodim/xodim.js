@@ -223,7 +223,23 @@
     $('req-t_gradYear').hidden = mid; $('hint-t_gradYear').hidden = !mid; if (mid) setErr('t_gradYear', '');
     paintProgress();
   }
-  function syncRole() { paintRoleCtl.forEach(function (p) { p(); }); paintRole(); }
+  function syncRole() { paintRoleCtl.forEach(function (p) { p(); }); paintRoleOpts(); paintRole(); }
+  /* Lavozim turi kompaniyaga mos: Ustoz — faqat Savod, Avtoinstruktor — faqat Avto Akbar (kompaniya tanlanmagan bo'lsa hammasi) */
+  function roleAllowed(v) {
+    var co = S.company ? S.company.split(', ') : [];
+    if (!co.length || v === 'Boshqa') return true;
+    if (v === 'Ustoz') return co.indexOf("Savod O'quv Markazi") >= 0;
+    if (v === 'Avtoinstruktor') return co.indexOf('Avto Akbar') >= 0;
+    return false;
+  }
+  function paintRoleOpts() {
+    Array.prototype.forEach.call(form.querySelectorAll('input[name=roleType]'), function (r) {
+      var ok = roleAllowed(r.value);
+      r.closest('label').hidden = !ok; r.disabled = !ok;
+      if (!ok && r.checked) r.checked = false;
+    });
+    if (S.roleType && !roleAllowed(S.roleType)) { S.roleType = ''; paintRole(); }
+  }
   Array.prototype.forEach.call(form.querySelectorAll('input[name=roleType]'), function (r) { r.addEventListener('change', function () { paintRole(); }); });
 
   /* kompaniya: bir yoki ikkala kompaniya belgilanishi mumkin (S.company = "A, B") */
@@ -233,7 +249,7 @@
   Array.prototype.forEach.call(coBoxes, function (c) {
     c.addEventListener('change', function () {
       S.company = Array.prototype.filter.call(coBoxes, function (x) { return x.checked; }).map(function (x) { return x.value; }).join(', ');
-      setErr('company', ''); paintBrand(); save();
+      setErr('company', ''); paintBrand(); paintRoleOpts(); save();
     });
   });
 
@@ -466,7 +482,7 @@
     bad(L, 'branchOther', S.branch === OTHER && S.branchOther.trim().length < 2 ? 'Filial nomini yozing' : '', $('f-branchOther'));
     bad(L, 'department', S.department.trim().length < 2 ? "Bo'limni yozing" : '', $('f-department'));
     bad(L, 'position', S.position.trim().length < 2 ? 'Lavozimni yozing' : '', $('f-position'));
-    bad(L, 'roleType', ROLES.indexOf(S.roleType) >= 0 ? '' : 'Lavozim turini tanlang', form.querySelector('input[name=roleType]'));
+    bad(L, 'roleType', ROLES.indexOf(S.roleType) >= 0 && roleAllowed(S.roleType) ? '' : 'Lavozim turini tanlang', form.querySelector('input[name=roleType]'));
     var sd = S.startDate, sm = '';
     if (!sd) sm = 'Ishga kirgan sanani kiriting';
     else if (!/^\d{4}-\d{2}-\d{2}$/.test(sd) || sd < '1980-01-01') sm = "Sanani to'g'ri kiriting";

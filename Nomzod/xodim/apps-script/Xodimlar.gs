@@ -222,6 +222,8 @@ function parse_(p) {
   if (!dep || !pos) return { error: "Bo'lim yoki lavozim kiritilmagan" };
   var roleType = s('roleType', 20);
   if (ROLE_TYPES.indexOf(roleType) < 0) return { error: 'Lavozim turi noto\'g\'ri' };
+  if (roleType === 'Ustoz' && coList.indexOf("Savod O'quv Markazi") < 0) return { error: "Ustoz faqat Savod O'quv Markazi uchun" };
+  if (roleType === 'Avtoinstruktor' && coList.indexOf('Avto Akbar') < 0) return { error: 'Avtoinstruktor faqat Avto Akbar uchun' };
   var role = null;
   if (roleType === 'Ustoz' || roleType === 'Avtoinstruktor') {
     var rr = parseRole_(p, roleType);
