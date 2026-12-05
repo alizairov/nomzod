@@ -86,6 +86,10 @@
   function pc(v) { return v == null ? '—' : Math.round(v) + '%'; }
   function share(rows, fn) { return rows.length ? rows.filter(fn).length / rows.length * 100 : 0; }
   function uniq(a) { return a.filter(function (v, i) { return v && a.indexOf(v) === i; }); }
+  // «Hammasi» tanlanganda 5 tadan kam javobli kompaniya umumiy hisobdan chiqariladi:
+  // aks holda «Jami» − «boshqa kompaniya» ayirmasidan uning javoblarini topib olish mumkin bo'lardi.
+  function smallCos(rows) { var m = {}; rows.forEach(function (r) { m[r.kompaniya] = (m[r.kompaniya] || 0) + 1; }); return Object.keys(m).filter(function (k) { return m[k] < MIN_N; }).map(function (k) { return { k: k, n: m[k] }; }); }
+  function dropSmall(rows) { if (HRG.state.company !== 'all') return rows; var s = smallCos(rows).map(function (x) { return x.k; }); return s.length ? rows.filter(function (r) { return s.indexOf(r.kompaniya) < 0; }) : rows; }
   function coRows(rows, key) { return key === 'all' ? rows : rows.filter(function (r) { return r.kompaniya === key; }); }
   function coLabel(k) { return k === 'all' ? 'Jami' : HRG.CO[k].name; }
   function coColor(k) { return k === 'all' ? '#131815' : HRG.CO[k].color; }
@@ -253,25 +257,36 @@
 
   /* ---------- Ochiq izohlar ---------- */
   var TURI = { blockers: 'Xalaqit beradi (boshqa)', retainers: 'Ushlab turadi (boshqa)' };
+  // Har bir izoh qaysi savolga javob ekani (formadagi savol matni)
+  var Q_OF = {
+    extra: "Yana qo'shimcha fikr yoki taklifingiz bormi?",
+    blockers: "Ishingizga yana nima xalaqit beryapti? («Boshqa» variantini tanlab yozgan)",
+    retainers: "Sizni kompaniyada yana nima ushlab turadi? («Boshqa» variantini tanlab yozgan)"
+  };
   var CM_TABS = [
-    { id: 'p', label: 'Yoqadi (Promoter)', test: function (c) { return c.turi === 'reason' && c.toifa === 'Promoter'; } },
-    { id: 'a', label: 'Yetishmaydi (Passiv)', test: function (c) { return c.turi === 'reason' && c.toifa === 'Passiv'; } },
-    { id: 'd', label: "O'zgartirish kerak (Detractor)", test: function (c) { return c.turi === 'reason' && c.toifa === 'Detractor'; } },
-    { id: 'c', label: "Birinchi o'zgarish", test: function (c) { return c.turi === 'change'; } },
-    { id: 'k', label: 'Saqlash kerak', test: function (c) { return c.turi === 'keep'; } },
-    { id: 'u', label: 'Adolatsizlik', test: function (c) { return c.turi === 'unfair'; } },
-    { id: 'x', label: "Qo'shimcha", test: function (c) { return c.turi === 'extra' || c.turi === 'blockers' || c.turi === 'retainers'; } }
+    { id: 'p', label: 'Nima yoqadi', who: "Kompaniyani 9–10 ball bilan tavsiya qilgan xodimlar", q: "Sizga eng ko'p nima yoqadi?", test: function (c) { return c.turi === 'reason' && c.toifa === 'Promoter'; } },
+    { id: 'a', label: 'Nima yetishmaydi', who: "7–8 ball bergan xodimlar", q: "10 ball qo'yishingiz uchun nima yetishmayapti?", test: function (c) { return c.turi === 'reason' && c.toifa === 'Passiv'; } },
+    { id: 'd', label: "Nimadan norozi", who: "0–6 ball bergan (norozi) xodimlar", q: "Asosiy sabab nima? Nimani o'zgartirish kerak?", test: function (c) { return c.turi === 'reason' && c.toifa === 'Detractor'; } },
+    { id: 'c', label: "Birinchi o'zgarish", who: 'Barcha xodimlar (ixtiyoriy savol)', q: "Agar kompaniya rahbari bo'lsangiz, birinchi navbatda nimani o'zgartirardingiz?", test: function (c) { return c.turi === 'change'; } },
+    { id: 'k', label: 'Nimani saqlash kerak', who: 'Barcha xodimlar (ixtiyoriy savol)', q: "Kompaniyada nima yaxshi — nimani albatta saqlab qolish kerak?", test: function (c) { return c.turi === 'keep'; } },
+    { id: 'u', label: 'Adolatsizlik', who: "«So'nggi 6 oyda haqorat, kamsitish, bosim yoki adolatsizlikka duch keldingizmi?» savoliga «Ha» deganlar", q: "Xohlasangiz, nima bo'lganini qisqacha yozing", test: function (c) { return c.turi === 'unfair'; } },
+    { id: 'x', label: "Qo'shimcha", who: 'Barcha xodimlar (ixtiyoriy)', q: null, test: function (c) { return c.turi === 'extra' || c.turi === 'blockers' || c.turi === 'retainers'; } }
   ];
   function commentCard(c) {
-    return h('article', { class: 'cm-card' }, h('div', { class: 'cm-top' }, HRG.coChips([c.kompaniya]), h('span', { class: 'muted', text: c.davr }), TURI[c.turi] ? h('span', { class: 'cm-tag', text: TURI[c.turi] }) : null), h('p', { text: c.matn }));
+    return h('article', { class: 'cm-card' }, h('div', { class: 'cm-top' }, c.kompaniya ? HRG.coChips([c.kompaniya]) : h('span', { class: 'cm-tag', title: "Bu kompaniyadan 5 tadan kam javob bor", text: 'Kompaniya yashirin' }), h('span', { class: 'muted', text: c.davr })), Q_OF[c.turi] ? h('div', { class: 'cm-q' }, 'Savol: ', h('span', { text: Q_OF[c.turi] })) : null, h('p', { text: '«' + c.matn + '»' }));
   }
   function commentsBody(list) {
     var byTab = {}; CM_TABS.forEach(function (t) { byTab[t.id] = list.filter(t.test); });
     var tabs = h('div', { class: 'cm-tabs', role: 'tablist' }), body = h('div', { class: 'cm-list' }), more = h('div', { class: 'cm-more' });
+    var qbox = h('div', { class: 'cm-qbox' });
     var search = h('input', { type: 'search', placeholder: 'Izohlardan qidirish…', 'aria-label': 'Izohlardan qidirish', value: CM.q, oninput: function () { CM.q = search.value; CM.limit = 40; draw(); } });
     function draw() {
       HRG.$$('button', tabs).forEach(function (b) { var on = b.getAttribute('data-id') === CM.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
-      HRG.clear(body); HRG.clear(more);
+      HRG.clear(body); HRG.clear(more); HRG.clear(qbox);
+      var tab = CM_TABS.filter(function (x) { return x.id === CM.tab; })[0];
+      if (tab.q) qbox.appendChild(h('div', { class: 'cm-qmain' }, h('small', { text: 'Savol' }), h('b', { text: tab.q })));
+      else qbox.appendChild(h('div', { class: 'cm-qmain' }, h('small', { text: 'Savol' }), h('b', { text: "Bu yerda bir nechta savolga javoblar bor — har bir izohda uning savoli yozilgan" })));
+      qbox.appendChild(h('div', { class: 'cm-who muted', text: 'Kim javob bergan: ' + tab.who }));
       var q = HRG.norm(CM.q).trim(), items = byTab[CM.tab].filter(function (c) { return !q || HRG.norm(c.matn).indexOf(q) >= 0; });
       if (!items.length) { body.appendChild(HRG.empty(q ? 'Qidiruv bo\'yicha izoh topilmadi' : 'Bu bo\'limda izoh yo\'q')); return; }
       items.slice(0, CM.limit).forEach(function (c) { body.appendChild(commentCard(c)); });
@@ -286,9 +301,10 @@
     CM_TABS.forEach(function (t) {
       var arr = byTab[t.id].slice(0, 5); if (!arr.length) return;
       pdf.appendChild(h('h4', { text: t.label + ' (' + byTab[t.id].length + ' ta izohdan ' + arr.length + ' tasi)' }));
-      pdf.appendChild(h('ul', null, arr.map(function (c) { return h('li', null, h('b', { text: (HRG.CO[c.kompaniya] ? HRG.CO[c.kompaniya].name : c.kompaniya) + ': ' }), (TURI[c.turi] ? '[' + TURI[c.turi] + '] ' : '') + c.matn); })));
+      pdf.appendChild(h('p', { class: 'muted', text: (t.q ? 'Savol: «' + t.q + '» · ' : '') + t.who }));
+      pdf.appendChild(h('ul', null, arr.map(function (c) { return h('li', null, h('b', { text: (HRG.CO[c.kompaniya] ? HRG.CO[c.kompaniya].name : 'Kompaniya yashirin') + ': ' }), (Q_OF[c.turi] ? '[' + Q_OF[c.turi] + '] ' : '') + c.matn); })));
     });
-    return h('div', null, h('div', { class: 'cm-live' }, h('div', { class: 'cm-bar' }, tabs, search), body, more), pdf);
+    return h('div', null, h('div', { class: 'cm-live' }, h('div', { class: 'cm-bar' }, tabs, search), qbox, body, more), pdf);
   }
 
   /* ---------- Asosiy chizish ---------- */
@@ -299,15 +315,22 @@
     var P = F.period, periods = uniq(all.map(function (r) { return r.davr; })).sort();
     var base = all.filter(function (r) { return HRG.coOk(r.kompaniya); });
     var brOk = function (r) { return !F.branch || r.filial === F.branch; };
-    var sel = base.filter(function (r) { return r.davr === P && brOk(r); }), n = sel.length;
+    var sel0 = base.filter(function (r) { return r.davr === P && brOk(r); });
+    var hiddenCos = HRG.state.company === 'all' ? smallCos(sel0) : [];
+    var sel = dropSmall(sel0), n = sel.length;
     if (n < MIN_N) {
       pdf.disabled = true;
       content.appendChild(h('div', { class: 'notice warn', role: 'status' }, n ? [h('b', { text: "Anonimlik uchun 5 tadan kam javobli guruh ko'rsatilmaydi. " }), 'Tanlangan guruhda ' + n + ' ta javob bor — boshqa davr, kompaniya yoki filialni tanlang.'] : [h('b', { text: "Tanlangan filtr bo'yicha javoblar yo'q. " }), "Boshqa davr, kompaniya yoki filialni tanlang."]));
       return;
     }
     pdf.disabled = false;
+    if (hiddenCos.length) {
+      var hn = hiddenCos.map(function (x) { return HRG.CO[x.k].name + ' (' + x.n + ' ta javob)'; }).join(', ');
+      var shown = ['savod', 'avto'].filter(function (k) { return coRows(sel, k).length; }).map(coLabel).join(', ');
+      content.appendChild(h('div', { class: 'notice warn', role: 'status' }, h('b', { text: 'Diqqat: ' + hn + " — 5 tadan kam javob, shuning uchun hisobga olinmadi. " }), "Barcha raqamlar faqat " + shown + " bo'yicha. Sabab: kam javobli kompaniyani «Jami»ga qo'shsak, «Jami»dan boshqa kompaniyani ayirib, o'sha xodimlarning javobini bilib olish mumkin bo'lardi."));
+    }
     var pi = periods.indexOf(P), prevP = pi > 0 ? periods[pi - 1] : '';
-    var prev = prevP ? base.filter(function (r) { return r.davr === prevP && brOk(r); }) : [];
+    var prev = prevP ? dropSmall(base.filter(function (r) { return r.davr === prevP && brOk(r); })) : [];
     var E0 = enpsOf(sel), lv = level(E0.score), E1 = prev.length >= MIN_N ? enpsOf(prev) : null;
     var delta = E1 ? Math.round(E0.score) - Math.round(E1.score) : null;
     var svc = svcOf(sel), sv = svc.n >= MIN_N ? svc : null;
@@ -377,7 +400,8 @@
       ['savod', 'avto'].forEach(function (k) {
         var rr = coRows(sel, k), e = enpsOf(rr), s = svcOf(rr), ok = e.n >= MIN_N, l = ok ? level(e.score) : null;
         var box = h('div', { class: 'cmp-box', style: { 'border-top-color': HRG.CO[k].color } }, h('h4', { text: HRG.CO[k].name }));
-        if (!ok) { box.appendChild(h('p', { class: 'muted', text: e.n ? 'Javoblar < 5 — ko\'rsatilmaydi' : "Javoblar yo'q" })); cmp.appendChild(box); return; }
+        var hid = hiddenCos.filter(function (x) { return x.k === k; })[0];
+        if (!ok) { box.appendChild(h('p', { class: 'muted', text: hid ? hid.n + " ta javob — 5 tadan kam, anonimlik uchun ko'rsatilmaydi" : "Javoblar yo'q" })); cmp.appendChild(box); return; }
         box.appendChild(h('div', { class: 'cmp-v', style: { color: l.color }, text: fs(e.score) }));
         box.appendChild(h('div', { class: 'cmp-s muted', text: 'eNPS · ' + e.n + ' ta javob' }));
         box.appendChild(h('dl', { class: 'cmp-dl' }, h('dt', { text: 'Xizmat NPS' }), h('dd', { text: s.n >= MIN_N ? fs(s.score) : '—' }), h('dt', { text: 'Promoter' }), h('dd', { text: pc(e.pp) }), h('dt', { text: 'Passiv' }), h('dd', { text: pc(e.ap) }), h('dt', { text: 'Detractor' }), h('dd', { text: pc(e.dp) })));
@@ -392,7 +416,7 @@
     var trendBody;
     if (periods.length < 2) trendBody = HRG.empty("Dinamika ikkinchi so'rovdan keyin ko'rinadi");
     else trendBody = E.lines(periods, keys.map(function (k) {
-      return { key: k, label: coLabel(k), color: coColor(k), dash: k === 'all' ? '6 4' : '', pts: periods.map(function (p) { var rr = coRows(all, k).filter(function (r) { return r.davr === p && brOk(r); }); return rr.length >= MIN_N ? enpsOf(rr).score : null; }) };
+      return { key: k, label: coLabel(k), color: coColor(k), dash: k === 'all' ? '6 4' : '', pts: periods.map(function (p) { var rr = coRows(k === 'all' ? dropSmall(all.filter(function (r) { return r.davr === p && brOk(r) && HRG.coOk(r.kompaniya); })) : all.filter(function (r) { return r.davr === p && brOk(r); }), k); return rr.length >= MIN_N ? enpsOf(rr).score : null; }) };
     }));
     add('Davrlar dinamikasi', trendBody, { sub: 'eNPS davrlar bo\'yicha' + (F.branch ? ' · ' + F.branch : ''), wide: !showCmp });
 
@@ -457,12 +481,24 @@
     add('Asosiy omillar (ustuvorlik matritsasi)', kdBody, { wide: true, sub: kdSub });
 
     /* 10–11. Xalaqit beradigan va ushlab turadigan omillar */
-    var multi = function (key, none) { var m = {}; sel.forEach(function (r) { r[key].forEach(function (v) { if (v !== none) m[v] = (m[v] || 0) + 1; }); }); return Object.keys(m).map(function (k) { return { label: k, value: m[k] }; }); };
-    var blk = h('div', null, C.bars(multi('blockers', NONE_BLOCK).map(function (x) { x.color = '#D9703A'; return x; }), { total: n }));
+    var multi = function (key, none) { var m = {}; sel.forEach(function (r) { r[key].forEach(function (v) { if (v !== none) m[v] = (m[v] || 0) + 1; }); }); return Object.keys(m).map(function (k) { return { label: k, value: m[k] }; }).sort(function (a, b) { return b.value - a.value; }); };
+    var factorList = function (items, color) {
+      var box = h('div', { class: 'fl' });
+      if (!items.length) { box.appendChild(h('p', { class: 'muted', text: "Hech kim tanlamagan." })); return box; }
+      items.forEach(function (x) {
+        var p = n ? Math.round(x.value / n * 100) : 0;
+        box.appendChild(h('div', { class: 'fl-row' },
+          h('div', { class: 'fl-top' }, h('span', { class: 'fl-lab', text: x.label }), h('span', { class: 'fl-num' }, h('b', { text: p + '%' }), h('small', { text: ' · ' + x.value + ' kishi' }))),
+          h('div', { class: 'fl-bar' }, h('i', { style: { width: p + '%', background: x.color || color } }))));
+      });
+      return box;
+    };
+    var flNote = n + " xodimdan necha foizi shu variantni tanlagan. Har bir xodim 3 tagacha variant tanlay olgani uchun foizlar yig'indisi 100% dan oshishi mumkin.";
+    var blk = h('div', null, h('p', { class: 'fl-note muted', text: flNote }), factorList(multi('blockers', NONE_BLOCK), '#D9703A'));
     var none = sel.filter(function (r) { return r.blockers.indexOf(NONE_BLOCK) >= 0; }).length;
-    if (none) blk.appendChild(h('div', { class: 'bars-none' }, C.bars([{ label: NONE_BLOCK, value: none, color: COL.green }], { total: n })));
-    add('Xalaqit beradigan omillar', blk, { sub: 'Bir nechta variant tanlangan · % — barcha javob beruvchilardan' });
-    add('Ushlab turadigan omillar', C.bars(multi('retainers', '').map(function (x) { x.color = '#1F7A63'; return x; }), { total: n }), { sub: 'Xodimni ishda nima ushlab turadi · % — barcha javob beruvchilardan' });
+    if (none) blk.appendChild(h('div', { class: 'fl-none' }, factorList([{ label: NONE_BLOCK, value: none, color: COL.green }])));
+    add('Ishga nima xalaqit beryapti?', blk, { sub: "Eng ko'p tanlangan muammolar tepada" });
+    add('Xodimlarni nima ushlab turibdi?', h('div', null, h('p', { class: 'fl-note muted', text: flNote }), factorList(multi('retainers', ''), '#1F7A63')), { sub: "Xodimlar kompaniyada qolishining asosiy sabablari" });
 
     /* 12. Ketish xavfi */
     var cnt = function (key, list) { return list.map(function (v) { return sel.filter(function (r) { return r[key] === v; }).length; }); };
@@ -472,13 +508,18 @@
       E.stacked(JOB.map(function (v, i) { return { label: v, value: jc[i], color: [COL.green, COL.yellow, COL.red][i], dark: i === 1 }; }), { label: 'Ish qidirish', title: 'Hozir boshqa ish qidiryapsizmi?' })), { sub: P });
 
     /* 14. Adolatsizlik (13-jadvaldan oldin, juftlik uchun) */
-    var uk = HRG.state.company === 'all' ? ['savod', 'avto', 'all'] : [HRG.state.company], ub = h('div', { class: 'stk-pair' });
+    var uk = HRG.state.company === 'all' ? ['savod', 'avto'].filter(function (k) { return coRows(sel, k).length >= MIN_N; }) : [HRG.state.company];
+    if (HRG.state.company === 'all' && uk.length > 1) uk.push('all');
+    var ub = h('div', { class: 'stk-pair' });
+    ub.appendChild(h('p', { class: 'fl-note muted', text: "Savol: «So'nggi 6 oyda ishda haqorat, kamsitish, bosim yoki adolatsizlikka duch keldingizmi?» Har bir kompaniyada nechta xodim qanday javob bergani." }));
     uk.forEach(function (k) {
       var rr = coRows(sel, k).filter(function (r) { return r.unfair; });
-      if (rr.length < MIN_N) { ub.appendChild(h('div', { class: 'stk' }, h('div', { class: 'stk-t', text: coLabel(k) }), h('p', { class: 'muted', text: rr.length ? 'Javoblar < 5 — ko\'rsatilmaydi' : "Javoblar yo'q" }))); return; }
-      ub.appendChild(E.stacked(UNF.map(function (v, i) { return { label: v, value: rr.filter(function (r) { return r.unfair === v; }).length, color: [COL.green, COL.red, COL.gray][i], dark: i === 2 }; }), { label: coLabel(k), title: coLabel(k) }));
+      if (rr.length < MIN_N) { ub.appendChild(h('div', { class: 'stk' }, h('div', { class: 'stk-t', text: coLabel(k) }), h('p', { class: 'muted', text: rr.length ? rr.length + " ta javob — 5 tadan kam, ko'rsatilmaydi" : "Javoblar yo'q" }))); return; }
+      var lbl = coLabel(k) + (k === 'all' ? ' (' + uk.filter(function (x) { return x !== 'all'; }).map(coLabel).join(' + ') + ')' : '') + ' — ' + rr.length + ' ta javob';
+      ub.appendChild(E.stacked(UNF.map(function (v, i) { return { label: v, value: rr.filter(function (r) { return r.unfair === v; }).length, color: [COL.green, COL.red, COL.gray][i], dark: i === 2 }; }), { label: lbl, title: lbl }));
     });
-    add('Adolatsizlik', ub, { sub: '«Ishda adolatsizlikka duch keldingizmi?» · kompaniya bo\'yicha' });
+    hiddenCos.forEach(function (x) { ub.appendChild(h('p', { class: 'muted fl-note', text: HRG.CO[x.k].name + ': ' + x.n + " ta javob — 5 tadan kam bo'lgani uchun ko'rsatilmaydi va umumiy hisobga ham qo'shilmaydi." })); });
+    add('Adolatsizlik', ub, { sub: 'Ishda adolatsizlikka duch kelganlar' });
 
     /* 13. Filiallar reytingi */
     var byP = base.filter(function (r) { return r.davr === P; }), grp = {}, order = [];
@@ -500,9 +541,10 @@
 
     /* 15. Ochiq izohlar */
     var pcN = base.filter(function (r) { return r.davr === P; }).length;
-    var cms = D.comments.filter(function (c) { return c.davr === P && HRG.coOk(c.kompaniya); });
+    var smallP = smallCos(base.filter(function (r) { return r.davr === P; })).map(function (x) { return x.k; });
+    var cms = D.comments.filter(function (c) { return c.davr === P && HRG.coOk(c.kompaniya); }).map(function (c) { return smallP.indexOf(c.kompaniya) < 0 ? c : Object.assign({}, c, { kompaniya: '' }); });
     var cmBody = pcN < MIN_N ? HRG.empty('Javoblar < 5 — izohlar ko\'rsatilmaydi') : commentsBody(cms);
-    add('Ochiq izohlar', cmBody, { wide: true, sub: 'Anonim, aralashtirilgan tartibda. Izohlar filialga bog\'lanmaydi, shuning uchun filial filtri ularga ta\'sir qilmaydi' });
+    add("Xodimlarning o'z so'zlari", cmBody, { wide: true, sub: "Ochiq savollarga yozilgan javoblar. Bo'limni tanlang — tepada savolning o'zi chiqadi. Izohlar anonim, aralash tartibda va filialga bog'lanmaydi" });
 
     /* 16. Izoh */
     grid.appendChild(h('section', { class: 'chart-card wide enps-note' }, h('p', { class: 'muted', text: "eNPS = Promoter% − Detractor%. Javoblar anonim; 5 tadan kam javobli guruh ko'rsatilmaydi." })));
