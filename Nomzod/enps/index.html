@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xodimlar so'rovnomasi (eNPS) — Savod va Avto Akbar</title>
+<meta name="description" content="Savod O'quv Markazi va Avto Akbar xodimlari uchun anonim so'rovnoma.">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#131815">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23131815'/%3E%3Ccircle cx='16' cy='12' r='5' fill='%23fff'/%3E%3Cpath d='M6 26c1-6 5-8 10-8s9 2 10 8z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="enps.css">
+</head>
+<body class="sv">
+<script>
+/* ?k=savod yoki ?k=avtoakbar — mavzuni sahifa yuklanishidanoq qo'llaydi (enps.js keyin kompaniyani ham tanlaydi) */
+(function () {
+  var k = (new URLSearchParams(location.search).get('k') || '').toLowerCase().replace(/[^a-z]/g, '');
+  if (k === 'savod') document.body.setAttribute('data-brand', 'savod');
+  else if (k === 'avtoakbar' || k === 'avto') document.body.setAttribute('data-brand', 'avtoakbar');
+})();
+</script>
+<a class="skip" href="#asosiy">Asosiy mazmunga o'tish</a>
+
+<header class="sv-band">
+  <div class="sv-wrap">
+    <div class="sv-logos">
+      <img class="lg lg-savod" src="logos/savod.svg" alt="Savod O'quv Markazi" height="34">
+      <span class="sv-vdiv" aria-hidden="true"></span>
+      <img class="lg lg-avto" src="logos/avtoakbar.svg" alt="Avto Akbar" height="34">
+    </div>
+    <p class="sv-kicker">HR BO'LIMI</p>
+    <h1>Xodimlar so'rovnomasi</h1>
+    <p class="sv-lead">Anonim. 7–10 daqiqa. Javoblaringiz kompaniyani yaxshilash uchun ishlatiladi.</p>
+  </div>
+</header>
+
+<main id="asosiy">
+<div class="sv-wrap sv-main">
+  <div class="sv-card" id="card">
+    <div class="sv-loading" id="loading">Yuklanmoqda…</div>
+
+    <div id="app" hidden>
+      <div id="doneBar" class="sv-restore" hidden>
+        <span>Siz bu davr so'rovnomasini shu qurilmadan allaqachon yuborgansiz.</span>
+        <button type="button" class="sv-linkbtn" id="doneAnyway">Baribir to'ldirish</button>
+      </div>
+      <div id="restoreBar" class="sv-restore" hidden>
+        <span>Oldingi to'ldirilgan ma'lumotlar tiklandi.</span>
+        <button type="button" class="sv-linkbtn" id="restartBtn">Boshidan boshlash</button>
+      </div>
+
+      <div class="sv-progress" id="progress" role="progressbar" aria-valuemin="1" aria-valuemax="6" aria-valuenow="1" aria-labelledby="sv-plabel">
+        <p class="sv-progress__label" id="sv-plabel">1/5 Siz haqingizda</p>
+        <div class="sv-progress__track"><span id="barFill"></span></div>
+      </div>
+
+      <form id="form" novalidate autocomplete="off">
+
+        <!-- 1-qadam -->
+        <section class="sv-step" data-step="0" aria-labelledby="t0">
+          <h2 class="sv-h" id="t0" tabindex="-1">Siz haqingizda</h2>
+          <p class="sv-sub">Faqat umumiy guruhlar — sizni aniqlab bo'lmaydi.</p>
+
+          <div class="sv-anon" role="note">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.7" r="1.2" fill="currentColor"/></svg>
+            <p>Bu so'rovnoma to'liq anonim. Ismingiz, telefoningiz so'ralmaydi. Javoblar faqat umumlashtirilgan holda ko'riladi: 5 kishidan kam guruh natijasi alohida ko'rsatilmaydi.</p>
+          </div>
+
+          <div class="field" data-field="company">
+            <span class="lbl-t" id="l-company">Kompaniya <span class="req" aria-hidden="true">*</span></span>
+            <div class="sv-cards" id="company" role="radiogroup" aria-labelledby="l-company" aria-describedby="err-company" data-err="company"></div>
+            <small class="err" id="err-company" aria-live="polite"></small>
+          </div>
+          <div class="field" data-field="branch">
+            <label for="branch">Filial <span class="req" aria-hidden="true">*</span></label>
+            <select id="branch" aria-describedby="hint-branch err-branch"></select>
+            <p class="hint" id="hint-branch">Filialda 5 kishidan kam javob bo'lsa, natija alohida ko'rsatilmaydi.</p>
+            <small class="err" id="err-branch" aria-live="polite"></small>
+          </div>
+          <div class="field" data-field="area">
+            <span class="lbl-t" id="l-area">Yo'nalish <span class="req" aria-hidden="true">*</span></span>
+            <div class="chips" id="areaChips" role="radiogroup" aria-labelledby="l-area" aria-describedby="err-area" data-err="area"></div>
+            <small class="err" id="err-area" aria-live="polite"></small>
+          </div>
+          <div class="field" data-field="tenure">
+            <span class="lbl-t" id="l-tenure">Kompaniyada ishlash muddati <span class="req" aria-hidden="true">*</span></span>
+            <div class="chips" id="tenureChips" role="radiogroup" aria-labelledby="l-tenure" aria-describedby="err-tenure" data-err="tenure"></div>
+            <small class="err" id="err-tenure" aria-live="polite"></small>
+          </div>
+          <div class="field" data-field="isManager">
+            <span class="lbl-t" id="l-isManager">Rahbarlik lavozimidamisiz? <span class="req" aria-hidden="true">*</span></span>
+            <div class="sv-seg sv-seg--inline" id="isManager" role="radiogroup" aria-labelledby="l-isManager" aria-describedby="hint-isManager err-isManager" data-err="isManager">
+              <label><input type="radio" name="isManager" value="Ha"><span>Ha</span></label>
+              <label><input type="radio" name="isManager" value="Yo'q"><span>Yo'q</span></label>
+            </div>
+            <p class="hint" id="hint-isManager">Filial, bo'lim yoki jamoa rahbari</p>
+            <small class="err" id="err-isManager" aria-live="polite"></small>
+          </div>
+        </section>
+
+        <!-- 2-qadam -->
+        <section class="sv-step" data-step="1" aria-labelledby="t1" hidden>
+          <h2 class="sv-h" id="t1" tabindex="-1">Asosiy savol</h2>
+
+          <div class="field" data-field="enps">
+            <p class="lbl-t" id="l-enps"><span id="q-enps"></span> <span class="req" aria-hidden="true">*</span></p>
+            <div class="nps" id="enps" role="radiogroup" aria-labelledby="l-enps" aria-describedby="err-enps" data-err="enps"></div>
+            <div class="nps-ends" aria-hidden="true"><span>0 — Umuman tavsiya qilmayman</span><span>10 — Albatta tavsiya qilaman</span></div>
+            <small class="err" id="err-enps" aria-live="polite"></small>
+          </div>
+          <div class="field" data-field="enpsReason">
+            <label class="lbl-t" for="enpsReason"><span id="reasonLbl">Bahoingizning asosiy sababi</span> <span class="req" aria-hidden="true">*</span></label>
+            <textarea id="enpsReason" maxlength="1000" aria-describedby="hint-enpsReason err-enpsReason"></textarea>
+            <p class="hint" id="hint-enpsReason">Kamida 5 ta belgi. Ism va aniq shaxslarni yozmang.</p>
+            <small class="err" id="err-enpsReason" aria-live="polite"></small>
+          </div>
+          <div class="field" data-field="serviceNps">
+            <p class="lbl-t" id="l-serviceNps"><span id="q-service"></span> <span class="req" aria-hidden="true">*</span></p>
+            <div class="nps" id="serviceNps" role="radiogroup" aria-labelledby="l-serviceNps" aria-describedby="hint-service err-serviceNps" data-err="serviceNps"></div>
+            <div class="nps-ends" aria-hidden="true"><span>0 — Umuman tavsiya qilmayman</span><span>10 — Albatta tavsiya qilaman</span></div>
+            <p class="hint" id="hint-service"></p>
+            <small class="err" id="err-serviceNps" aria-live="polite"></small>
+          </div>
+          <div class="field" data-field="stay1y">
+            <span class="lbl-t" id="l-stay1y">Bir yildan keyin ham shu kompaniyada ishlayotgan bo'lasizmi? <span class="req" aria-hidden="true">*</span></span>
+            <div class="chips" id="stay1y" role="radiogroup" aria-labelledby="l-stay1y" aria-describedby="err-stay1y" data-err="stay1y"></div>
+            <small class="err" id="err-stay1y" aria-live="polite"></small>
+          </div>
+          <div class="field" data-field="jobSearch">
+            <span class="lbl-t" id="l-jobSearch">So'nggi 3 oyda boshqa ish haqida o'ylaganmisiz? <span class="req" aria-hidden="true">*</span></span>
+            <div class="chips" id="jobSearch" role="radiogroup" aria-labelledby="l-jobSearch" aria-describedby="err-jobSearch" data-err="jobSearch"></div>
+            <small class="err" id="err-jobSearch" aria-live="polite"></small>
+          </div>
+        </section>
+
+        <!-- 3-qadam -->
+        <section class="sv-step" data-step="2" aria-labelledby="t2" hidden>
+          <h2 class="sv-h" id="t2" tabindex="-1">Ish va rahbar</h2>
+          <p class="sv-sub">Har bir fikrga qanchalik qo'shilasiz? To'g'ri yoki noto'g'ri javob yo'q.</p>
+          <div id="lk2"></div>
+        </section>
+
+        <!-- 4-qadam -->
+        <section class="sv-step" data-step="3" aria-labelledby="t3" hidden>
+          <h2 class="sv-h" id="t3" tabindex="-1">Muhit va o'sish</h2>
+          <p class="sv-sub">Har bir fikrga qanchalik qo'shilasiz? To'g'ri yoki noto'g'ri javob yo'q.</p>
+          <div id="lk3"></div>
+        </section>
+
+        <!-- 5-qadam -->
+        <section class="sv-step" data-step="4" aria-labelledby="t4" hidden>
+          <h2 class="sv-h" id="t4" tabindex="-1">Muammolar</h2>
+          <p class="sv-sub">Ism va aniq shaxslarni yozmaslikni tavsiya qilamiz — shunda javobingiz to'liq anonim qoladi.</p>
+
+          <div class="field" data-field="blockers">
+            <span class="lbl-t" id="l-blockers">Hozir ishingizga eng ko'p nima xalaqit beryapti? (3 tagacha) <span class="req" aria-hidden="true">*</span></span>
+            <div class="chips" id="blockers" role="group" aria-labelledby="l-blockers" aria-describedby="err-blockers" data-err="blockers"></div>
+            <p class="sv-soft" id="msg-blockers" aria-live="polite"></p>
+            <small class="err" id="err-blockers" aria-live="polite"></small>
+            <div class="sv-sub-field" id="blockersOtherWrap" hidden>
+              <label class="lbl-t" for="blockersOther">"Boshqa" — qisqacha yozing <span class="req" aria-hidden="true">*</span></label>
+              <textarea id="blockersOther" maxlength="1000" aria-describedby="err-blockersOther"></textarea>
+              <small class="err" id="err-blockersOther" aria-live="polite"></small>
+            </div>
+          </div>
+          <div class="field" data-field="retainers">
+            <span class="lbl-t" id="l-retainers">Sizni kompaniyada nima ushlab turadi? (3 tagacha) <span class="req" aria-hidden="true">*</span></span>
+            <div class="chips" id="retainers" role="group" aria-labelledby="l-retainers" aria-describedby="err-retainers" data-err="retainers"></div>
+            <p class="sv-soft" id="msg-retainers" aria-live="polite"></p>
+            <small class="err" id="err-retainers" aria-live="polite"></small>
+            <div class="sv-sub-field" id="retainersOtherWrap" hidden>
+              <label class="lbl-t" for="retainersOther">"Boshqa" — qisqacha yozing <span class="req" aria-hidden="true">*</span></label>
+              <textarea id="retainersOther" maxlength="1000" aria-describedby="err-retainersOther"></textarea>
+              <small class="err" id="err-retainersOther" aria-live="polite"></small>
+            </div>
+          </div>
+          <div class="field" data-field="unfair">
+            <span class="lbl-t" id="l-unfair">So'nggi 6 oyda ishda haqorat, kamsitish, bosim yoki adolatsizlikka duch keldingizmi? <span class="req" aria-hidden="true">*</span></span>
+            <div class="chips" id="unfair" role="radiogroup" aria-labelledby="l-unfair" aria-describedby="err-unfair" data-err="unfair"></div>
+            <small class="err" id="err-unfair" aria-live="polite"></small>
+            <div class="sv-sub-field" id="unfairWrap" hidden>
+              <label class="lbl-t" for="unfairText">Xohlasangiz, qisqacha yozing (ism yozmasangiz ham bo'ladi) <span class="opt">ixtiyoriy</span></label>
+              <textarea id="unfairText" maxlength="1000" aria-describedby="hint-unfairText"></textarea>
+              <p class="hint" id="hint-unfairText">Javob anonim, shuning uchun HR siz bilan bog'lana olmaydi. Shaxsan murojaat qilmoqchi bo'lsangiz, HR bo'limiga to'g'ridan-to'g'ri yozing.</p>
+            </div>
+          </div>
+          <div class="field">
+            <label class="lbl-t" for="changeFirst">Agar kompaniya rahbari bo'lsangiz, birinchi navbatda nimani o'zgartirardingiz? <span class="opt">ixtiyoriy</span></label>
+            <textarea id="changeFirst" maxlength="1000"></textarea>
+          </div>
+          <div class="field">
+            <label class="lbl-t" for="keep">Kompaniyada nima yaxshi — nimani albatta saqlab qolish kerak? <span class="opt">ixtiyoriy</span></label>
+            <textarea id="keep" maxlength="1000"></textarea>
+          </div>
+          <div class="field">
+            <label class="lbl-t" for="extra">Yana qo'shimcha fikr yoki taklif <span class="opt">ixtiyoriy</span></label>
+            <textarea id="extra" maxlength="1000"></textarea>
+          </div>
+        </section>
+
+        <!-- 6-qadam -->
+        <section class="sv-step" data-step="5" aria-labelledby="t5" hidden>
+          <h2 class="sv-h" id="t5" tabindex="-1">Tekshirish</h2>
+          <p class="sv-sub">Javoblarni ko'rib chiqing. O'zgartirmoqchi bo'lsangiz, "Tahrirlash"ni bosing.</p>
+          <div id="summary"></div>
+          <div class="sv-anon sv-anon--sm" role="note">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.7" r="1.2" fill="currentColor"/></svg>
+            <p>Javobingiz anonim: ismingiz, telefoningiz va yuborilgan aniq vaqt saqlanmaydi. Natijalar faqat umumlashtirilgan holda ko'riladi.</p>
+          </div>
+        </section>
+
+        <input type="text" name="website" id="website" class="sv-hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+        <div class="sv-alert" id="banner" role="alert" hidden>
+          <span id="bannerText"></span>
+          <button type="button" class="sv-linkbtn" id="bannerRetry" hidden>Qayta urinish</button>
+        </div>
+
+        <div class="sv-nav">
+          <button type="button" class="sv-btn sv-btn--ghost" id="backBtn" hidden>Orqaga</button>
+          <button type="button" class="sv-btn sv-btn--primary" id="nextBtn">Keyingi</button>
+          <button type="button" class="sv-btn sv-btn--primary" id="submitBtn" hidden><span class="sv-spin" aria-hidden="true"></span><span id="submitTxt">Yuborish</span></button>
+        </div>
+      </form>
+    </div>
+
+    <div class="sv-done" id="success" hidden aria-live="polite">
+      <div class="sv-done__ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <h2 id="successTitle" tabindex="-1">Rahmat! Javobingiz qabul qilindi.</h2>
+      <p>Natijalar umumlashtirilib, jamoaga e'lon qilinadi va ular asosida o'zgarishlar rejalashtiriladi.</p>
+    </div>
+  </div>
+</div>
+</main>
+
+<footer class="sv-foot">HR bo'limi · Savod O'quv Markazi · Avto Akbar</footer>
+
+<script src="config.js" defer></script>
+<script src="enps.js" defer></script>
+</body>
+</html>
