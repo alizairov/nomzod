@@ -64,10 +64,10 @@ const LIKERT = [
 ];
 
 // Javoblar jadvali ustunlari. Ustun raqami va harfi shu ro'yxatdan avtomatik hisoblanadi (col_ va colLetter_).
-const HEAD_BEFORE = ["ID", "Sana", "Davr", "Kompaniya", "Filial", "Yo'nalish", "Staj", "Rahbar", "eNPS", "Toifa", "eNPS sababi", "Xizmat NPS", "1 yildan keyin", "Ish qidirish"];
+const HEAD_BEFORE = ["ID", "Sana", "Davr", "Kompaniya", "Filial", "eNPS", "Toifa", "eNPS sababi", "Xizmat NPS", "1 yildan keyin", "Ish qidirish"];
 const HEAD_AFTER = ["Xalaqit beradi", "Xalaqit (boshqa)", "Ushlab turadi", "Ushlab turadi (boshqa)", "Adolatsizlik", "Adolatsizlik izohi", "Birinchi o'zgarish", "Saqlash kerak", "Qo'shimcha"];
 const HEADERS = HEAD_BEFORE.concat(LIKERT.map(function (q) { return q[1]; }), HEAD_AFTER);
-const TEXT_HEADS = ["ID", "Davr", "Kompaniya", "Filial", "Yo'nalish", "Staj", "Rahbar", "Toifa", "eNPS sababi", "1 yildan keyin", "Ish qidirish",
+const TEXT_HEADS = ["ID", "Davr", "Kompaniya", "Filial", "Toifa", "eNPS sababi", "1 yildan keyin", "Ish qidirish",
   "Xalaqit beradi", "Xalaqit (boshqa)", "Ushlab turadi", "Ushlab turadi (boshqa)", "Adolatsizlik", "Adolatsizlik izohi", "Birinchi o'zgarish", "Saqlash kerak", "Qo'shimcha"];
 const WRAP_HEADS = ["eNPS sababi", "Xalaqit beradi", "Xalaqit (boshqa)", "Ushlab turadi", "Ushlab turadi (boshqa)", "Adolatsizlik izohi", "Birinchi o'zgarish", "Saqlash kerak", "Qo'shimcha"];
 const WIDE = { "eNPS sababi": 300, "Xalaqit beradi": 220, "Xalaqit (boshqa)": 220, "Ushlab turadi": 220, "Ushlab turadi (boshqa)": 220, "Adolatsizlik izohi": 260, "Birinchi o'zgarish": 260, "Saqlash kerak": 260, "Qo'shimcha": 260,
@@ -414,7 +414,7 @@ function doPost(e) {
     const dateStr = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd");
     const values = {
       "ID": id, "Sana": Utilities.parseDate(dateStr, tz, "yyyy-MM-dd"), "Davr": d.period, "Kompaniya": d.companyName, "Filial": d.branch,
-      "Yo'nalish": d.area, "Staj": d.tenure, "Rahbar": d.isManager, "eNPS": d.enps, "Toifa": d.category, "eNPS sababi": d.enpsReason,
+      "eNPS": d.enps, "Toifa": d.category, "eNPS sababi": d.enpsReason,
       "Xizmat NPS": d.serviceNps, "1 yildan keyin": d.stay1y, "Ish qidirish": d.jobSearch,
       "Xalaqit beradi": d.blockers, "Xalaqit (boshqa)": d.blockersOther, "Ushlab turadi": d.retainers, "Ushlab turadi (boshqa)": d.retainersOther,
       "Adolatsizlik": d.unfair, "Adolatsizlik izohi": d.unfairText, "Birinchi o'zgarish": d.changeFirst, "Saqlash kerak": d.keep, "Qo'shimcha": d.extra
@@ -483,13 +483,6 @@ function validate_(raw, config) {
 
   d.branch = clean_(raw.branch, 80);
   if (!d.branch || (d.branch !== NO_ANSWER && co.branches.indexOf(d.branch.replace(/^'/, "")) < 0)) return fail("Filial noto'g'ri tanlangan.");
-  const areas = (config.areas && config.areas[cid] && config.areas[cid].length) ? config.areas[cid] : DEFAULTS.areas[cid];
-  d.area = clean_(raw.area, 80);
-  if (!inList_(d.area, areas)) return fail("Yo'nalish noto'g'ri tanlangan.");
-  d.tenure = str_(raw.tenure);
-  if (!inList_(d.tenure, TENURE)) return fail("Ishlash muddatini tanlang.");
-  d.isManager = str_(raw.isManager);
-  if (!inList_(d.isManager, ["Ha", "Yo'q"])) return fail("Rahbarlik lavozimi haqida javobni tanlang.");
 
   d.enps = intIn_(raw.enps, 0, 10);
   if (isNaN(d.enps)) return fail("eNPS bahosi 0 dan 10 gacha butun son bo'lishi kerak.");

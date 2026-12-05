@@ -208,7 +208,6 @@ function buildLikert() {
   });
 }
 function buildStatic() {
-  buildChips("tenureChips", "tenure", TENURE);
   buildNps("enps", "enps");
   buildNps("serviceNps", "serviceNps");
   buildChips("stay1y", "stay1y", STAY);
@@ -254,6 +253,7 @@ function onCompanyChange() {
 function buildAreas(c) {
   const prev = radio("area");
   const box = $("areaChips");
+  if (!box) return;
   box.textContent = "";
   const list = (c && CONFIG.areas[c.id]) || [];
   list.forEach((a) => {
@@ -406,9 +406,6 @@ const VALIDATORS = [
     const e = {};
     if (!d.company) e.company = "Kompaniyani tanlang.";
     if (!d.branch) e.branch = "Filialni tanlang.";
-    if (!d.area) e.area = "Yo'nalishni tanlang.";
-    if (!d.tenure) e.tenure = "Ishlash muddatini tanlang.";
-    if (!d.isManager) e.isManager = "Javobni tanlang.";
     return e;
   },
   function (d) {
@@ -478,8 +475,7 @@ function renderSummary() {
   const lk = (st) => LK_ITEMS.filter((x) => x.step === st).map((x) => [x.text, lkText(d[x.code])]);
   const groups = [
     ["Siz haqingizda", 0, [
-      ["Kompaniya", co ? co.name : ""], ["Filial", d.branch], ["Yo'nalish", d.area],
-      ["Ishlash muddati", d.tenure], ["Rahbarlik lavozimi", d.isManager]]],
+      ["Kompaniya", co ? co.name : ""], ["Filial", d.branch]]],
     ["Asosiy savol", 1, [
       ["Ish joyi sifatida tavsiya (0–10)", d.enps], ["Sababi", d.enpsReason],
       ["Xizmatni tavsiya (0–10)", d.serviceNps], ["1 yildan keyin", d.stay1y], ["Ish qidirish", d.jobSearch]]],
@@ -527,7 +523,7 @@ function buildPayload(d) {
     hp: $("website").value,
     period: CONFIG.period,
     date: toISO(new Date()),
-    company: d.company, branch: d.branch, area: d.area, tenure: d.tenure, isManager: d.isManager,
+    company: d.company, branch: d.branch,
     enps: Number(d.enps), enpsReason: d.enpsReason, serviceNps: Number(d.serviceNps),
     stay1y: d.stay1y, jobSearch: d.jobSearch
   };
