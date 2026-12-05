@@ -643,6 +643,11 @@ table.hm thead th:first-child{text-align:left;font-weight:500}
 .hm-legend p{margin:0 0 8px;font-size:.84rem;line-height:1.4}
 .hm-keys{display:flex;flex-wrap:wrap;gap:6px}
 .hm-note{font-size:.78rem;margin-top:8px}
+.cm-qbox{background:var(--page,#F6F8F7);border-left:4px solid var(--brand,#0F5C5C);border-radius:8px;padding:10px 14px;margin:10px 0 12px}
+.cm-qmain small{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.cm-qmain b{display:block;font-size:.98rem;line-height:1.35;margin-top:2px}
+.cm-who{font-size:.8rem;margin-top:4px}
+.cm-q{font-size:.78rem;color:var(--muted);margin-top:6px}.cm-q span{color:var(--text,#1D2B24);font-weight:600}
 .fl-note{font-size:.8rem;margin:0 0 10px;line-height:1.4}
 .fl{display:flex;flex-direction:column;gap:10px}
 .fl-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:.88rem}
