@@ -96,6 +96,7 @@
     return b;
   }
   function grid() { return h('div', { class: 'charts-grid' }); }
+  HRG.pdfButton = pdfButton; HRG.dashGrid = grid;   // eNPS dashboard (js/enps.js) ham shu PDF tugmasi va setkadan foydalanadi
 
   /* ================= XODIMLAR STATISTIKASI ================= */
   var DF = { filial: '', holat: 'Faol' };

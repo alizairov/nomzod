@@ -30,6 +30,7 @@
   { key: 'dashboard', label: 'Dashboard', icon: 'chart', items: [
     { key: 'stat.emp', label: 'Xodimlar statistikasi', desc: "Xodimlar bo'yicha diagrammalar" },
     { key: 'stat.rek', label: 'Rekruting statistikasi', desc: "Vakansiya va nomzodlar bo'yicha diagrammalar" },
+    { key: 'stat.enps', label: 'eNPS dashboard', desc: "Xodimlar so'rovnomasi natijalari" },
     { key: 'pdf', label: 'PDF yuklab olish', desc: "Statistika va shartnoma ishlarini PDF qilib yuklash" }] },
   { key: 'tizim', label: 'Tizim', icon: 'gear', admin: true, items: [
     { key: 'sys.settings', label: 'Sozlamalar va foydalanuvchilar', desc: "Foydalanuvchi qo'shish, rol berish, parolni tiklash" },
@@ -45,7 +46,7 @@
 // Standart ruxsatlar = huquqlar moduli kiritilishidan oldingi rollar xatti-harakati bilan bir xil
   var DEFAULTS = {
   hr: ['bosh', 'kanban.view', 'kanban.edit', 'kanban.delete', 'vak.view', 'vak.edit', 'task.view', 'task.all', 'task.edit', 'emp.view', 'emp.edit', 'emp.export',
-    'ob.view', 'ob.edit', 'ly.view', 'ly.edit', 'stat.emp', 'stat.rek', 'pdf'],
+    'ob.view', 'ob.edit', 'ly.view', 'ly.edit', 'stat.emp', 'stat.rek', 'stat.enps', 'pdf'],
   rekruter: ['bosh', 'kanban.view', 'kanban.edit', 'vak.view', 'vak.edit', 'task.view', 'task.edit', 'stat.rek', 'pdf']
 };
   HRG.PERMS = { groups: GROUPS, deps: DEPS, defaults: DEFAULTS, labels: { admin: 'Administrator', hr: 'HR mutaxassisi', rekruter: 'Rekruter' } };

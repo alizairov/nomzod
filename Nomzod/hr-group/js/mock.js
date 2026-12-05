@@ -169,7 +169,70 @@
     st.ob = obBuild(T);
     st.ly = lyBuild(T);
     st.huquq = initHuquq();
+    st.enps = enpsBuild(rnd);
     return st;
+  }
+
+
+  /* ---------- eNPS (demo): serverdagi aEnps_ bilan bir xil shakl — ID/Sana yo'q, kichik filial almashtirilgan, izohlar aralash ---------- */
+  var EN_LK = [[3.9, .5], [3.7, .4], [3.4, .5], [3.8, .4], [4.0, .7], [3.5, .8], [3.9, .7], [3.6, .8], [2.4, 1.0], [3.2, .6], [2.9, .8], [4.2, .5], [4.0, .6], [3.9, .6], [3.7, .5],
+    [2.6, 1.0], [2.9, .9], [3.0, .8], [3.3, .8], [3.5, .9], [3.3, .6], [3.8, .9], [3.4, .6], [3.6, .4]];   // [asosiy ball, eNPS bilan bog'liqlik kuchi]
+  var EN_BLK = [['Maosh past', 5], ['Maosh kechikadi', 1], ["Ish yuklamasi ko'p", 3], ['Ish grafigi noqulay', 2], ['Rahbar munosabati', 2], ['Jamoadagi muhit', 1], ["O'sish imkoni yo'q", 4], ["O'qish/trening yo'q", 2], ['Vazifalar noaniq', 1.5], ['Jihoz va sharoit', 2], ["Ma'lumot yetib kelmaydi", 1.5], ['Jarima/mukofot adolatsiz', 2], ['Ortiqcha byurokratiya', 1], ['Boshqa', .5]];
+  var EN_RET = [['Maosh', 3], ['Jamoa', 4], ['Rahbarim', 2], ['Ishning mazmuni', 3], ["O'sish imkoni", 1.5], ['Barqarorlik', 2.5], ['Uyga yaqinligi', 2], ['Qulay grafik', 2], ["Kompaniya obro'si", 1.5], ["Hozircha boshqa variant yo'q", 1.5], ['Boshqa', .3]];
+  var EN_COM = [
+    ['reason', 'Promoter', 'savod', "Jamoamiz juda ahil, rahbarim doim yordam beradi."], ['reason', 'Promoter', 'savod', "O'quvchilar bilan ishlash menga zavq beradi, o'sish imkoniyati ham bor."],
+    ['reason', 'Promoter', 'savod', "Maosh o'z vaqtida beriladi va ishimga hurmat bor."], ['reason', 'Promoter', 'avto', "Instruktorlar jamoasi samimiy, mashinalar yaxshi holatda."],
+    ['reason', 'Passiv', 'savod', "Hammasi yomon emas, lekin maosh bozordagidan biroz past."], ['reason', 'Passiv', 'savod', "Ish yaxshi, ammo rivojlanish uchun trening yetishmaydi."],
+    ['reason', 'Passiv', 'avto', "Grafik ba'zan oxirgi kunda o'zgaradi, shu qiyin."], ['reason', 'Detractor', 'savod', "Maosh mehnatimga mos emas, bonus tizimi tushunarsiz."],
+    ['reason', 'Detractor', 'savod', "Yuklama juda katta, dam olish kunlari ham ishlashga to'g'ri keladi."], ['reason', 'Detractor', 'avto', "Mashinalar tez-tez buziladi, ta'mirlashni uzoq kutamiz."],
+    ['reason', 'Detractor', 'avto', "Rahbariyat fikrimizni eshitmaydi, o'zgarish bo'lmayapti."], ['reason', 'Detractor', 'avto', "Maosh kechikadi, jarimalar adolatsiz."],
+    ['change', 'Detractor', 'savod', "Maosh tizimini shaffof qiling va ish natijasiga bog'lang."], ['change', 'Passiv', 'avto', "Filialda isitish va jihozlarni yangilash kerak."],
+    ['change', 'Passiv', 'savod', "Rahbarlar bilan oyiga bir marta ochiq uchrashuv o'tkazilsa yaxshi bo'lardi."], ['change', 'Detractor', 'avto', "Mashg'ulot grafigini kamida bir hafta oldin e'lon qiling."],
+    ['keep', 'Promoter', 'savod', "Jamoadagi samimiy muhitni saqlab qoling."], ['keep', 'Passiv', 'avto', "Maoshning o'z vaqtida berilishi — eng yaxshi tomoni."],
+    ['keep', 'Promoter', 'savod', "Ustozlar uchun o'tkaziladigan treninglarni to'xtatmang."], ['unfair', 'Detractor', 'avto', "Bir xil ishga turli odamlarga turlicha bonus beriladi."],
+    ['unfair', 'Detractor', 'avto', "Jarima sababi tushuntirilmaydi, faqat maoshdan ushlab qolinadi."], ['extra', 'Passiv', 'savod', "So'rovnoma uchun rahmat, natijalar asosida haqiqatan o'zgarish bo'lsin."],
+    ['extra', 'Promoter', 'savod', "Yangi kelganlar uchun ustoz biriktirish zarur."], ['blockers', 'Detractor', 'savod', "Dars materiallari kech beriladi."], ['retainers', 'Passiv', 'avto', "Bolalarimning maktabiga yaqinligi."]];
+  function enpsBuild(rnd) {
+    var pickW = function (list, skip) {   // [[qiymat, vazn]] dan vazn bo'yicha tanlash
+      var tot = 0, i; list.forEach(function (x) { if (!skip || skip.indexOf(x[0]) < 0) tot += x[1]; });
+      var r = rnd() * tot;
+      for (i = 0; i < list.length; i++) { if (skip && skip.indexOf(list[i][0]) >= 0) continue; r -= list[i][1]; if (r <= 0) return list[i][0]; }
+      return list[0][0];
+    };
+    var ri = function (a, b) { return a + Math.floor(rnd() * (b - a + 1)); };
+    // [davr, kompaniya, Promoter, Passiv, Detractor, filiallar [[nom, soni]]]
+    var SAV = [['Chilonzor filiali', 11], ['Yunusobod filiali', 10], ['Sergeli filiali', 8], ['Minor filiali', 5], ["Aytmaslikni afzal ko'raman", 5], ['Uchtepa filiali', 1]];
+    var AVT = [['Chilonzor filiali', 10], ['Yunusobod filiali', 8], ["Qo'yliq filiali", 6], ['Angren filiali', 3], ["Aytmaslikni afzal ko'raman", 3]];
+    var PLAN = [['2026-Q3', 'savod', 14, 14, 12, SAV], ['2026-Q3', 'avto', 6, 13, 11, AVT], ['2026-Q4', 'savod', 17, 12, 11, SAV], ['2026-Q4', 'avto', 8, 13, 9, AVT]];
+    var STAY = { Promoter: [['Albatta', .6], ['Ehtimol ha', .35], ['Bilmayman', .05]], Passiv: [['Albatta', .2], ['Ehtimol ha', .4], ['Bilmayman', .3], ["Ehtimol yo'q", .1]], Detractor: [['Ehtimol ha', .1], ['Bilmayman', .25], ["Ehtimol yo'q", .35], ["Yo'q", .3]] };
+    var JOB = { Promoter: [["Yo'q", .85], ["Ba'zan o'ylayman", .15]], Passiv: [["Yo'q", .55], ["Ba'zan o'ylayman", .35], ['Faol qidiryapman', .1]], Detractor: [["Yo'q", .2], ["Ba'zan o'ylayman", .45], ['Faol qidiryapman', .35]] };
+    var UNF = function (cat) { var p = { Promoter: .01, Passiv: .08, Detractor: .3 }[cat]; var r = rnd(); return r < p ? 'Ha' : (r < p + .05 ? 'Aytishni xohlamayman' : "Yo'q"); };
+    var rows = [];
+    PLAN.forEach(function (pl) {
+      var cats = []; ['Promoter', 'Passiv', 'Detractor'].forEach(function (c, k) { for (var i = 0; i < pl[2 + k]; i++) cats.push(c); });
+      var br = []; pl[5].forEach(function (b) { for (var i = 0; i < b[1]; i++) br.push(b[0]); });
+      cats.sort(function () { return rnd() - .5; }); br.sort(function () { return rnd() - .5; });
+      cats.forEach(function (cat, idx) {
+        var enps = cat === 'Promoter' ? (rnd() < .55 ? 9 : 10) : cat === 'Passiv' ? (rnd() < .5 ? 7 : 8) : pickW([[2, .5], [3, 1], [4, 1.5], [5, 2.5], [6, 3]]);
+        var snps = cat === 'Promoter' ? ri(8, 10) : cat === 'Passiv' ? ri(6, 9) : ri(3, 8);
+        var eff = cat === 'Promoter' ? .6 : cat === 'Detractor' ? -.9 : 0, off = (pl[1] === 'avto' ? -.25 : 0) + (pl[0] === '2026-Q3' ? -.15 : 0);
+        var likert = EN_LK.map(function (b) {
+          if (rnd() < .05) return null;
+          return Math.max(1, Math.min(5, Math.round(b[0] + eff * b[1] + off + (rnd() - .5) * 1.5)));
+        });
+        var blockers = [], retainers = [], k, nb;
+        if (cat === 'Promoter' && rnd() < .35) blockers = ['Hech narsa xalaqit bermaydi'];
+        else { nb = cat === 'Promoter' ? ri(0, 2) : cat === 'Passiv' ? ri(1, 3) : ri(2, 4); for (k = 0; k < nb; k++) blockers.push(pickW(EN_BLK, blockers)); }
+        var nr = ri(1, 3); for (k = 0; k < nr; k++) retainers.push(pickW(EN_RET, retainers));
+        rows.push({ davr: pl[0], kompaniya: pl[1], filial: br[idx], enps: enps, xizmatNps: rnd() < .04 ? null : snps, stay: pickW(STAY[cat]), job: pickW(JOB[cat]), likert: likert, blockers: blockers, retainers: retainers, unfair: UNF(cat) });
+      });
+    });
+    var cnt = {}; rows.forEach(function (r) { var k = r.davr + '|' + r.kompaniya + '|' + r.filial; cnt[k] = (cnt[k] || 0) + 1; });
+    rows.forEach(function (r) { if (cnt[r.davr + '|' + r.kompaniya + '|' + r.filial] < 5) r.filial = 'Boshqa filiallar (<5)'; });
+    rows.sort(function () { return rnd() - .5; });
+    var comments = EN_COM.map(function (c, i) { return { davr: i % 5 === 4 ? '2026-Q3' : '2026-Q4', kompaniya: c[2], toifa: c[1], turi: c[0], matn: c[3] }; });
+    comments.sort(function () { return rnd() - .5; });
+    return { rows: rows, comments: comments, ready: true };
   }
 
   /* ---------- Amallar ---------- */
@@ -177,6 +240,7 @@
   // Har bir amal uchun ruxsat (serverdagi ACTIONS.perm bilan bir xil). null — har qanday kirgan foydalanuvchi.
   var PERM = { login: null, logout: null, me: null, bootstrap: null, sync: null, 'candidates.list': ['kanban.view', 'stat.rek'], 'candidates.save': 'kanban.edit', 'candidates.move': 'kanban.edit', 'candidates.addNote': 'kanban.edit', 'candidates.history': 'kanban.view', 'candidates.events': ['kanban.view', 'stat.rek'], 'candidates.archive': 'kanban.edit', 'candidates.delete': 'kanban.delete',
     'vacancies.list': ['vak.view', 'stat.rek', 'kanban.view'], 'vacancies.update': 'vak.edit', 'employees.list': ['emp.view', 'stat.emp'], 'employees.updateStatus': 'emp.edit',
+    'enps.get': 'stat.enps',
     'tasks.list': 'task.view', 'tasks.save': 'task.edit', 'tasks.move': 'task.edit', 'tasks.delete': 'task.edit',
     'users.list': 'sys.settings', 'users.add': 'sys.settings', 'users.resetPassword': 'sys.settings', 'users.update': 'sys.settings', 'journal.list': 'sys.journal',
     'huquq.get': 'sys.huquq', 'huquq.save': 'sys.huquq', 'huquq.reset': 'sys.huquq', 'huquq.addProfile': 'sys.huquq', 'huquq.renameProfile': 'sys.huquq', 'huquq.deleteProfile': 'sys.huquq',
@@ -254,6 +318,7 @@
       if (can(u, ['vak.view', 'stat.rek', 'kanban.view'])) o.vacancies = H['vacancies.list'](u);
       if (can(u, 'task.view')) o.tasks = H['tasks.list'](u);
       if (can(u, ['emp.view', 'stat.emp'])) o.employees = H['employees.list'](u);
+      if (can(u, 'stat.enps')) o.enps = clone(S.enps);
       if (can(u, 'ob.view')) { var ob = S.ob; o.obTemplates = clone(ob.tpls); o.obTplTasks = clone(ob.tpltasks); o.obPlans = clone(ob.plans); o.obTasks = clone(ob.tasks); o.obTests = clone(ob.tests); o.obFeedback = clone(ob.fb); }
       if (can(u, 'ly.view')) { o.loyiha = clone(S.ly.items); o.loyihaSet = [{ key: 'boshlanish', qiymat: S.ly.boshlanish }]; }
       return o;
@@ -338,6 +403,7 @@
       logA(u, 'vacancies.update', v.id); return vacOut(v);
     },
     'employees.list': function () { return clone(S.emps); },
+    'enps.get': function () { return clone(S.enps); },
     'employees.updateStatus': function (u, p) {
       var e = S.emps.filter(function (x) { return x.key === p.key; })[0]; if (!e) fail('NOT_FOUND', 'Xodim topilmadi.');
       if (EMP_ST.indexOf(p.ish_holati) < 0) fail('BAD_REQUEST', "Ish holati noto'g'ri.");

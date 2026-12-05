@@ -147,3 +147,6 @@ Dashboard sahifalarida (va «Shartnoma ishlari»da) «PDF yuklab olish» (A4, ik
 - Onboarding: test vaqt hisobi CacheService'da (maks. 6 soat); xodim havolasida IP bo'yicha cheklov yo'q (Apps Script IP bermaydi), cheklov havola tokeni bo'yicha.
 - Katta jadvallarda (minglab qator) har so'rov butun varaqni o'qiydi; hozirgi hajm uchun yetarli.
 - «Yopish muddati» faqat platforma orqali yopilgan so'rovlar uchun hisoblanadi (Vakansiya tarixi).
+
+## eNPS dashboard (xodimlar fikri)
+Dashboard > «eNPS (xodimlar fikri)» (`stat.enps`, standart: admin va HR). Manba — Xodimlar jadvalidagi «eNPS» varag'i (nomzod.uz/enps/ formasi yozadi); jadval faqat o'qiladi. Anonimlik serverda (`aEnps_` / `enpsBuild_`): brauzerga ID va Sana yuborilmaydi, ochiq matnlar qatorlardan ajratilib aralashtiriladi, (davr+kompaniya+filial) < 5 bo'lsa filial «Boshqa filiallar (<5)» bilan almashtiriladi. Kesh 2 daqiqa, «Yangilash» uni chetlab o'tadi. Frontend: `js/enps.js`. HRGroup.gs o'zgargani uchun Apps Script'ni yangi versiya bilan qayta deploy qiling.

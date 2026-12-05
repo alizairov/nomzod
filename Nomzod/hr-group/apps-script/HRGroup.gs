@@ -112,6 +112,7 @@ var ACTIONS = {
   'vacancies.update': { perm: 'vak.edit', write: true, fn: aVacUpdate_ },
   'employees.list': { perm: ['emp.view', 'stat.emp'], fn: aEmpList_ },
   'employees.updateStatus': { perm: 'emp.edit', write: true, fn: aEmpStatus_ },
+  'enps.get': { perm: ['stat.enps'], fn: aEnps_ },
   'tasks.list': { perm: 'task.view', fn: aTaskList_ },
   'tasks.save': { perm: 'task.edit', write: true, fn: aTaskSave_ },
   'tasks.move': { perm: 'task.edit', write: true, fn: aTaskMove_ },
@@ -569,6 +570,7 @@ function aSync_(user, req) {
   if (can_(user, ['vak.view', 'stat.rek', 'kanban.view'])) out.vacancies = aVacList_();
   if (can_(user, 'task.view')) out.tasks = aTaskList_(user);
   if (can_(user, ['emp.view', 'stat.emp'])) out.employees = aEmpList_();
+  if (can_(user, ['stat.enps'])) out.enps = aEnps_();   // eNPS dashboard (anonimlashtirilgan)
   if (can_(user, 'ob.view')) {
     var ob = aObAll_();   // Onboarding
     Object.keys(ob).forEach(function (k) { out[k] = ob[k]; });
@@ -933,6 +935,89 @@ function aEmpStatus_(user, req) {
   return res;
 }
 
+// ---------- eNPS dashboard (xodimlar so'rovnomasi, ANONIM) ----------
+// Manba: Xodimlar jadvalidagi "eNPS" varag'i (javoblarni nomzod.uz/enps/ formasi yozadi). Faqat O'QILADI.
+// ANONIMLIK shu yerda, serverda ta'minlanadi: brauzerga ID va Sana HECH QACHON yuborilmaydi; ochiq matnlar qatorlardan ajratilib aralashtiriladi;
+// (davr + kompaniya + filial) bo'yicha javoblar 5 tadan kam bo'lsa, filial "Boshqa filiallar (<5)" bilan almashtiriladi.
+var SHEET_ENPS = 'eNPS';
+var ENPS_MIN_GROUP = 5;
+var ENPS_OTHER_BRANCH = 'Boshqa filiallar (<5)';
+var ENPS_NO_ANSWER = "Aytmaslikni afzal ko'raman";
+// 24 ta bayonot: jadval sarlavhalari (tartib dashboarddagi bilan bir xil: js/enps.js STMT)
+var ENPS_LIKERT = ['Vazifalar aniq', 'Jihoz/resurs', 'Ish yuklamasi', 'Grafik', 'Rahbar: hurmat', 'Rahbar: fikr', 'Rahbar: ochiqlik', 'Rahbar: adolat',
+  'Maosh mosligi', "Maosh o'z vaqtida", 'Bonus/jarima', 'Hamkorlik', 'Jamoa muhiti', 'Psix. xavfsizlik', "Bo'limlararo", "O'sish", 'Rivojlanish',
+  "E'tirof", 'Fikr tinglanadi', 'Rahbariyatga ishonch', "Ma'lumot", 'Faxr', 'Muvozanat', 'Sharoit'];
+// Ochiq matn ustunlari: [sarlavha, turi]
+var ENPS_TEXTS = [['eNPS sababi', 'reason'], ["Xalaqit (boshqa)", 'blockers'], ["Ushlab turadi (boshqa)", 'retainers'], ['Adolatsizlik izohi', 'unfair'],
+  ["Birinchi o'zgarish", 'change'], ['Saqlash kerak', 'keep'], ["Qo'shimcha", 'extra']];
+function enpsNormH_(s) { return String(s == null ? '' : s).replace(/[ʻʼ`´’‘]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase(); }
+function enpsNum_(v, lo, hi) {
+  var t = String(v == null ? '' : v).trim().replace(',', '.');
+  if (t === '') return null;
+  var n = Number(t);
+  if (!isFinite(n) || n < lo || n > hi) return null;
+  return n;
+}
+function enpsList_(v) { return String(v == null ? '' : v).split(',').map(function (x) { return x.trim(); }).filter(function (x) { return x; }); }
+function enpsCat_(n) { return n >= 9 ? 'Promoter' : n >= 7 ? 'Passiv' : 'Detractor'; }
+function enpsShuffle_(a) {
+  for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
+}
+// Xom jadval qiymatlari ({head, vals}) -> {rows, comments, ready}. Sof funksiya (testlash oson).
+function enpsBuild_(head, vals) {
+  var H = {};
+  (head || []).forEach(function (h, i) { var k = enpsNormH_(h); if (k && !(k in H)) H[k] = i; });
+  var col = function (name) { var i = H[enpsNormH_(name)]; return i === undefined ? -1 : i; };
+  var C = {
+    davr: col('Davr'), kom: col('Kompaniya'), fil: col('Filial'), enps: col('eNPS'), toifa: col('Toifa'), snps: col('Xizmat NPS'),
+    stay: col('1 yildan keyin'), job: col('Ish qidirish'), block: col('Xalaqit beradi'), ret: col('Ushlab turadi'), unf: col('Adolatsizlik')
+  };
+  var lk = ENPS_LIKERT.map(col), tx = ENPS_TEXTS.map(function (t) { return col(t[0]); });
+  var get = function (row, i) { return i < 0 ? '' : row[i]; };
+  var rows = [], comments = [], texts = [];
+  (vals || []).forEach(function (row) {
+    var enps = enpsNum_(get(row, C.enps), 0, 10), kom = coKey_(plain_(get(row, C.kom)))[0];
+    if (enps === null || !kom) return;            // eNPS bahosi yoki kompaniyasi yo'q qator hisobga olinmaydi
+    var davr = plain_(get(row, C.davr)), fil = plain_(get(row, C.fil)) || ENPS_NO_ANSWER;
+    var toifa = String(plain_(get(row, C.toifa)));
+    if (['Promoter', 'Passiv', 'Detractor'].indexOf(toifa) < 0) toifa = enpsCat_(enps);
+    var snps = enpsNum_(get(row, C.snps), 0, 10);
+    rows.push({
+      davr: davr, kompaniya: kom, filial: fil, enps: enps, xizmatNps: snps,
+      stay: plain_(get(row, C.stay)), job: plain_(get(row, C.job)),
+      likert: lk.map(function (i) { return enpsNum_(get(row, i), 1, 5); }),   // 1-5 yoki null (NA / bo'sh)
+      blockers: enpsList_(get(row, C.block)), retainers: enpsList_(get(row, C.ret)), unfair: plain_(get(row, C.unf))
+    });
+    ENPS_TEXTS.forEach(function (t, k) {
+      var m = plain_(get(row, tx[k]));
+      if (m) texts.push({ davr: davr, kompaniya: kom, toifa: toifa, turi: t[1], matn: m.slice(0, 1500) });
+    });
+  });
+  // Kichik guruh qoidasi: (davr + kompaniya + filial) < 5 bo'lsa filial almashtiriladi
+  var cnt = {};
+  rows.forEach(function (r) { var k = r.davr + '|' + r.kompaniya + '|' + r.filial; cnt[k] = (cnt[k] || 0) + 1; });
+  rows.forEach(function (r) { if (cnt[r.davr + '|' + r.kompaniya + '|' + r.filial] < ENPS_MIN_GROUP) r.filial = ENPS_OTHER_BRANCH; });
+  // Qatorlar va izohlar aralashtiriladi: jadvaldagi tartib (= topshirish vaqti) yo'qoladi
+  enpsShuffle_(rows);
+  comments = enpsShuffle_(texts);
+  return { rows: rows, comments: comments, ready: true };
+}
+function aEnps_() {
+  if (MEMO.enps) return MEMO.enps;
+  var got = MEMO.force ? null : cgetObj_('x_enps');   // keshda faqat anonimlashtirilgan natija turadi (ID/Sana hech qachon)
+  if (!got) {
+    var sh = xodimSs_().getSheetByName(SHEET_ENPS);
+    if (!sh) return { rows: [], comments: [], ready: false };
+    var last = sh.getLastRow();
+    got = last < 2 ? { rows: [], comments: [], ready: true } :
+      enpsBuild_(sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String), packVals_(sh.getRange(2, 1, last - 1, sh.getLastColumn()).getValues()));
+    cputObj_('x_enps', got, EXT_TTL);
+  }
+  MEMO.enps = got;
+  return got;
+}
+
 // ---------- Vazifalar ----------
 function taskOut_(r) {
   return {
@@ -1037,6 +1122,7 @@ var PERM_GROUPS = [
   { key: 'dashboard', label: 'Dashboard', icon: 'chart', items: [
     { key: 'stat.emp', label: 'Xodimlar statistikasi', desc: "Xodimlar bo'yicha diagrammalar" },
     { key: 'stat.rek', label: 'Rekruting statistikasi', desc: "Vakansiya va nomzodlar bo'yicha diagrammalar" },
+    { key: 'stat.enps', label: 'eNPS dashboard', desc: "Xodimlar so'rovnomasi natijalari" },
     { key: 'pdf', label: 'PDF yuklab olish', desc: "Statistika va shartnoma ishlarini PDF qilib yuklash" }] },
   { key: 'tizim', label: 'Tizim', icon: 'gear', admin: true, items: [
     { key: 'sys.settings', label: 'Sozlamalar va foydalanuvchilar', desc: "Foydalanuvchi qo'shish, rol berish, parolni tiklash" },
@@ -1052,7 +1138,7 @@ var PERM_DEPS = {
 // Standart ruxsatlar = huquqlar moduli kiritilishidan oldingi rollar xatti-harakati bilan bir xil
 var PERM_DEFAULTS = {
   hr: ['bosh', 'kanban.view', 'kanban.edit', 'kanban.delete', 'vak.view', 'vak.edit', 'task.view', 'task.all', 'task.edit', 'emp.view', 'emp.edit', 'emp.export',
-    'ob.view', 'ob.edit', 'ly.view', 'ly.edit', 'stat.emp', 'stat.rek', 'pdf'],
+    'ob.view', 'ob.edit', 'ly.view', 'ly.edit', 'stat.emp', 'stat.rek', 'stat.enps', 'pdf'],
   rekruter: ['bosh', 'kanban.view', 'kanban.edit', 'vak.view', 'vak.edit', 'task.view', 'task.edit', 'stat.rek', 'pdf']
 };
 function permKeys_(withSys) {

@@ -7,7 +7,7 @@
   var LY_NAMES = ['loyiha', 'loyihaSet'];   // Shartnoma ishlari (faqat admin/hr uchun serverdan keladi)
   var NAMES = ['candidates', 'events', 'vacancies', 'tasks', 'employees'].concat(OB_NAMES, LY_NAMES);
   var PFX = HRG.demo ? 'd_' : '';
-  var S = { lists: {}, boot: null, loaded: false, lastSync: 0, serverTime: '', status: 'idle', pending: 0, seq: 0, resync: false };
+  var S = { lists: {}, enps: null, boot: null, loaded: false, lastSync: 0, serverTime: '', status: 'idle', pending: 0, seq: 0, resync: false };
   NAMES.forEach(function (n) { S.lists[n] = []; });
   var readyRes, ready = newReady();
   function newReady() { return new Promise(function (r) { readyRes = r; }); }
@@ -26,7 +26,7 @@
         v: 1, login: u.login, tag: tag(), t: S.lastSync, boot: S.boot,
         candidates: S.lists.candidates, events: S.lists.events.filter(function (e) { return !e._tmp; }),
         vacancies: S.lists.vacancies, tasks: S.lists.tasks, employees: S.lists.employees,
-        ob: OB_NAMES.map(function (n) { return S.lists[n]; }), ly: LY_NAMES.map(function (n) { return S.lists[n]; })
+        ob: OB_NAMES.map(function (n) { return S.lists[n]; }), ly: LY_NAMES.map(function (n) { return S.lists[n]; }), enps: S.enps
       }));
       HRG.store.set(PFX + 'snap_user', u.login);
     } catch (e) { try { HRG.store.del(snapKey(u.login)); } catch (x) { } }
@@ -61,8 +61,10 @@
     if (o && typeof o === 'object') return '{' + Object.keys(o).sort().map(function (k) { return JSON.stringify(k) + ':' + stable(o[k]); }).join(',') + '}';
     return JSON.stringify(o === undefined ? null : o);
   }
-  function sigOf(boot, lists) {
-    return stable([boot, lists.candidates, (lists.events || []).filter(function (e) { return !e._tmp; }), lists.vacancies, lists.tasks, lists.employees || []].concat(OB_NAMES.concat(LY_NAMES).map(function (n) { return lists[n] || []; })));
+  // eNPS izohlari serverda har keshda qayta aralashtiriladi: imzoga faqat qatorlar va izohlar soni kiradi (tartib o'zgarishi qayta chizishga sabab bo'lmasin)
+  function enpsSig(e) { return e ? { r: e.rows || [], n: (e.comments || []).length, ok: !!e.ready } : null; }
+  function sigOf(boot, lists, enps) {
+    return stable([boot, enpsSig(enps), lists.candidates, (lists.events || []).filter(function (e) { return !e._tmp; }), lists.vacancies, lists.tasks, lists.employees || []].concat(OB_NAMES.concat(LY_NAMES).map(function (n) { return lists[n] || []; })));
   }
   // Profil nomlari (HRG.ROLES) va ruxsatlar imzosi: o'zgarsa menyu qayta quriladi
   function accessSig(b) { return b ? JSON.stringify([b.perms || [], b.profiles || []]) : ''; }
@@ -78,6 +80,7 @@
     replaceIn(S.lists.candidates, d.candidates || []); replaceIn(S.lists.events, d.events || []); replaceIn(S.lists.vacancies, d.vacancies || []);
     replaceIn(S.lists.tasks, d.tasks || []); replaceIn(S.lists.employees, d.employees || []);
     OB_NAMES.concat(LY_NAMES).forEach(function (n) { replaceIn(S.lists[n], d[n] || []); });
+    S.enps = d.enps || null;
     S.serverTime = d.serverTime || '';
     S.loaded = true; readyRes();
     return !!(prevRole && HRG.session.user && (prevRole !== HRG.session.user.rol || (prevSig && prevSig !== accessSig(S.boot))));
@@ -86,6 +89,7 @@
   HRG.data = {
     ready: function () { return ready; },
     loaded: function () { return S.loaded; },
+    enps: function () { return S.enps || { rows: [], comments: [], ready: false }; },   // eNPS dashboard (anonim, serverda tayyorlangan)
     list: function (name) { return S.lists[name] || []; },           // sinxron: ombordagi asosiy massiv (joyida o'zgartiriladi)
     get: function (name, force) {
       if (force) return HRG.sync({ force: true }).then(function () { return S.lists[name]; });
@@ -143,12 +147,13 @@
     replaceIn(S.lists.tasks, snap.tasks || []); replaceIn(S.lists.employees, snap.employees || []);
     OB_NAMES.forEach(function (n, i) { replaceIn(S.lists[n], (snap.ob && snap.ob[i]) || []); });
     LY_NAMES.forEach(function (n, i) { replaceIn(S.lists[n], (snap.ly && snap.ly[i]) || []); });
+    S.enps = snap.enps || null;
     S.lastSync = snap.t || 0; S.loaded = true; readyRes();
   };
   HRG.data.apply = function (d) { var r = applyData(d); S.lastSync = Date.now(); saveNow(); setStatus('ok'); return r; };
   HRG.data.reset = function () {
     NAMES.forEach(function (n) { S.lists[n].length = 0; });
-    S.boot = null; HRG.state.boot = null; S.loaded = false; S.lastSync = 0; S.pending = 0; S.resync = false; S.status = 'idle';
+    S.enps = null; S.boot = null; HRG.state.boot = null; S.loaded = false; S.lastSync = 0; S.pending = 0; S.resync = false; S.status = 'idle';
     ready = newReady(); HRG.snapshot.clear();
   };
 
@@ -183,7 +188,7 @@
     if (S.pending > 0 || S.seq !== startSeq) {            // sinxronlash paytida yozuv bo'lgan: eski ma'lumot yangisini bosib ketmasin
       setStatus('ok'); clearTimeout(retryT); retryT = setTimeout(function () { HRG.sync().catch(noop); }, 4000); return false;
     }
-    var same = S.loaded && sigOf(S.boot, S.lists) === sigOf(d.bootstrap, d);
+    var same = S.loaded && sigOf(S.boot, S.lists, S.enps) === sigOf(d.bootstrap, d, d.enps);
     S.lastSync = Date.now();
     if (same) { S.serverTime = d.serverTime || ''; saveSoon(); setStatus('ok'); return false; }
     var roleChanged = applyData(d); saveSoon(); setStatus('ok');
