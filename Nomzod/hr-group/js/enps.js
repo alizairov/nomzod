@@ -457,12 +457,24 @@
     add('Asosiy omillar (ustuvorlik matritsasi)', kdBody, { wide: true, sub: kdSub });
 
     /* 10–11. Xalaqit beradigan va ushlab turadigan omillar */
-    var multi = function (key, none) { var m = {}; sel.forEach(function (r) { r[key].forEach(function (v) { if (v !== none) m[v] = (m[v] || 0) + 1; }); }); return Object.keys(m).map(function (k) { return { label: k, value: m[k] }; }); };
-    var blk = h('div', null, C.bars(multi('blockers', NONE_BLOCK).map(function (x) { x.color = '#D9703A'; return x; }), { total: n }));
+    var multi = function (key, none) { var m = {}; sel.forEach(function (r) { r[key].forEach(function (v) { if (v !== none) m[v] = (m[v] || 0) + 1; }); }); return Object.keys(m).map(function (k) { return { label: k, value: m[k] }; }).sort(function (a, b) { return b.value - a.value; }); };
+    var factorList = function (items, color) {
+      var box = h('div', { class: 'fl' });
+      if (!items.length) { box.appendChild(h('p', { class: 'muted', text: "Hech kim tanlamagan." })); return box; }
+      items.forEach(function (x) {
+        var p = n ? Math.round(x.value / n * 100) : 0;
+        box.appendChild(h('div', { class: 'fl-row' },
+          h('div', { class: 'fl-top' }, h('span', { class: 'fl-lab', text: x.label }), h('span', { class: 'fl-num' }, h('b', { text: p + '%' }), h('small', { text: ' · ' + x.value + ' kishi' }))),
+          h('div', { class: 'fl-bar' }, h('i', { style: { width: p + '%', background: x.color || color } }))));
+      });
+      return box;
+    };
+    var flNote = n + " xodimdan necha foizi shu variantni tanlagan. Har bir xodim 3 tagacha variant tanlay olgani uchun foizlar yig'indisi 100% dan oshishi mumkin.";
+    var blk = h('div', null, h('p', { class: 'fl-note muted', text: flNote }), factorList(multi('blockers', NONE_BLOCK), '#D9703A'));
     var none = sel.filter(function (r) { return r.blockers.indexOf(NONE_BLOCK) >= 0; }).length;
-    if (none) blk.appendChild(h('div', { class: 'bars-none' }, C.bars([{ label: NONE_BLOCK, value: none, color: COL.green }], { total: n })));
-    add('Xalaqit beradigan omillar', blk, { sub: 'Bir nechta variant tanlangan · % — barcha javob beruvchilardan' });
-    add('Ushlab turadigan omillar', C.bars(multi('retainers', '').map(function (x) { x.color = '#1F7A63'; return x; }), { total: n }), { sub: 'Xodimni ishda nima ushlab turadi · % — barcha javob beruvchilardan' });
+    if (none) blk.appendChild(h('div', { class: 'fl-none' }, factorList([{ label: NONE_BLOCK, value: none, color: COL.green }])));
+    add('Ishga nima xalaqit beryapti?', blk, { sub: "Eng ko'p tanlangan muammolar tepada" });
+    add('Xodimlarni nima ushlab turibdi?', h('div', null, h('p', { class: 'fl-note muted', text: flNote }), factorList(multi('retainers', ''), '#1F7A63')), { sub: "Xodimlar kompaniyada qolishining asosiy sabablari" });
 
     /* 12. Ketish xavfi */
     var cnt = function (key, list) { return list.map(function (v) { return sel.filter(function (r) { return r[key] === v; }).length; }); };
