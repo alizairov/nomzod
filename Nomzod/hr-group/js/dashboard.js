@@ -106,12 +106,69 @@
   function mean(a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : null; }
   function tenure(e) { return HRG.monthsBetween(e.kirgan, e.ish_holati === 'Ishdan ketgan' && e.ketgan_sana ? e.ketgan_sana : null); }
 
-  function empDash(emps, content) {
+  /* ---- Cross-filter: istalgan qator / ustun / donut bo'lagi bosilsa, qolgan hamma ko'rsatkichlar shu tanlovga moslashadi.
+     Har bir grafik o'z tanlovini hisobga olmaydi (variantlari ko'rinib turadi, tanlangani ajralib turadi), qolgan tanlovlarni hisobga oladi. */
+  var XF = {};   // { o'lcham_id: kalit }
+  var N = C.norm;
+  function coKey(e) { return e.companies.length > 1 ? 'both' : e.companies[0]; }
+  function talimShakli(e) { var m = /,\s*([^,]+)$/.exec(e.talaba || ''); return m ? m[1].trim().replace(/^./, function (c) { return c.toUpperCase(); }) : 'Noma\'lum'; }
+  function ageG(e) { if (!e.tugilgan) return null; var a = HRG.age(e.tugilgan); for (var i = 0; i < AGE_G.length; i++) if (a >= AGE_G[i][1] && a <= AGE_G[i][2]) return AGE_G[i][0]; return null; }
+  function tenG(e) { if (!e.kirgan) return null; var m = tenure(e); for (var i = 0; i < TEN_G.length; i++) if (m >= TEN_G[i][1] && m <= TEN_G[i][2]) return TEN_G[i][0]; return null; }
+  var DIMS = {
+    kompaniya: { t: 'Kompaniya', v: coKey, lab: function (k) { return { savod: 'Savod', avto: 'Avto Akbar', both: 'Ikkalasida' }[k] || k; } },
+    filial: { t: 'Filial', v: function (e) { return e.filial; } },
+    bolim: { t: "Bo'lim", v: function (e) { return N(e.bolim); } },
+    lavozim: { t: 'Lavozim', v: function (e) { return N(e.lavozim); } },
+    jins: { t: 'Jins', v: function (e) { return e.jins; } },
+    yosh: { t: 'Yosh', v: ageG },
+    staj: { t: 'Staj', v: tenG },
+    oilaviy: { t: 'Oilaviy holat', v: function (e) { return e.oilaviy; } },
+    farzand: { t: 'Farzandlar', v: function (e) { return e.farzand == null || e.farzand === '' ? null : (e.farzand >= 4 ? '4+' : String(e.farzand)); } },
+    tuman: { t: 'Tuman', v: function (e) { return N((e.tuman || '').split(' — ')[0]); } },
+    talaba: { t: 'Talaba', v: function (e) { return e.talaba_ha ? 'Talaba' : 'Talaba emas'; } },
+    talim: { t: "Ta'lim shakli", v: function (e) { return e.talaba_ha ? talimShakli(e) : null; } },
+    grafik: { t: 'Ish grafigi', v: function (e) { return /smena/i.test(e.vaqt || '') ? 'Smenali' : 'Standart'; } },
+    kunlar: { t: 'Ish kunlari', v: function (e) { return e.kunlar_soni ? String(e.kunlar_soni) : null; }, lab: function (k) { return k + ' kun'; } },
+    qabul: { t: 'Qabul oyi', v: function (e) { return e.kirgan ? e.kirgan.slice(0, 7) : null; }, lab: function (k) { return HRG.MONTHS[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4); } }
+  };
+  // except: shu o'lchamdan tashqari barcha tanlovlar qo'llanadi
+  function xf(list, except) {
+    var ks = Object.keys(XF).filter(function (d) { return d !== except && DIMS[d]; });
+    if (!ks.length) return list;
+    return list.filter(function (e) { for (var i = 0; i < ks.length; i++) if (String(DIMS[ks[i]].v(e)) !== String(XF[ks[i]])) return false; return true; });
+  }
+  var xfLabels = {};   // tanlangan kalitning ko'rinadigan nomi (chiplar uchun)
+  function xfText() { return Object.keys(XF).map(function (d) { return DIMS[d].t + ': ' + (xfLabels[d] || (DIMS[d].lab ? DIMS[d].lab(XF[d]) : XF[d])); }).join(' · '); }
+
+  function empDash(emps, content, repaint) {
     var T = HRG.today(), yearAgo = HRG.addDays(T, -365);
-    var base = emps.filter(function (e) { return HRG.coOk(e.companies) && (!DF.filial || e.filial === DF.filial); });
-    var set = base.filter(function (e) { return !DF.holat || e.ish_holati === DF.holat; });
+    var base0 = emps.filter(function (e) { return HRG.coOk(e.companies) && (!DF.filial || e.filial === DF.filial); });
+    var set0 = base0.filter(function (e) { return !DF.holat || e.ish_holati === DF.holat; });
+    var base = xf(base0), set = xf(set0);
+    function toggle(d, label) { return function (k) { if (String(XF[d]) === String(k)) { delete XF[d]; delete xfLabels[d]; } else { XF[d] = k; xfLabels[d] = label ? label(k) : null; } repaint(); }; }
+    // o: grafik variantlari; d — o'lcham; items ichidan nomini topish uchun
+    function po(d, items, o) {
+      o = o || {}; o.active = XF[d] != null ? XF[d] : null;
+      o.onPick = toggle(d, function (k) { var f = (items || []).filter(function (x) { return String(x.key) === String(k); })[0]; return f ? f.label : null; });
+      return o;
+    }
+    // chiplar paneli
+    var ks = Object.keys(XF);
+    var chipsBar = h('div', { class: 'xf-bar' + (ks.length ? '' : ' empty') });
+    if (ks.length) {
+      chipsBar.appendChild(h('span', { class: 'xf-t', text: 'Tanlangan:' }));
+      ks.forEach(function (d) {
+        var b = h('button', { type: 'button', class: 'xf-chip', title: 'Olib tashlash', onclick: function () { delete XF[d]; delete xfLabels[d]; repaint(); } },
+          h('span', { text: DIMS[d].t + ': ' }), h('b', { text: xfLabels[d] || (DIMS[d].lab ? DIMS[d].lab(XF[d]) : XF[d]) }), h('i', { text: '×', 'aria-hidden': 'true' }));
+        chipsBar.appendChild(b);
+      });
+      chipsBar.appendChild(HRG.btn('Hammasini tozalash', 'ghost sm', function () { XF = {}; xfLabels = {}; repaint(); }));
+    } else chipsBar.appendChild(h('span', { class: 'muted', text: "Maslahat: istalgan qator, ustun yoki diagramma bo'lagini bosing — qolgan ko'rsatkichlar shu tanlovga moslashadi. Qayta bossangiz bekor bo'ladi." }));
+    content.appendChild(chipsBar);
+
     var kp = h('div', { class: 'kpis' }), g = grid();
-    var only = function (k) { return set.filter(function (e) { return e.companies.length === 1 && e.companies[0] === k; }).length; }, both = set.filter(function (e) { return e.companies.length > 1; }).length;
+    var only = function (k, L) { L = L || set; return L.filter(function (e) { return e.companies.length === 1 && e.companies[0] === k; }).length; };
+    var both = set.filter(function (e) { return e.companies.length > 1; }).length;
     var ages = set.filter(function (e) { return e.tugilgan; }).map(function (e) { return HRG.age(e.tugilgan); }), tens = set.filter(function (e) { return e.kirgan; }).map(tenure);
     var stud = set.filter(function (e) { return e.talaba_ha; }).length;
     var hired = base.filter(function (e) { return e.kirgan && e.kirgan.slice(0, 7) === T.slice(0, 7); }).length;
@@ -119,7 +176,7 @@
     var endHC = base.filter(function (e) { return e.ish_holati !== 'Ishdan ketgan'; }).length;
     var startHC = base.filter(function (e) { return e.kirgan && e.kirgan <= yearAgo && (e.ish_holati !== 'Ishdan ketgan' || !e.ketgan_sana || e.ketgan_sana > yearAgo); }).length;
     var avgHC = (startHC + endHC) / 2, turn = avgHC ? Math.round(left12 / avgHC * 1000) / 10 : null;
-    kp.appendChild(C.kpi('Jami xodim', String(set.length), DF.holat ? 'holat: ' + DF.holat : 'barcha holatlar'));
+    kp.appendChild(C.kpi('Jami xodim', String(set.length), ks.length ? 'tanlov bo\'yicha · jami ' + set0.length + ' dan' : (DF.holat ? 'holat: ' + DF.holat : 'barcha holatlar')));
     kp.appendChild(C.kpi('Faqat Savod', String(only('savod')), HRG.pct(only('savod'), set.length) + '%'));
     kp.appendChild(C.kpi('Faqat Avto Akbar', String(only('avto')), HRG.pct(only('avto'), set.length) + '%'));
     kp.appendChild(C.kpi('Ikkalasida', String(both), HRG.pct(both, set.length) + '%'));
@@ -131,31 +188,48 @@
     content.appendChild(kp); content.appendChild(g);
     var add = function (title, body, o) { g.appendChild(C.card(title, body, o)); };
     var sub = DF.holat ? 'Ish holati: ' + DF.holat : 'Barcha ish holatlari';
+    var S_ = function (d) { return xf(set0, d); };   // shu grafik uchun to'plam (o'z tanlovisiz)
+    var it, L;
 
-    add('Kompaniya bo\'yicha', C.donut([{ label: 'Savod', value: only('savod'), color: HRG.CO.savod.color }, { label: 'Avto Akbar', value: only('avto'), color: HRG.CO.avto.color }, { label: 'Ikkalasida', value: both, color: '#8A939C' }], { label: 'Kompaniya', centerLabel: 'xodim' }), { sub: sub });
-    var br = C.countBy(set, function (e) { return e.filial; });
-    add('Filial bo\'yicha', C.bars(br, { limit: 14 }), { sub: br.length + ' ta filial', wide: br.length > 8 });
-    add("Bo'lim bo'yicha", C.bars(C.countBy(set, function (e) { return e.bolim; }), { limit: 10 }));
-    add('Top-10 lavozim', C.bars(C.countBy(set, function (e) { return e.lavozim; }).sort(function (a, b) { return b.value - a.value; }).slice(0, 10), {}));
-    add('Jins', C.donut([{ label: 'Erkak', value: set.filter(function (e) { return e.jins === 'Erkak'; }).length, color: '#4F7FD9' }, { label: 'Ayol', value: set.filter(function (e) { return e.jins === 'Ayol'; }).length, color: '#C2557A' }], { label: 'Jins', centerLabel: 'xodim' }));
-    add('Yosh guruhlari', C.columns(AGE_G.map(function (g) { return { label: g[0], value: set.filter(function (e) { return e.tugilgan && HRG.age(e.tugilgan) >= g[1] && HRG.age(e.tugilgan) <= g[2]; }).length }; }), { pctLabels: true, label: 'Yosh guruhlari' }));
-    add('Staj guruhlari', C.columns(TEN_G.map(function (g) { return { label: g[0], value: set.filter(function (e) { if (!e.kirgan) return false; var m = tenure(e); return m >= g[1] && m <= g[2]; }).length }; }), { pctLabels: true, label: 'Staj guruhlari' }));
-    add('Oilaviy holat', C.donut(['Oilali', 'Oilasiz'].map(function (k) { return { label: k, value: set.filter(function (e) { return e.oilaviy === k; }).length }; }), { label: 'Oilaviy holat', centerLabel: 'xodim' }));
-    add('Farzandlar soni', C.columns([0, 1, 2, 3, 4].map(function (n) { return { label: n === 4 ? '4+' : String(n), value: set.filter(function (e) { return n === 4 ? e.farzand >= 4 : e.farzand === n; }).length }; }), { pctLabels: true, label: 'Farzandlar soni' }));
-    add('Yashash tumani (top-10)', C.bars(C.countBy(set, function (e) { return (e.tuman || '').split(' — ')[0]; }), { limit: 10 }));
-    add('Talabalar', C.donut([{ label: 'Talaba', value: stud, color: '#8E6BD1' }, { label: 'Talaba emas', value: set.length - stud, color: '#C9D1CC' }], { label: 'Talaba', centerLabel: 'xodim' }));
-    var forms = C.countBy(set.filter(function (e) { return e.talaba_ha; }), function (e) { var m = /,\s*([^,]+)$/.exec(e.talaba); return m ? m[1].trim().replace(/^./, function (c) { return c.toUpperCase(); }) : 'Noma\'lum'; });
-    add("Ta'lim shakli (talabalar)", C.bars(forms, { color: '#8E6BD1' }));
-    var smena = set.filter(function (e) { return /smena/i.test(e.vaqt); }).length;
-    add('Ish grafigi', C.donut([{ label: 'Standart', value: set.length - smena, color: '#1F7A63' }, { label: 'Smenali', value: smena, color: '#E3A12F' }], { label: 'Ish grafigi', centerLabel: 'xodim' }));
-    add('Ish kunlari soni (haftasiga)', C.columns([1, 2, 3, 4, 5, 6, 7].map(function (n) { return { label: n + ' kun', value: set.filter(function (e) { return e.kunlar_soni === n; }).length }; }), { pctLabels: true, label: 'Ish kunlari soni' }));
-    var months = HRG.lastMonths(12), byM = {}; base.forEach(function (e) { if (e.kirgan) byM[e.kirgan.slice(0, 7)] = (byM[e.kirgan.slice(0, 7)] || 0) + 1; });
-    add('Oylik qabul dinamikasi (12 oy)', C.columns(months.map(function (m) { return { label: m.label, sub: m.label === 'Yan' || m === months[0] ? String(m.year) : '', value: byM[m.key] || 0 }; }), { label: 'Oylik qabul' }), { wide: true, sub: 'Barcha ish holatlari (ketganlar ham hisobga olinadi)' });
+    L = S_('kompaniya'); it = [{ label: 'Savod', key: 'savod', value: only('savod', L), color: HRG.CO.savod.color }, { label: 'Avto Akbar', key: 'avto', value: only('avto', L), color: HRG.CO.avto.color }, { label: 'Ikkalasida', key: 'both', value: L.filter(function (e) { return e.companies.length > 1; }).length, color: '#8A939C' }];
+    add('Kompaniya bo\'yicha', C.donut(it, po('kompaniya', it, { label: 'Kompaniya', centerLabel: 'xodim' })), { sub: sub });
+    it = C.countBy(S_('filial'), function (e) { return e.filial; });
+    add('Filial bo\'yicha', C.bars(it, po('filial', it, { limit: 14 })), { sub: it.length + ' ta filial', wide: it.length > 8 });
+    it = C.countBy(S_('bolim'), function (e) { return e.bolim; }, N);
+    add("Bo'lim bo'yicha", C.bars(it, po('bolim', it, { limit: 10 })));
+    it = C.countBy(S_('lavozim'), function (e) { return e.lavozim; }, N).sort(function (a, b) { return b.value - a.value; });
+    if (XF.lavozim != null && !it.slice(0, 10).some(function (x) { return x.key === XF.lavozim; })) { var sel = it.filter(function (x) { return x.key === XF.lavozim; })[0]; it = it.slice(0, 9); if (sel) it.push(sel); } else it = it.slice(0, 10);
+    add('Top-10 lavozim', C.bars(it, po('lavozim', it, {})));
+    L = S_('jins'); it = [{ label: 'Erkak', key: 'Erkak', value: L.filter(function (e) { return e.jins === 'Erkak'; }).length, color: '#4F7FD9' }, { label: 'Ayol', key: 'Ayol', value: L.filter(function (e) { return e.jins === 'Ayol'; }).length, color: '#C2557A' }];
+    add('Jins', C.donut(it, po('jins', it, { label: 'Jins', centerLabel: 'xodim' })));
+    L = S_('yosh'); it = AGE_G.map(function (a) { return { label: a[0], key: a[0], value: L.filter(function (e) { return ageG(e) === a[0]; }).length }; });
+    add('Yosh guruhlari', C.columns(it, po('yosh', it, { pctLabels: true, label: 'Yosh guruhlari' })));
+    L = S_('staj'); it = TEN_G.map(function (a) { return { label: a[0], key: a[0], value: L.filter(function (e) { return tenG(e) === a[0]; }).length }; });
+    add('Staj guruhlari', C.columns(it, po('staj', it, { pctLabels: true, label: 'Staj guruhlari' })));
+    L = S_('oilaviy'); it = ['Oilali', 'Oilasiz'].map(function (k) { return { label: k, key: k, value: L.filter(function (e) { return e.oilaviy === k; }).length }; });
+    add('Oilaviy holat', C.donut(it, po('oilaviy', it, { label: 'Oilaviy holat', centerLabel: 'xodim' })));
+    L = S_('farzand'); it = ['0', '1', '2', '3', '4+'].map(function (k) { return { label: k, key: k, value: L.filter(function (e) { return DIMS.farzand.v(e) === k; }).length }; });
+    add('Farzandlar soni', C.columns(it, po('farzand', it, { pctLabels: true, label: 'Farzandlar soni' })));
+    it = C.countBy(S_('tuman'), function (e) { return (e.tuman || '').split(' — ')[0]; }, N);
+    add('Yashash tumani (top-10)', C.bars(it, po('tuman', it, { limit: 10 })));
+    L = S_('talaba'); var st = L.filter(function (e) { return e.talaba_ha; }).length;
+    it = [{ label: 'Talaba', key: 'Talaba', value: st, color: '#8E6BD1' }, { label: 'Talaba emas', key: 'Talaba emas', value: L.length - st, color: '#C9D1CC' }];
+    add('Talabalar', C.donut(it, po('talaba', it, { label: 'Talaba', centerLabel: 'xodim' })));
+    it = C.countBy(S_('talim').filter(function (e) { return e.talaba_ha; }), talimShakli);
+    add("Ta'lim shakli (talabalar)", C.bars(it, po('talim', it, { color: '#8E6BD1' })));
+    L = S_('grafik'); var sm = L.filter(function (e) { return /smena/i.test(e.vaqt || ''); }).length;
+    it = [{ label: 'Standart', key: 'Standart', value: L.length - sm, color: '#1F7A63' }, { label: 'Smenali', key: 'Smenali', value: sm, color: '#E3A12F' }];
+    add('Ish grafigi', C.donut(it, po('grafik', it, { label: 'Ish grafigi', centerLabel: 'xodim' })));
+    L = S_('kunlar'); it = [1, 2, 3, 4, 5, 6, 7].map(function (n) { return { label: n + ' kun', key: String(n), value: L.filter(function (e) { return e.kunlar_soni === n; }).length }; });
+    add('Ish kunlari soni (haftasiga)', C.columns(it, po('kunlar', it, { pctLabels: true, label: 'Ish kunlari soni' })));
+    var months = HRG.lastMonths(12), byM = {}; xf(base0, 'qabul').forEach(function (e) { if (e.kirgan) byM[e.kirgan.slice(0, 7)] = (byM[e.kirgan.slice(0, 7)] || 0) + 1; });
+    it = months.map(function (m) { return { label: m.label, key: m.key, sub: m.label === 'Yan' || m === months[0] ? String(m.year) : '', value: byM[m.key] || 0 }; });
+    add('Oylik qabul dinamikasi (12 oy)', C.columns(it, po('qabul', it, { label: 'Oylik qabul' })), { wide: true, sub: 'Barcha ish holatlari (ketganlar ham hisobga olinadi)' });
   }
 
   HRG.views['stat-xodim'] = {
     render: function (root, tok) {
-      var content = h('div', { class: 'dash-content' }), filtersTxt = function () { return 'Kompaniya: ' + HRG.coName() + ' · Filial: ' + (DF.filial || 'Hammasi') + ' · Ish holati: ' + (DF.holat || 'Hammasi'); };
+      var content = h('div', { class: 'dash-content' }), filtersTxt = function () { return 'Kompaniya: ' + HRG.coName() + ' · Filial: ' + (DF.filial || 'Hammasi') + ' · Ish holati: ' + (DF.holat || 'Hammasi') + (Object.keys(XF).length ? ' · ' + xfText() : ''); };
       var pdf = pdfButton('Xodimlar statistikasi', 'xodimlar-statistikasi', filtersTxt, function () { return content; });
       root.appendChild(HRG.pageHead('Xodimlar statistikasi', 'Xodimlar anketasi asosida', pdf));
       var bar = h('div', { class: 'filters' }); root.appendChild(bar); root.appendChild(content); content.appendChild(HRG.skeleton(5)); pdf.disabled = true;
@@ -166,7 +240,7 @@
         var fs = HRG.select([{ value: '', label: 'Filial: Hammasi' }].concat(fil.map(function (f) { return { value: f, label: f }; })), DF.filial, { 'aria-label': 'Filial', onchange: function (e) { DF.filial = e.target.value; paint(); } });
         var hs = HRG.select([{ value: '', label: 'Ish holati: Hammasi' }].concat(HRG.state.boot.empStatuses.map(function (s) { return { value: s, label: 'Ish holati: ' + s }; })), DF.holat, { 'aria-label': 'Ish holati', onchange: function (e) { DF.holat = e.target.value; paint(); } });
         bar.appendChild(co); bar.appendChild(fs); bar.appendChild(hs);
-        function paint() { HRG.clear(content); empDash(emps, content); }
+        function paint() { var y = window.scrollY, hh = content.offsetHeight; content.style.minHeight = hh + 'px'; HRG.clear(content); empDash(emps, content, paint); content.style.minHeight = ''; window.scrollTo(0, y); }
         paint();
       }, function (e) { if (!HRG.stale(tok)) { HRG.clear(content); content.appendChild(HRG.errBox(e)); } });
     }

@@ -851,3 +851,28 @@ body.printing .stk-bar i,body.printing .hm-c,body.printing .fl-bar i,body.printi
 .org-mv{white-space:nowrap;width:76px}.org-mv .btn{padding:2px 6px}
 .org-use .org-oc.z{opacity:.45}
 .org-filsel{display:flex;flex-direction:column;gap:6px}.org-filsel select,.org-filsel input{width:100%}
+
+/* Cross-filter (Xodimlar statistikasi): bosiladigan grafik elementlari */
+.pk{cursor:pointer;outline:none}
+.bar-row.pk{border-radius:6px;margin:0 -6px;padding:2px 6px;transition:background .12s,opacity .12s}
+.bar-row.pk:hover,.bar-row.pk:focus-visible{background:var(--soft)}
+.bar-row.pk-on{background:var(--soft)}
+.bar-row.pk-on .bar-l{font-weight:700;color:var(--accent-d)}
+.legend li.pk{border-radius:6px;margin:0 -6px;padding:2px 6px;transition:background .12s,opacity .12s}
+.legend li.pk:hover,.legend li.pk:focus-visible,.legend li.pk-on{background:var(--soft)}
+.legend li.pk-on .lg-l{font-weight:700}
+.pk-off{opacity:.35}
+.pk-off:hover,.pk-off:focus-visible{opacity:.75}
+circle.dn-seg.pk{transition:opacity .12s,stroke-width .12s}
+circle.dn-seg.pk:hover,circle.dn-seg.pk:focus-visible,circle.dn-seg.pk-on{stroke-width:26px}
+g.pk .col-bar{transition:filter .12s}
+g.pk:hover .col-bar,g.pk:focus-visible .col-bar{filter:brightness(1.15)}
+g.pk-on .col-lab,g.pk-on .col-val{font-weight:700}
+g.pk:focus-visible .col-hit{fill:var(--soft)}
+.xf-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-4px 0 14px;font-size:.84rem}
+.xf-bar.empty{font-size:.8rem}
+.xf-t{font-weight:600;color:var(--muted)}
+.xf-chip{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--accent);background:var(--soft);color:var(--accent-d);font:inherit;cursor:pointer}
+.xf-chip i{font-style:normal;font-size:1.05rem;line-height:1;margin-left:4px;opacity:.7}
+.xf-chip:hover i{opacity:1}
+@media print{.xf-bar{display:none}}
