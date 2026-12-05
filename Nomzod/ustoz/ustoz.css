@@ -196,3 +196,9 @@ body[data-brand=savod] .lg-avto,body[data-brand=avtoakbar] .lg-savod{opacity:.45
 .xd .hint--top{margin:-2px 0 8px}
 .xd .xd-step-n input.xd-typ{cursor:text;caret-color:var(--accent)}
 .xd .field.invalid .xd-step-n input.xd-typ{border-color:var(--err)}
+
+/* o'zgartirib bo'lmaydigan maydon (Bo'lim) */
+.xd .xd-ro{position:relative}
+.xd .xd-ro input{width:100%;padding-right:42px;background:var(--page);color:#6B766F;border-color:var(--line);cursor:not-allowed;-webkit-text-fill-color:#6B766F;opacity:1;box-shadow:none}
+.xd .xd-ro input:focus{border-color:var(--line);box-shadow:none}
+.xd .xd-ro__lock{position:absolute;right:14px;top:50%;transform:translateY(-50%);display:flex;color:#8A948E;pointer-events:none}
