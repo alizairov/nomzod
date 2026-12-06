@@ -550,13 +550,55 @@
     grid.appendChild(h('section', { class: 'chart-card wide enps-note' }, h('p', { class: 'muted', text: "eNPS = Promoter% − Detractor%. Javoblar anonim; 5 tadan kam javobli guruh ko'rsatilmaydi." })));
   }
 
+
+  /* ---------- So'rovnoma savollari (matn) — manba: Nomzod/enps/enps.js va index.html; forma o'zgarsa shu yerni ham yangilang ---------- */
+  var Q_GROUPS = [
+    { t: '1. Siz haqingizda', items: ['Kompaniya (Savod o\'quv markazi / Avto Akbar avtomaktabi)', 'Filial (ro\'yxatdan yoki qo\'lda)'], note: "Ism, telefon, lavozim, staj so'ralmaydi — so'rovnoma to'liq anonim." },
+    { t: '2. Asosiy savol', items: [
+      "Do'stingiz yoki tanishingizga [kompaniya]ni ish joyi sifatida qanchalik tavsiya qilasiz? (0–10) — eNPS",
+      'Bahoingizning asosiy sababi (matn)',
+      'Yaqinlaringizga [kompaniya] xizmatidan foydalanishni tavsiya qilasizmi? (0–10) — Xizmat NPS',
+      "Bir yildan keyin ham shu kompaniyada ishlayotgan bo'lasizmi? (Albatta / Ehtimol ha / Bilmayman / Ehtimol yo'q / Yo'q)",
+      "So'nggi 3 oyda boshqa ish haqida o'ylaganmisiz? (Yo'q / Ba'zan o'ylayman / Faol qidiryapman)"] },
+    { t: "3. Ish va rahbar", note: "Har bir fikrga qanchalik qo'shilasiz? (1 — Mutlaqo qo'shilmayman … 5 — To'liq qo'shilaman, yoki «Bilmayman»)", sub: [
+      ['Ishim', ["Vazifalarim va mendan nima kutilayotgani aniq.", "Ishimni yaxshi bajarish uchun kerakli jihoz va resurslar bor.", "Ish yuklamam me'yorida, ulgura olaman.", "Ish grafigim va dam olish kunlarim oldindan ma'lum va barqaror."]],
+      ['Bevosita rahbarim', ["Rahbarim menga hurmat bilan munosabatda bo'ladi.", "Rahbarim ishim haqida muntazam fikr bildiradi (nima yaxshi, nimani yaxshilash kerak).", "Muammo bo'lsa, rahbarimga bemalol murojaat qila olaman.", "Rahbarim hamma xodimlarga bir xil, adolatli munosabatda."]],
+      ['Maosh va adolat', ["Maoshim mehnatim va mas'uliyatimga mos.", "Maosh o'z vaqtida va to'liq beriladi.", "Bonus, mukofot va jarimalar tizimi tushunarli va adolatli."]]] },
+    { t: "4. Muhit va o'sish", note: "Xuddi shu 1–5 shkala", sub: [
+      ['Jamoa', ["Hamkasblarim bilan yaxshi hamkorlikda ishlaymiz.", "Jamoada sog'lom muhit bor (g'iybat, guruhbozlik ishimga xalaqit bermaydi).", "Xato qilsam yoki fikrim boshqacha bo'lsa, qo'rqmasdan ayta olaman.", "Boshqa bo'lim va filiallar bilan ishlash oson."]],
+      ["O'sish va e'tirof", ["Bu kompaniyada o'sish (lavozim, daromad) imkoniyatini ko'raman.", "Kasbiy rivojlanishim uchun imkon (trening, ustoz, o'qish) beriladi.", "Yaxshi ishim sezilib, e'tirof etiladi.", "Fikr va takliflarim tinglanadi va hisobga olinadi."]],
+      ['Kompaniya va sharoit', ["Kompaniya rahbariyatiga ishonaman.", "Kompaniyadagi o'zgarishlar haqida o'z vaqtida xabar topaman.", "Shu kompaniyada ishlashimdan faxrlanaman.", "Ish va shaxsiy hayotim o'rtasida muvozanat bor.", "Ish joyidagi sharoit (xona, jihozlar, isitish/sovutish, xavfsizlik) qulay."]]] },
+    { t: '5. Muammolar', items: [
+      "Hozir ishingizga eng ko'p nima xalaqit beryapti? (3 tagacha): maosh past, maosh kechikadi, ish yuklamasi ko'p, ish grafigi noqulay, rahbar munosabati, jamoadagi muhit, o'sish imkoni yo'q, o'qish/trening yo'q, vazifalar noaniq, jihoz va sharoit, ma'lumot yetib kelmaydi, jarima/mukofot adolatsiz, ortiqcha byurokratiya, boshqa (matn), hech narsa xalaqit bermaydi",
+      "Sizni kompaniyada nima ushlab turadi? (3 tagacha): maosh, jamoa, rahbarim, ishning mazmuni, o'sish imkoni, barqarorlik, uyga yaqinligi, qulay grafik, kompaniya obro'si, hozircha boshqa variant yo'q, boshqa (matn)",
+      "So'nggi 6 oyda ishda haqorat, kamsitish, bosim yoki adolatsizlikka duch keldingizmi? (Yo'q / Ha / Aytishni xohlamayman) + ixtiyoriy izoh",
+      "Agar kompaniya rahbari bo'lsangiz, birinchi navbatda nimani o'zgartirardingiz? (ixtiyoriy, matn)",
+      "Kompaniyada nima yaxshi — nimani albatta saqlab qolish kerak? (ixtiyoriy, matn)",
+      "Yana qo'shimcha fikr yoki taklif (ixtiyoriy, matn)"] }
+  ];
+  function questionsCard() {
+    var n = 0;
+    var body = h('div', { class: 'enps-q-grid' }, Q_GROUPS.map(function (g) {
+      var kids = [h('h4', { text: g.t })];
+      if (g.note) kids.push(h('p', { class: 'muted enps-q-note', text: g.note }));
+      if (g.items) kids.push(h('ol', { class: 'enps-q-list', start: n + 1 }, g.items.map(function (x) { n++; return h('li', { text: x }); })));
+      (g.sub || []).forEach(function (sg) {
+        kids.push(h('h5', { text: sg[0] }));
+        kids.push(h('ol', { class: 'enps-q-list', start: n + 1 }, sg[1].map(function (x) { n++; return h('li', { text: x }); })));
+      });
+      return h('div', { class: 'enps-q-g' }, kids);
+    }));
+    return h('section', { class: 'card enps-q' }, h('details', null,
+      h('summary', null, h('b', { text: "So'rovnomada berilgan savollar" }), h('span', { class: 'muted', text: ' — ' + 'xodimlar to\'ldirgan formaning to\'liq matni (bosib oching)' })), body));
+  }
+
   /* ---------- Sahifa ---------- */
   HRG.views['stat-enps'] = {
     render: function (root, tok) {
       var content = h('div', { class: 'dash-content enps' });
       var pdf = HRG.pdfButton('eNPS — xodimlar fikri', 'enps', function () { return 'Davr: ' + (F.period || '—') + ' · Kompaniya: ' + HRG.coName() + ' · Filial: ' + (F.branch || 'Hammasi'); }, function () { return content; });
       root.appendChild(HRG.pageHead('eNPS — xodimlar fikri', "Xodimlar so'rovnomasi natijalari (anonim)", pdf));
-      var bar = h('div', { class: 'filters' }); root.appendChild(bar); root.appendChild(content); content.appendChild(HRG.skeleton(5)); pdf.disabled = true;
+      var bar = h('div', { class: 'filters' }); root.appendChild(bar); root.appendChild(questionsCard()); root.appendChild(content); content.appendChild(HRG.skeleton(5)); pdf.disabled = true;
       HRG.data.ready().then(function () {
         if (HRG.stale(tok)) return;
         var D = HRG.data.enps(), periods = uniq(D.rows.map(function (r) { return r.davr; })).sort();
