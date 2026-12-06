@@ -111,14 +111,20 @@
   };
 
   /* ================= XODIMLAR ================= */
-  var EF = { q: '', filial: '', bolim: '', holat: '', sort: 'fio', dir: 1, page: 1 }, emps = [], eBox = null;
+  var EF = { q: '', tur: '', filial: '', bolim: '', holat: '', sort: 'fio', dir: 1, page: 1 }, emps = [], eBox = null;
   var HST = { 'Faol': 'ok', "Ta'tilda": 'info', 'Dekretda': 'violet', 'Ishdan ketgan': 'bad' };
   var PAGE = 100;
+  // Ustoz: lavozim nomida o'qituvchi / ustoz / instruktor / muallim / mentor / repetitor / teacher bo'lsa (rahbar, metodist emas)
+  var USTOZ_RE = /(o'?qituvchi|ustoz|instrukt|muallim|mudarris|repetitor|mentor|teacher|tutor|преподав|учитель|инструкт)/, NOT_USTOZ_RE = /(rahbar|boshlig|mudir|direktor|menejer|metodist|koordinator)/;
+  function isUstoz(e) { var l = HRG.norm(e.lavozim); return USTOZ_RE.test(l) && !NOT_USTOZ_RE.test(l); }
+  HRG.isUstoz = isUstoz;
   function staj(e) { return HRG.monthsBetween(e.kirgan, e.ish_holati === 'Ishdan ketgan' && e.ketgan_sana ? e.ketgan_sana : null); }
   function eFiltered() {
     var q = HRG.norm(EF.q);
     var l = emps.filter(function (e) {
       if (!HRG.coOk(e.companies)) return false;
+      if (EF.tur === 'ustoz' && !isUstoz(e)) return false;
+      if (EF.tur === 'boshqa' && isUstoz(e)) return false;
       if (EF.filial && e.filial !== EF.filial) return false;
       if (EF.bolim && e.bolim !== EF.bolim) return false;
       if (EF.holat && e.ish_holati !== EF.holat) return false;
@@ -211,6 +217,13 @@
         var uniq = function (k) { return inCo.map(function (e) { return e[k]; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }).sort(); };
         var q = h('input', { type: 'search', placeholder: 'Qidirish: ism, telefon, lavozim…', value: EF.q, 'aria-label': 'Qidirish', oninput: HRG.debounce(function (e) { EF.q = e.target.value; EF.page = 1; eRender(); }, 150) });
         var mk = function (key, all, vals) { return HRG.select([{ value: '', label: all }].concat(vals), EF[key], { 'aria-label': all, onchange: function (e) { EF[key] = e.target.value; EF.page = 1; eRender(); } }); };
+        var tabs = h('div', { class: 'cm-tabs em-tabs', role: 'tablist', 'aria-label': 'Xodim turi' });
+        var nU = inCo.filter(isUstoz).length;
+        [['', 'Hammasi', inCo.length], ['ustoz', 'Ustozlar', nU], ['boshqa', 'Boshqa xodimlar', inCo.length - nU]].forEach(function (t) {
+          tabs.appendChild(h('button', { type: 'button', role: 'tab', class: EF.tur === t[0] ? 'on' : '', 'aria-selected': EF.tur === t[0] ? 'true' : 'false', title: t[0] === 'ustoz' ? "Lavozimida o'qituvchi, ustoz, instruktor, muallim, mentor bo'lganlar" : null,
+            onclick: function () { EF.tur = t[0]; EF.page = 1; HRG.$$('button', tabs).forEach(function (b, i) { var on = i === ['', 'ustoz', 'boshqa'].indexOf(t[0]); b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }); eRender(); } }, t[1], h('em', { text: String(t[2]) })));
+        });
+        root.insertBefore(tabs, bar);
         bar.appendChild(q); bar.appendChild(mk('filial', 'Barcha filiallar', uniq('filial'))); bar.appendChild(mk('bolim', "Barcha bo'limlar", uniq('bolim'))); bar.appendChild(mk('holat', 'Barcha holatlar', HRG.state.boot.empStatuses));
         bar.appendChild(h('span', { class: 'muted', id: 'em-count' }));
         eRender();
