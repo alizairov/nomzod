@@ -7,7 +7,7 @@
     savod: { key: 'savod', name: 'Savod', full: "Savod O'quv Markazi", color: '#047A3A' },
     avto: { key: 'avto', name: 'Avto Akbar', full: 'Avto Akbar', color: '#216BF4' }
   };
-  HRG.ROLES = { admin: 'Administrator', hr: 'HR mutaxassisi', rekruter: 'Rekruter' };
+  HRG.ROLES = { admin: 'Administrator', hr: 'HR mutaxassisi', rekruter: 'Rekruter', founder: "Ta'sischi (Founder)", ceo: 'Bosh direktor (CEO)' };
   HRG.MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
   HRG.MON_SHORT = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyn', 'Iyl', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek'];
 

@@ -235,11 +235,12 @@
       var bar = h('div', { class: 'filters' }); root.appendChild(bar); root.appendChild(content); content.appendChild(HRG.skeleton(5)); pdf.disabled = true;
       HRG.data.get('employees').then(function (emps) {
         if (HRG.stale(tok)) return; pdf.disabled = false;
-        var co = HRG.select([{ value: 'all', label: 'Kompaniya: Hammasi' }, { value: 'savod', label: 'Kompaniya: Savod' }, { value: 'avto', label: 'Kompaniya: Avto Akbar' }], HRG.state.company, { 'aria-label': 'Kompaniya', onchange: function (e) { HRG.setCompany(e.target.value); } });
+        var co = HRG.coFilter();
         var fil = emps.filter(function (e) { return HRG.coOk(e.companies); }).map(function (e) { return e.filial; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }).sort();
         var fs = HRG.select([{ value: '', label: 'Filial: Hammasi' }].concat(fil.map(function (f) { return { value: f, label: f }; })), DF.filial, { 'aria-label': 'Filial', onchange: function (e) { DF.filial = e.target.value; paint(); } });
         var hs = HRG.select([{ value: '', label: 'Ish holati: Hammasi' }].concat(HRG.state.boot.empStatuses.map(function (s) { return { value: s, label: 'Ish holati: ' + s }; })), DF.holat, { 'aria-label': 'Ish holati', onchange: function (e) { DF.holat = e.target.value; paint(); } });
-        bar.appendChild(co); bar.appendChild(fs); bar.appendChild(hs);
+        if (co) bar.appendChild(co);
+        bar.appendChild(fs); bar.appendChild(hs);
         function paint() { var y = window.scrollY, hh = content.offsetHeight; content.style.minHeight = hh + 'px'; HRG.clear(content); empDash(emps, content, paint); content.style.minHeight = ''; window.scrollTo(0, y); }
         paint();
       }, function (e) { if (!HRG.stale(tok)) { HRG.clear(content); content.appendChild(HRG.errBox(e)); } });
@@ -291,7 +292,7 @@
       var bar = h('div', { class: 'filters' }); root.appendChild(bar); root.appendChild(content); content.appendChild(HRG.skeleton(5)); pdf.disabled = true;
       HRG.data.all(['vacancies', 'candidates', 'events']).then(function (r) {
         if (HRG.stale(tok)) return; pdf.disabled = false;
-        bar.appendChild(HRG.select([{ value: 'all', label: 'Kompaniya: Hammasi' }, { value: 'savod', label: 'Kompaniya: Savod' }, { value: 'avto', label: 'Kompaniya: Avto Akbar' }], HRG.state.company, { 'aria-label': 'Kompaniya', onchange: function (e) { HRG.setCompany(e.target.value); } }));
+        var coSel = HRG.coFilter(); if (coSel) bar.appendChild(coSel);
         var vacs = r[0].filter(function (v) { return HRG.coOk(v.company); }), cands = r[1].filter(function (c) { return HRG.coOk(c.kompaniya); });
         HRG.clear(content); recDash(vacs, cands, r[2], content);
       }, function (e) { if (!HRG.stale(tok)) { HRG.clear(content); content.appendChild(HRG.errBox(e)); } });

@@ -12,7 +12,7 @@ hr-group/
   app.css           uslublar (Onest shrifti, Savod #047A3A, Avto Akbar #216BF4)
   config.js         endpoint (Apps Script web app URL)
   logos/            ikkala logotip
-  js/               util, api, ob-seed + loyiha-seed + mock (demo), store (ombor va sinxronlash), charts, app, overview, kanban, vacancies, work, dashboard, onboarding, shartnoma, settings
+  js/               util, api, ob-seed + loyiha-seed + mock (demo), store (ombor va sinxronlash), charts, app, overview, kanban, vacancies, work, dashboard, enps, rahbar, onboarding, shartnoma, settings
   xodim/            xodimning ochiq sahifasi (Onboarding): index.html, xodim.js, xodim.css
   apps-script/HRGroup.gs   backend (bitta mustaqil Apps Script loyihasi)
   apps-script/make-ob-seed.js   js/ob-seed.js ni HRGroup.gs dagi boshlang'ich ma'lumotdan qayta yaratadi (faqat dasturchi uchun)
@@ -168,3 +168,11 @@ Dashboard sahifalarida (va «Shartnoma ishlari»da) «PDF yuklab olish» (A4, ik
 
 ## eNPS dashboard (xodimlar fikri)
 Dashboard > «eNPS (xodimlar fikri)» (`stat.enps`, standart: admin va HR). Manba — Xodimlar jadvalidagi «eNPS» varag'i (nomzod.uz/enps/ formasi yozadi); jadval faqat o'qiladi. Anonimlik serverda (`aEnps_` / `enpsBuild_`): brauzerga ID va Sana yuborilmaydi, ochiq matnlar qatorlardan ajratilib aralashtiriladi, (davr+kompaniya+filial) < 5 bo'lsa filial «Boshqa filiallar (<5)» bilan almashtiriladi. Kesh 2 daqiqa, «Yangilash» uni chetlab o'tadi. Frontend: `js/enps.js`. HRGroup.gs o'zgargani uchun Apps Script'ni yangi versiya bilan qayta deploy qiling.
+
+## Rahbar kabineti (Founder / CEO)
+Kompaniya rahbariyati uchun alohida kabinet: asosan **xulosalar** va statistika. Tahrirlash, kanban, vazifalar, xodimlarning shaxsiy ma'lumotlari va Sozlamalar ularga ochilmaydi.
+- **Rollar** (o'rnatilgan profillar, o'chirib bo'lmaydi; ruxsatlarini Huquqlar sahifasida o'zgartirish mumkin): **Ta'sischi (Founder)** — ikkala kompaniya, **Bosh direktor (CEO)** — bitta kompaniyaga biriktirilgan. Standart ruxsatlari: `rahbar` (Rahbar kabineti), `stat.emp`, `stat.rek`, `stat.enps`, `pdf` («Standartga qaytarish» ularni tiklaydi). Mavjud o'rnatishda bu profillar birinchi murojaatda o'zi paydo bo'ladi, saqlangan Huquqlar sozlamasi o'zgarmaydi.
+- **Hisob yaratish**: Sozlamalar > **Foydalanuvchi qo'shish** > Rol: *Ta'sischi (Founder)* yoki *Bosh direktor (CEO)*; Bosh direktor uchun **Kompaniya** (Savod yoki Avto Akbar) majburiy. Tizim yaratilgan parolni **faqat bir marta** ko'rsatadi — nusxa olib, egasiga xavfsiz yo'l bilan yuboring. Rol/kompaniyani keyin ham jadvaldan o'zgartirish mumkin. Foydalanuvchilar varag'iga `kompaniya` ustuni birinchi murojaatda o'zi qo'shiladi (qo'lda tegmang).
+- **Kompaniya doirasi (scoping)**: foydalanuvchida `kompaniya` bo'lsa, server boshqa kompaniya ma'lumotini umuman yubormaydi: nomzodlar va ularning tarixi, vakansiyalar, xodimlar (ikkala kompaniyada ishlovchilar ikkalasiga ko'rinadi), eNPS qatorlari va izohlari, onboarding rejalari/shablonlari, tashkiliy tuzilma, bootstrap ro'yxatlari. Bunday hisob **faqat ko'ra oladi** (yozuvchi amallar serverda taqiqlangan) va «Shartnoma ishlari» unga yuborilmaydi. Interfeysda kompaniya filtri o'rniga qulflangan nishon ko'rinadi.
+- **Rahbar kabineti** (`rahbar.get`, faqat yig'indilar): Xodimlar (faol soni, qabul/ketgan, qo'nimsizlik 3 va 12 oy, filiallar, shtat to'ldirilganligi), Rekruting (ochiq/muddati o'tgan vakansiyalar, voronka, shu oy qabul), Onboarding, eNPS (anonimlik qoidalari saqlanadi) va avtomatik **Xulosalar** (chegaralar HRGroup.gs dagi `RK_T` izohida). Ta'sischi «Hammasi» tanlaganda Savod / Avto Akbar / Jami taqqoslash jadvali va «HR bo'limi qurilishi» (Shartnoma ishlari bajarilishi, faqat sonlar) ko'rinadi; Bosh direktorda bu yo'q. PDF yuklab olish (`pdf` ruxsati bilan).
+- **Qayta deploy**: `HRGroup.gs` o'zgargani uchun Apps Script'da yangi versiya (Deploy > Manage deployments > Version: New version) kerak; qo'shimcha setup funksiyasi shart emas.

@@ -5,7 +5,8 @@
   var HRG = window.HRG;
   var GROUPS = [
   { key: 'umumiy', label: 'Umumiy', icon: 'home', items: [
-    { key: 'bosh', label: 'Bosh sahifa', desc: "Statistik ko'rsatkichlar va diqqat talab qiladigan ishlar" }] },
+    { key: 'bosh', label: 'Bosh sahifa', desc: "Statistik ko'rsatkichlar va diqqat talab qiladigan ishlar" },
+    { key: 'rahbar', label: 'Rahbar kabineti', desc: "Ikkala/bitta kompaniya bo'yicha xulosalar va asosiy ko'rsatkichlar" }] },
   { key: 'rekruting', label: 'Rekruting', icon: 'kanban', items: [
     { key: 'kanban.view', label: "Kanban — ko'rish", desc: "Nomzodlar doskasi va nomzod kartalarini ochish" },
     { key: 'kanban.edit', label: "Kanban — nomzod qo'shish/tahrirlash/ko'chirish", desc: "Nomzod qo'shish, tahrirlash, bosqichga o'tkazish, izoh va arxivlash" },
@@ -53,7 +54,9 @@
   var DEFAULTS = {
   hr: ['bosh', 'kanban.view', 'kanban.edit', 'kanban.delete', 'vak.view', 'vak.edit', 'task.view', 'task.all', 'task.edit', 'emp.view', 'emp.edit', 'emp.export',
     'ob.view', 'ob.edit', 'ly.view', 'ly.edit', 'org.view', 'org.edit', 'org.doc', 'org.salary', 'stat.emp', 'stat.rek', 'stat.enps', 'pdf'],
-  rekruter: ['bosh', 'kanban.view', 'kanban.edit', 'vak.view', 'vak.edit', 'task.view', 'task.edit', 'org.view', 'stat.rek', 'pdf']
+  rekruter: ['bosh', 'kanban.view', 'kanban.edit', 'vak.view', 'vak.edit', 'task.view', 'task.edit', 'org.view', 'stat.rek', 'pdf'],
+  founder: ['rahbar', 'stat.emp', 'stat.rek', 'stat.enps', 'pdf'],
+  ceo: ['rahbar', 'stat.emp', 'stat.rek', 'stat.enps', 'pdf']
 };
-  HRG.PERMS = { groups: GROUPS, deps: DEPS, defaults: DEFAULTS, labels: { admin: 'Administrator', hr: 'HR mutaxassisi', rekruter: 'Rekruter' } };
+  HRG.PERMS = { groups: GROUPS, deps: DEPS, defaults: DEFAULTS, labels: { admin: 'Administrator', hr: 'HR mutaxassisi', rekruter: 'Rekruter', founder: "Ta'sischi (Founder)", ceo: 'Bosh direktor (CEO)' } };
 })();

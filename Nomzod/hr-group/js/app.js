@@ -25,8 +25,20 @@
     return Array.isArray(keys) ? keys.indexOf(c) >= 0 : keys === c;
   };
   HRG.coName = function () { return HRG.state.company === 'all' ? 'Hammasi' : HRG.CO[HRG.state.company].full; };
+  // Kompaniyaga biriktirilgan foydalanuvchi (masalan, Bosh direktor): filtr qulflangan, faqat o'z kompaniyasi. Server ham shunday qirqadi; bu yerda faqat ko'rinish.
+  HRG.coLock = function () { var u = HRG.session.user; return u && (u.kompaniya === 'savod' || u.kompaniya === 'avto') ? u.kompaniya : ''; };
+  function enforceCo() {
+    var lock = HRG.coLock();
+    if (lock && HRG.state.company !== lock) { HRG.state.company = lock; HRG.store.set('company', lock); applyBrand(); syncSwitcher(); }
+  }
   HRG.setCompany = function (c) {
+    if (HRG.coLock()) c = HRG.coLock();
     HRG.state.company = c; HRG.store.set('company', c); applyBrand(); syncSwitcher(); HRG.go();
+  };
+  // Statistika sahifalaridagi «Kompaniya» tanlagichi: qulflangan foydalanuvchi uchun null (ko'rsatilmaydi)
+  HRG.coFilter = function () {
+    if (HRG.coLock()) return null;
+    return HRG.select([{ value: 'all', label: 'Kompaniya: Hammasi' }, { value: 'savod', label: 'Kompaniya: Savod' }, { value: 'avto', label: 'Kompaniya: Avto Akbar' }], HRG.state.company, { 'aria-label': 'Kompaniya', onchange: function (e) { HRG.setCompany(e.target.value); } });
   };
   function applyBrand() { var c = HRG.state.company; if (c === 'all') document.body.removeAttribute('data-brand'); else document.body.setAttribute('data-brand', c); }
 
@@ -42,7 +54,7 @@
     clipcheck: 'M9 4h6v3H9zM8 5.5H6a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1h-2M9 14l2 2 4-4',
     shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4', lock: 'M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3M12 15v2',
     pencil: 'M4 20h4L19 9l-4-4L4 16z', trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6', dots: 'M5 12h.01M12 12h.01M19 12h.01',
-    org: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4', undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3', pulse: 'M3 12h4l3-8 4 16 3-8h4', info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 11v5M12 8h.01'
+    org: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4', undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3', pulse: 'M3 12h4l3-8 4 16 3-8h4', star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z', info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 11v5M12 8h.01'
   };
   HRG.icon = function (n, size) {
     return HRG.svg('svg', { viewBox: '0 0 24 24', width: size || 18, height: size || 18, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'ico' }, HRG.svg('path', { d: ICONS[n] || ICONS.home }));
@@ -51,6 +63,7 @@
   /* ---------- Marshrutlar ---------- */
   // perm: ruxsat kaliti (yoki massiv). 'sys.*' — faqat admin.
   var ROUTES = [
+    { id: 'kabinet', label: 'Rahbar kabineti', icon: 'star', perm: 'rahbar' },
     { id: 'bosh', label: 'Bosh sahifa', icon: 'home', perm: 'bosh' },
     { group: 'Rekruting' },
     { id: 'kanban', label: 'Kanban', icon: 'kanban', perm: 'kanban.view' },
@@ -70,7 +83,8 @@
     { id: 'huquqlar', label: 'Huquqlar', icon: 'shield', perm: 'sys.huquq' }
   ];
   function routeOk(r) { return !!r.id && HRG.perm(r.perm); }
-  function firstRoute() { var r = ROUTES.filter(routeOk)[0]; return r ? r.id : ''; }
+  // Administrator hamma ruxsatga ega bo'lgani uchun «Rahbar kabineti» unga ham ochiq; lekin kirganda avvalgidek Bosh sahifaga tushadi.
+  function firstRoute() { var list = ROUTES.filter(routeOk); if (HRG.role() === 'admin') list = list.filter(function (r) { return r.id !== 'kabinet'; }).concat(list.filter(function (r) { return r.id === 'kabinet'; })); return list[0] ? list[0].id : ''; }
   HRG.views = {};
   var renderTok = 0;
   HRG.beginRender = function () { return ++renderTok; };
@@ -80,6 +94,7 @@
 
   HRG.go = function () {
     var root = document.getElementById('view'); if (!root || !HRG.session.user) return;
+    enforceCo();
     var id = HRG.route(), def = ROUTES.filter(function (r) { return r.id === id; })[0];
     if (!def || !routeOk(def) || !HRG.views[id]) {
       var first = firstRoute();
@@ -163,21 +178,26 @@
       h('div', { class: 'side-brand' }, h('div', { class: 'logos sm' }, h('img', { src: 'logos/savod.svg', alt: "Savod O'quv Markazi", height: 26 }), h('span', { class: 'vdiv' }), h('img', { src: 'logos/avtoakbar.svg', alt: 'Avto Akbar', height: 26 })),
         h('div', { class: 'side-t' }, 'HR Group'), h('div', { class: 'side-s', text: 'Savod · Avto Akbar HR platformasi' })), nav,
       h('div', { class: 'side-foot muted', text: HRG.demo ? 'Demo rejimi' : 'v1.0' }));
-    var sw = h('div', { class: 'switch', role: 'group', 'aria-label': 'Kompaniya filtri' });
-    [['all', 'Hammasi'], ['savod', 'Savod'], ['avto', 'Avto Akbar']].forEach(function (c) {
-      var b = h('button', { type: 'button', 'data-c': c[0], class: 'sw-' + c[0], onclick: function () { HRG.setCompany(c[0]); } }, c[0] !== 'all' ? h('i', { style: { background: HRG.CO[c[0]].color } }) : null, c[1]);
-      switcherEls.push(b); sw.appendChild(b);
-    });
+    var lock = HRG.coLock(), sw;
+    if (lock) {   // kompaniyaga biriktirilgan hisob: o'zgartirib bo'lmaydigan nishon («Hammasi» yo'q)
+      sw = h('div', { class: 'co-lock', role: 'status', title: "Hisobingiz shu kompaniyaga biriktirilgan" }, h('i', { style: { background: HRG.CO[lock].color } }), HRG.CO[lock].full);
+    } else {
+      sw = h('div', { class: 'switch', role: 'group', 'aria-label': 'Kompaniya filtri' });
+      [['all', 'Hammasi'], ['savod', 'Savod'], ['avto', 'Avto Akbar']].forEach(function (c) {
+        var b = h('button', { type: 'button', 'data-c': c[0], class: 'sw-' + c[0], onclick: function () { HRG.setCompany(c[0]); } }, c[0] !== 'all' ? h('i', { style: { background: HRG.CO[c[0]].color } }) : null, c[1]);
+        switcherEls.push(b); sw.appendChild(b);
+      });
+    }
     var top = h('header', { class: 'top' },
       h('button', { class: 'icon-btn menu-btn', type: 'button', 'aria-label': 'Menyuni ochish', onclick: function () { side.classList.toggle('open'); document.body.classList.toggle('nav-open'); } }, HRG.icon('menu', 22)),
       sw, h('div', { class: 'grow' }),
       h('div', { class: 'sync', id: 'sync-ind', role: 'status', 'aria-live': 'polite' }, h('i', { class: 'spin', 'aria-hidden': 'true' }), h('span', { class: 'sync-t hide-sm' })),
       h('button', { class: 'btn ghost sm', id: 'sync-btn', type: 'button', title: "Ma'lumotlarni serverdan qayta yuklash", 'aria-label': 'Yangilash', onclick: function () { HRG.sync({ force: true, toast: true }).then(function () { HRG.toast('Yangilandi'); }, function () { }); } }, h('span', { 'aria-hidden': 'true', text: '↻' }), h('span', { class: 'hide-sm', text: ' Yangilash' })),
-      h('div', { class: 'user' }, h('span', { class: 'avatar', text: HRG.initials(u.ism) }), h('div', { class: 'user-t' }, h('b', { text: u.ism }), h('span', { text: HRG.ROLES[u.rol] || u.rol }))),
+      h('div', { class: 'user' }, h('span', { class: 'avatar', text: HRG.initials(u.ism) }), h('div', { class: 'user-t' }, h('b', { text: u.ism }), h('span', { text: (HRG.ROLES[u.rol] || u.rol) + (HRG.coLock() ? ' · ' + HRG.CO[HRG.coLock()].name : '') }))),
       h('button', { class: 'btn ghost sm', type: 'button', onclick: logout }, HRG.icon('out', 16), h('span', { class: 'hide-sm', text: ' Chiqish' })));
     app.appendChild(h('div', { class: 'shell' }, side, h('div', { class: 'main' }, HRG.demo ? h('div', { class: 'demo-bar', text: "Demo rejimi — ma'lumotlar xayoliy va saqlanmaydi" }) : null, top, h('main', { id: 'view', tabindex: '-1' })),
       h('div', { class: 'nav-back', onclick: function () { side.classList.remove('open'); document.body.classList.remove('nav-open'); } })));
-    syncSwitcher(); applyBrand(); HRG.syncUI();
+    enforceCo(); syncSwitcher(); applyBrand(); HRG.syncUI();
   }
   HRG.rebuildShell = function () { buildShell(); HRG.go(); };
   function logout() {
@@ -192,7 +212,8 @@
   /* ---------- Ishga tushirish ---------- */
   function enter() {
     buildShell();
-    if (!location.hash) location.hash = '#/' + (firstRoute() || 'bosh'); else HRG.go();
+    var cur = ROUTES.filter(function (r) { return r.id === HRG.route(); })[0];
+    if (!location.hash || !cur || !routeOk(cur)) location.hash = '#/' + (firstRoute() || 'bosh'); else HRG.go();   // oldingi foydalanuvchidan qolgan ruxsatsiz manzil: ogohlantirishsiz birinchi bo'limga
     HRG.startBackground();
   }
   // r — login javobi ({user, sync}); bo'lmasa mavjud token bilan sahifa ochilgan.

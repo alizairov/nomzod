@@ -568,7 +568,7 @@
         function again() { paint(content, D, pdf); }
         if (D.rows.length) {
           bar.appendChild(HRG.select(periods.slice().reverse().map(function (p) { return { value: p, label: 'Davr: ' + p }; }), F.period, { 'aria-label': 'Davr', onchange: function (e) { F.period = e.target.value; CM.limit = 40; again(); } }));
-          bar.appendChild(HRG.select([{ value: 'all', label: 'Kompaniya: Hammasi' }, { value: 'savod', label: 'Kompaniya: Savod' }, { value: 'avto', label: 'Kompaniya: Avto Akbar' }], HRG.state.company, { 'aria-label': 'Kompaniya', onchange: function (e) { HRG.setCompany(e.target.value); } }));
+          var coSel = HRG.coFilter(); if (coSel) bar.appendChild(coSel);
           bar.appendChild(HRG.select([{ value: '', label: 'Filial: Hammasi' }].concat(brList.map(function (f) { return { value: f, label: f }; })), F.branch, { 'aria-label': 'Filial', onchange: function (e) { F.branch = e.target.value; again(); } }));
         }
         again();

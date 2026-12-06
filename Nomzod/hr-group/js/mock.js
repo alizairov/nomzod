@@ -49,7 +49,11 @@
       { login: 'ali', ism: 'Ali Zairov', rol: 'admin', faol: true, yaratilgan: isoT(200), oxirgi_kirish: isoT(0) },
       { login: 'hr', ism: 'Malika Karimova', rol: 'hr', faol: true, yaratilgan: isoT(150), oxirgi_kirish: isoT(1) },
       { login: 'dilshod', ism: 'Dilshod Rahimov', rol: 'hr', faol: true, yaratilgan: isoT(120), oxirgi_kirish: isoT(3) },
-      { login: 'rekruter', ism: 'Nigora Saidova', rol: 'rekruter', faol: true, yaratilgan: isoT(100), oxirgi_kirish: isoT(0) }
+      { login: 'rekruter', ism: 'Nigora Saidova', rol: 'rekruter', faol: true, yaratilgan: isoT(100), oxirgi_kirish: isoT(0) },
+      // Rahbariyat (demo): Ta'sischi — ikkala kompaniya; Bosh direktor — bitta kompaniyaga biriktirilgan (kompaniya)
+      { login: 'founder', ism: "Ta'sischi (demo)", rol: 'founder', kompaniya: '', faol: true, yaratilgan: isoT(90), oxirgi_kirish: isoT(2) },
+      { login: 'ceo-savod', ism: 'Savod direktori (demo)', rol: 'ceo', kompaniya: 'savod', faol: true, yaratilgan: isoT(90), oxirgi_kirish: isoT(2) },
+      { login: 'ceo-avto', ism: 'Avto Akbar direktori (demo)', rol: 'ceo', kompaniya: 'avto', faol: true, yaratilgan: isoT(90), oxirgi_kirish: isoT(3) }
     ];
 
     // ---- Xodimlar (60) ----
@@ -240,12 +244,260 @@
     return { rows: rows, comments: comments, ready: true };
   }
 
+  var ENPS_LIKERT = ['Vazifalar aniq', 'Jihoz/resurs', 'Ish yuklamasi', 'Grafik', 'Rahbar: hurmat', 'Rahbar: fikr', 'Rahbar: ochiqlik', 'Rahbar: adolat',
+    'Maosh mosligi', "Maosh o'z vaqtida", 'Bonus/jarima', 'Hamkorlik', 'Jamoa muhiti', 'Psix. xavfsizlik', "Bo'limlararo", "O'sish", 'Rivojlanish',
+    "E'tirof", 'Fikr tinglanadi', 'Rahbariyatga ishonch', "Ma'lumot", 'Faxr', 'Muvozanat', 'Sharoit'];   // serverdagi ENPS_LIKERT bilan bir xil
+
+  // ---------- Rahbar kabineti: hisob-kitob ----------
+  // DIQQAT: bu blok apps-script/HRGroup.gs dagi «Rahbar kabineti: hisob-kitob» bloki bilan AYNAN bir xil nusxa (sof funksiyalar). Birini o'zgartirsangiz, ikkinchisini ham yangilang.
+  // Faqat YIG'INDILAR qaytariladi: ism, telefon, nomzod yoki alohida xodim ma'lumoti yo'q. Narx/maosh/shartnoma summasi umuman ishlatilmaydi.
+  //
+  // XULOSALAR QOIDALARI (RK_T chegaralari; daraja: ok | warn | bad):
+  //  Qo'nimsizlik (12 oy)     = ketganlar / o'rtacha soni * 100, o'rtacha = (12 oy oldingi + hozirgi faol soni) / 2; o'rtacha soni >= 10 bo'lsa baholanadi.
+  //                             >= 25% bad, >= 15% warn, aks holda ok.
+  //  Shu oy ketganlar         : ketganlar >= 3 va qabul qilinganlardan ko'p bo'lsa warn.
+  //  Shtat to'ldirilganligi   = sum(min(band, shtat)) / sum(shtat) * 100: < 70% bad, < 85% warn, aks holda ok.
+  //  Muddati o'tgan vakansiya : >= 3 ta bad, 1-2 ta warn; ochiq so'rovlar bor-u muddati o'tgani yo'q bo'lsa ok.
+  //  Nomzodsiz ochiq vakansiya: yuborilganiga > 7 kun bo'lib, hali nomzodi yo'q ochiq so'rovlar (>= 1 ta) warn.
+  //  Yopish muddati           : so'nggi 12 oyda yopilgan >= 3 ta so'rov o'rtacha: >= 45 kun bad, >= 30 kun warn.
+  //  Sinovdan o'tish (90 kun) = o'tgan / (o'tgan + o'tmagan) * 100, kamida 3 ta qaror bo'lsa: < 60% bad, < 75% warn, aks holda ok.
+  //                             (Qaror sanasi saqlanmaydi: «oxirgi 90 kun» sinov tugash sanasi bo'yicha olinadi.)
+  //  eNPS darajasi            : <= -10 bad, < 20 warn, aks holda ok (js/enps.js dagi darajalar bilan bir xil). 5 tadan kam javobda ko'rsatilmaydi.
+  //  eNPS o'zgarishi          : oldingi davrdan >= +5 ok; <= -5 warn; <= -15 bad.
+  //  Eng past jihat (1-5)     : o'rtacha < 2.5 bad, < 3.2 warn (kamida 5 ta javob).
+  //  Ish qidiruvchilar ulushi : «Faol qidiryapman» >= 25% bad, >= 15% warn.
+  var RK_T = {
+    minN: 5, minAvgHC: 10, turnWarn: 15, turnBad: 25, leaveMin: 3, fillWarn: 85, fillBad: 70, overdueBad: 3, noCandDays: 7,
+    closeWarn: 30, closeBad: 45, minClosed: 3, passWarn: 75, passBad: 60, minProbation: 3,
+    enpsBad: -10, enpsWarn: 20, enpsDrop: 5, enpsDropBad: 15, enpsRise: 5, stmtWarn: 3.2, stmtBad: 2.5, jobWarn: 15, jobBad: 25
+  };
+  var RK_NAMES = { savod: 'Savod', avto: 'Avto Akbar', all: 'Jami' };
+  var RK_OPEN_VAC = ['Yangi', 'Ishda', 'Nomzodlar yuborildi', 'Suhbat bosqichida'];
+  var RK_ENPS_GROUPS = [['Ishim', 4], ['Rahbar', 4], ['Maosh', 3], ['Jamoa', 4], ["O'sish", 4], ['Kompaniya', 5]];
+
+  function rkRound_(v, d) { var k = Math.pow(10, d || 0); return Math.round(v * k) / k; }
+  function rkPct_(a, b) { return b ? rkRound_(a / b * 100, 1) : null; }
+  function rkDay_(s) { s = String(s || ''); return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : ''; }
+  function rkMonth_(s) { return rkDay_(s).slice(0, 7); }
+  function rkShiftMonth_(key, n) {
+    var y = +key.slice(0, 4), m = +key.slice(5, 7) - 1 + n;
+    y += Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+    return y + '-' + (m < 9 ? '0' : '') + (m + 1);
+  }
+  function rkAddDays_(iso, n) { return new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) + n)).toISOString().slice(0, 10); }
+  function rkDiff_(a, b) { // b - a (kun)
+    return Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 86400000);
+  }
+  function rkNum_(v) { var r = rkRound_(v, 1); return String(r).replace('.', ','); }
+  function rkSigned_(v) { return v > 0 ? '+' + v : (v < 0 ? '−' + Math.abs(v) : '0'); }
+  function rkMean_(a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : null; }
+
+  function rkEmp_(emps, T, lavs, cos) {
+    var cm = T.slice(0, 7), pm = rkShiftMonth_(cm, -1), d3 = rkAddDays_(T, -91), d12 = rkAddDays_(T, -365);
+    var active = emps.filter(function (e) { return e.ish_holati !== 'Ishdan ketgan'; });
+    var o = {
+      faol: active.length, tatilda: active.filter(function (e) { return e.ish_holati === "Ta'tilda" || e.ish_holati === 'Dekretda'; }).length,
+      qabul_bu_oy: 0, qabul_otgan_oy: 0, ketgan_bu_oy: 0, ketgan_otgan_oy: 0
+    };
+    emps.forEach(function (e) {
+      var k = rkMonth_(e.kirgan);
+      if (k === cm) o.qabul_bu_oy++; else if (k === pm) o.qabul_otgan_oy++;
+      if (e.ish_holati === 'Ishdan ketgan' && e.ketgan_sana) { var l = rkMonth_(e.ketgan_sana); if (l === cm) o.ketgan_bu_oy++; else if (l === pm) o.ketgan_otgan_oy++; }
+    });
+    function turn(from) {
+      var left = emps.filter(function (e) { return e.ish_holati === 'Ishdan ketgan' && e.ketgan_sana && e.ketgan_sana > from; }).length;
+      var start = emps.filter(function (e) { return e.kirgan && e.kirgan <= from && (e.ish_holati !== 'Ishdan ketgan' || !e.ketgan_sana || e.ketgan_sana > from); }).length;
+      var avg = (start + active.length) / 2;
+      return { left: left, avg: avg, pct: avg >= 1 ? rkRound_(left / avg * 100, 1) : null };
+    }
+    var t3 = turn(d3), t12 = turn(d12);
+    o.ketgan_3 = t3.left; o.ketgan_12 = t12.left; o.qonimsizlik_3 = t3.pct; o.qonimsizlik_12 = t12.pct; o.ortacha_12 = rkRound_(t12.avg, 1);
+    var by = {};
+    active.forEach(function (e) { var f = String(e.filial || '').trim(); if (f) by[f] = (by[f] || 0) + 1; });
+    o.filiallar = Object.keys(by).map(function (f) { return { nomi: f, soni: by[f] }; }).sort(function (a, b) { return b.soni - a.soni || (a.nomi < b.nomi ? -1 : 1); }).slice(0, 8);
+    var reja = 0, band = 0, filled = 0, vacant = 0, n = 0;
+    (lavs || []).forEach(function (l) {
+      if (!l.faol || cos.indexOf(l.kompaniya) < 0 || !l.shtat) return;
+      n++; reja += l.shtat; band += l.band || 0; filled += Math.min(l.shtat, l.band || 0); vacant += Math.max(0, l.shtat - (l.band || 0));
+    });
+    o.shtat = n ? { reja: reja, band: band, bosh: vacant, toldirilgan: rkPct_(filled, reja) } : null;
+    return o;
+  }
+
+  function rkRec_(vacs, cands, events, T, stages) {
+    var cm = T.slice(0, 7), y1 = rkAddDays_(T, -365);
+    var open = vacs.filter(function (v) { return RK_OPEN_VAC.indexOf(v.holat) >= 0; });
+    var overdue = open.filter(function (v) { return v.qolgan_kun != null && v.qolgan_kun < 0; });
+    var noCand = open.filter(function (v) { var d = rkDay_(v.yuborilgan); return d && !(v.nomzodlar && v.nomzodlar.total) && rkDiff_(d, T) > RK_T.noCandDays; });
+    var closedNow = vacs.filter(function (v) { return v.holat === 'Yopildi' && rkMonth_(v.yopilgan) === cm; });
+    var days = [];
+    vacs.forEach(function (v) {
+      var a = rkDay_(v.yuborilgan), b = rkDay_(v.yopilgan);
+      if (v.holat === 'Yopildi' && a && b && b > y1) { var d = rkDiff_(a, b); if (d >= 0) days.push(d); }
+    });
+    var live = cands.filter(function (c) { return !c.arxiv; }), cnt = {};
+    live.forEach(function (c) { cnt[c.bosqich] = (cnt[c.bosqich] || 0) + 1; });
+    var hired = {};
+    cands.forEach(function (c) { if (c.bosqich === 'qabul' && rkMonth_(c.bosqich_vaqt) === cm) hired[c.id] = true; });
+    var ids = {}; cands.forEach(function (c) { ids[c.id] = true; });
+    events.forEach(function (e) { if (e.ga === 'qabul' && rkMonth_(e.vaqt) === cm && ids[e.nomzod_id]) hired[e.nomzod_id] = true; });
+    return {
+      ochiq: open.length, ochiq_oringa: open.reduce(function (a, v) { return a + (v.soni || 1); }, 0), muddati_otgan: overdue.length, nomzodsiz: noCand.length,
+      yopilgan_bu_oy: closedNow.length, yopilgan_12: days.length, ortacha_kun: days.length ? rkRound_(rkMean_(days), 1) : null,
+      voronka: stages.map(function (s) { return { key: s.key, label: s.label, soni: cnt[s.key] || 0 }; }),
+      jarayonda: live.filter(function (c) { return ['qabul', 'zaxira', 'rad'].indexOf(c.bosqich) < 0; }).length,
+      qabul_bu_oy: Object.keys(hired).length
+    };
+  }
+
+  function rkOb_(plans, tasks, T) {
+    var d90 = rkAddDays_(T, -90), by = {};
+    tasks.forEach(function (t) { var b = by[t.reja_id] || (by[t.reja_id] = { n: 0, d: 0 }); b.n++; if (t.holat === 'Bajarildi') b.d++; });
+    var act = plans.filter(function (p) { return p.holat === 'Jarayonda'; });
+    var pc = act.map(function (p) { return by[p.id] && by[p.id].n ? by[p.id].d / by[p.id].n * 100 : null; }).filter(function (x) { return x != null; });
+    var recent = function (p) { return p.sinov_tugash && p.sinov_tugash >= d90; };
+    var pass = plans.filter(function (p) { return p.holat === 'Yakunlandi' && recent(p); }).length;
+    var fail = plans.filter(function (p) { return p.holat === 'Xayrlashildi' && recent(p); }).length;
+    return {
+      jarayonda: act.length, uzaytirilgan: plans.filter(function (p) { return p.holat === 'Uzaytirildi'; }).length, otgan_90: pass, otmagan_90: fail,
+      otish_foiz: pass + fail ? rkPct_(pass, pass + fail) : null, ortacha_bajarilish: pc.length ? rkRound_(rkMean_(pc), 0) : null
+    };
+  }
+
+  function rkEnpsLevel_(v) { return v <= -10 ? 'kritik' : (v < 0 ? 'past' : (v < 20 ? "o'rtacha" : (v <= 40 ? 'yaxshi' : "a'lo"))); }
+  function rkEnpsScore_(vals) {
+    var p = 0, d = 0;
+    vals.forEach(function (v) { if (v >= 9) p++; else if (v < 7) d++; });
+    return vals.length ? (p - d) / vals.length * 100 : null;
+  }
+  // rows: eNPS qatorlari (anonim). dropSmall — «Jami» uchun 5 tadan kam javobli kompaniya hisobga olinmaydi (js/enps.js dagi qoida).
+  function rkEnps_(rows, names, dropSmall) {
+    var periods = [];
+    rows.forEach(function (r) { if (periods.indexOf(r.davr) < 0) periods.push(r.davr); });
+    periods.sort();
+    var out = { tayyor: periods.length > 0, davr: '', javoblar: 0, ball: null, oldingi_davr: '', oldingi_ball: null, delta: null, daraja: '', ish_qidirish: null, past: [], sohalar: [] };
+    if (!periods.length) return out;
+    function pick(p) {
+      var sel = rows.filter(function (r) { return r.davr === p; });
+      if (dropSmall) { var c = {}; sel.forEach(function (r) { c[r.kompaniya] = (c[r.kompaniya] || 0) + 1; }); sel = sel.filter(function (r) { return c[r.kompaniya] >= RK_T.minN; }); }
+      return sel;
+    }
+    var P = periods[periods.length - 1], sel = pick(P);
+    out.davr = P; out.javoblar = sel.length;
+    var pi = periods.length - 2;
+    if (pi >= 0) { var prev = pick(periods[pi]); out.oldingi_davr = periods[pi]; if (prev.length >= RK_T.minN) out.oldingi_ball = Math.round(rkEnpsScore_(prev.map(function (r) { return r.enps; }))); }
+    if (sel.length < RK_T.minN) return out;   // anonimlik: 5 tadan kam javobda hech qanday raqam ko'rsatilmaydi
+    out.ball = Math.round(rkEnpsScore_(sel.map(function (r) { return r.enps; })));
+    if (out.oldingi_ball != null) out.delta = out.ball - out.oldingi_ball;
+    out.daraja = rkEnpsLevel_(out.ball);
+    out.ish_qidirish = rkPct_(sel.filter(function (r) { return r.job === 'Faol qidiryapman'; }).length, sel.length);
+    var stm = [];
+    names.forEach(function (nm, k) {
+      var v = sel.map(function (r) { return r.likert[k]; }).filter(function (x) { return x != null; });
+      if (v.length >= RK_T.minN) stm.push({ nom: nm, ortacha: rkRound_(rkMean_(v), 1), n: v.length, i: k });
+    });
+    out.past = stm.slice().sort(function (a, b) { return a.ortacha - b.ortacha || a.i - b.i; }).slice(0, 3).map(function (x) { return { nom: x.nom, ortacha: x.ortacha, n: x.n }; });
+    var at = 0;
+    RK_ENPS_GROUPS.forEach(function (g) {
+      var v = [];
+      for (var j = at; j < at + g[1]; j++) sel.forEach(function (r) { if (r.likert[j] != null) v.push(r.likert[j]); });
+      at += g[1];
+      if (v.length >= RK_T.minN) out.sohalar.push({ nom: g[0], ortacha: rkRound_(rkMean_(v), 1) });
+    });
+    return out;
+  }
+
+  // Bitta blok uchun xulosalar: [{daraja, matn}] (prefix — kompaniya nomi, «Jami» blokida ishlatiladi)
+  function rkConclusions_(b, label) {
+    var out = [], p = label ? label + ': ' : '', x = b.xodimlar, r = b.rekruting, o = b.onboarding, e = b.enps;
+    function add(d, t) { out.push({ daraja: d, matn: p + t }); }
+    if (x.qonimsizlik_12 != null && x.ortacha_12 >= RK_T.minAvgHC) {
+      var t12 = x.qonimsizlik_12;
+      if (t12 >= RK_T.turnBad) add('bad', "Kadrlar qo'nimsizligi 12 oyda " + rkNum_(t12) + "% — juda yuqori");
+      else if (t12 >= RK_T.turnWarn) add('warn', "Kadrlar qo'nimsizligi 12 oyda " + rkNum_(t12) + "% — me'yordan yuqori");
+      else add('ok', "Kadrlar qo'nimsizligi 12 oyda " + rkNum_(t12) + "% — me'yor doirasida");
+    }
+    if (x.ketgan_bu_oy >= RK_T.leaveMin && x.ketgan_bu_oy > x.qabul_bu_oy) add('warn', 'Shu oy ' + x.ketgan_bu_oy + ' kishi ketdi, ' + x.qabul_bu_oy + ' kishi qabul qilindi');
+    if (x.shtat && x.shtat.toldirilgan != null) {
+      var f = x.shtat.toldirilgan, tx = "Shtat " + rkNum_(f) + "% to'ldirilgan" + (x.shtat.bosh ? ' (' + x.shtat.bosh + " ta o'rin bo'sh)" : '');
+      add(f < RK_T.fillBad ? 'bad' : (f < RK_T.fillWarn ? 'warn' : 'ok'), tx);
+    }
+    if (r.muddati_otgan >= 1) add(r.muddati_otgan >= RK_T.overdueBad ? 'bad' : 'warn', r.muddati_otgan + " ta vakansiya muddati o'tgan");
+    else if (r.ochiq > 0) add('ok', "Barcha ochiq vakansiyalar (" + r.ochiq + " ta) muddatida");
+    if (r.nomzodsiz >= 1) add('warn', r.nomzodsiz + " ta ochiq vakansiyaga " + RK_T.noCandDays + " kundan oshdi, hali nomzod yo'q");
+    if (r.yopilgan_12 >= RK_T.minClosed && r.ortacha_kun != null && r.ortacha_kun >= RK_T.closeWarn)
+      add(r.ortacha_kun >= RK_T.closeBad ? 'bad' : 'warn', "Vakansiyani yopish o'rtacha " + rkNum_(r.ortacha_kun) + ' kun — uzoq');
+    if (o.otgan_90 + o.otmagan_90 >= RK_T.minProbation) {
+      var pf = o.otish_foiz;
+      add(pf < RK_T.passBad ? 'bad' : (pf < RK_T.passWarn ? 'warn' : 'ok'), 'Sinov muddatidan o\'tish ' + rkNum_(pf) + '% (oxirgi 90 kunda ' + o.otgan_90 + ' / ' + (o.otgan_90 + o.otmagan_90) + ')');
+    }
+    if (e && e.ball != null) {
+      add(e.ball <= RK_T.enpsBad ? 'bad' : (e.ball < RK_T.enpsWarn ? 'warn' : 'ok'), 'eNPS ' + rkSigned_(e.ball) + " — «" + e.daraja + "» daraja (" + e.davr + ')');
+      if (e.delta != null && e.delta >= RK_T.enpsRise) add('ok', 'eNPS ' + rkSigned_(e.oldingi_ball) + ' → ' + rkSigned_(e.ball) + " ga ko'tarildi");
+      else if (e.delta != null && e.delta <= -RK_T.enpsDrop) add(e.delta <= -RK_T.enpsDropBad ? 'bad' : 'warn', 'eNPS ' + rkSigned_(e.oldingi_ball) + ' → ' + rkSigned_(e.ball) + ' ga tushdi');
+      if (e.past.length && e.past[0].ortacha < RK_T.stmtWarn) add(e.past[0].ortacha < RK_T.stmtBad ? 'bad' : 'warn', 'Xodimlar eng past baholagan jihat: «' + e.past[0].nom + '» (' + rkNum_(e.past[0].ortacha) + ' / 5)');
+      if (e.ish_qidirish != null && e.ish_qidirish >= RK_T.jobWarn) add(e.ish_qidirish >= RK_T.jobBad ? 'bad' : 'warn', rkNum_(e.ish_qidirish) + '% xodim faol ish qidirmoqda');
+    }
+    return out;
+  }
+  function rkSort_(list) {
+    var w = { bad: 0, warn: 1, ok: 2 };
+    return list.map(function (x, i) { return { x: x, i: i }; }).sort(function (a, b) { return w[a.x.daraja] - w[b.x.daraja] || a.i - b.i; }).map(function (o) { return o.x; });
+  }
+
+  function rkLoyiha_(items, stages) {
+    var tot = 0, done = 0, by = {};
+    stages.forEach(function (s) { by[s.key] = { key: s.key, nomi: s.nomi, bajarildi: 0, jami: 0 }; });
+    items.forEach(function (r) {
+      var b = by[r.bosqich]; if (!b) return;
+      b.jami++; tot++;
+      if (r.holat === 'bajarildi') { b.bajarildi++; done++; }
+    });
+    return { jami: tot, bajarildi: done, foiz: rkPct_(done, tot), bosqichlar: stages.map(function (s) { return by[s.key]; }) };
+  }
+
+  // D: { today, cos:[kompaniyalar], withAll, emps, cands, events, vacs, plans, obTasks, enps:{rows}, lavs:[{kompaniya,shtat,band,faol}], stages:[{key,label}], enpsNames, loyiha:{items, stages}|null }
+  function rkBuild_(D) {
+    var T = D.today, blocks = {}, per = {};
+    function block(co) {
+      var isAll = co === 'all', cos = isAll ? D.cos : [co];
+      var emps = D.emps.filter(function (e) { return isAll || (e.companies || []).indexOf(co) >= 0; });
+      var cands = D.cands.filter(function (c) { return isAll || c.kompaniya === co; }), ids = {};
+      cands.forEach(function (c) { ids[c.id] = true; });
+      var events = D.events.filter(function (v) { return isAll || ids[v.nomzod_id]; });
+      var vacs = D.vacs.filter(function (v) { return isAll || v.company === co; });
+      var plans = D.plans.filter(function (p) { return isAll || p.kompaniya === co; }), pid = {};
+      plans.forEach(function (p) { pid[p.id] = true; });
+      var tasks = D.obTasks.filter(function (t) { return pid[t.reja_id]; });
+      var rows = D.enps.rows.filter(function (r) { return isAll || r.kompaniya === co; });
+      var b = {
+        kompaniya: co, nomi: RK_NAMES[co], xodimlar: rkEmp_(emps, T, D.lavs, cos), rekruting: rkRec_(vacs, cands, events, T, D.stages),
+        onboarding: rkOb_(plans, tasks, T), enps: rkEnps_(rows, D.enpsNames, isAll)
+      };
+      return b;
+    }
+    D.cos.forEach(function (co) { blocks[co] = block(co); per[co] = rkSort_(rkConclusions_(blocks[co], '')); blocks[co].xulosalar = per[co]; });
+    if (D.withAll) {
+      var all = block('all'), list = [];
+      if (D.cos.length > 1) {
+        D.cos.forEach(function (co) { list = list.concat(rkConclusions_(blocks[co], RK_NAMES[co])); });
+        list = rkSort_(list);
+        var bw = list.filter(function (x) { return x.daraja !== 'ok'; }), oks = list.filter(function (x) { return x.daraja === 'ok'; });
+        list = bw.concat(oks.slice(0, Math.max(4, 12 - bw.length))).slice(0, 14);
+      } else list = per[D.cos[0]] || [];
+      all.xulosalar = list; blocks.all = all;
+    }
+    var res = { kompaniyalar: D.cos.slice(), bloklar: blocks };
+    if (D.loyiha) res.loyiha = rkLoyiha_(D.loyiha.items, D.loyiha.stages);
+    return res;
+  }
+
   /* ---------- Amallar ---------- */
   function fail(code, msg) { var e = new Error(msg); e.code = code; throw e; }
   // Har bir amal uchun ruxsat (serverdagi ACTIONS.perm bilan bir xil). null — har qanday kirgan foydalanuvchi.
   var PERM = { login: null, logout: null, me: null, bootstrap: null, sync: null, 'candidates.list': ['kanban.view', 'stat.rek'], 'candidates.save': 'kanban.edit', 'candidates.move': 'kanban.edit', 'candidates.addNote': 'kanban.edit', 'candidates.history': 'kanban.view', 'candidates.events': ['kanban.view', 'stat.rek'], 'candidates.archive': 'kanban.edit', 'candidates.delete': 'kanban.delete',
     'vacancies.list': ['vak.view', 'stat.rek', 'kanban.view'], 'vacancies.update': 'vak.edit', 'employees.list': ['emp.view', 'stat.emp'], 'employees.updateStatus': 'emp.edit',
-    'enps.get': 'stat.enps',
+    'enps.get': 'stat.enps', 'rahbar.get': 'rahbar',
     'tasks.list': 'task.view', 'tasks.save': 'task.edit', 'tasks.move': 'task.edit', 'tasks.delete': 'task.edit',
     'users.list': 'sys.settings', 'users.add': 'sys.settings', 'users.resetPassword': 'sys.settings', 'users.update': 'sys.settings', 'journal.list': 'sys.journal',
     'huquq.get': 'sys.huquq', 'huquq.save': 'sys.huquq', 'huquq.reset': 'sys.huquq', 'huquq.addProfile': 'sys.huquq', 'huquq.renameProfile': 'sys.huquq', 'huquq.deleteProfile': 'sys.huquq',
@@ -264,7 +516,7 @@
     return out;
   }
   function initHuquq() {
-    return [{ key: 'hr', label: PG.labels.hr, builtin: true, perms: PG.defaults.hr.slice() }, { key: 'rekruter', label: PG.labels.rekruter, builtin: true, perms: PG.defaults.rekruter.slice() }];
+    return ['hr', 'rekruter', 'founder', 'ceo'].map(function (k) { return { key: k, label: PG.labels[k], builtin: true, perms: PG.defaults[k].slice() }; });
   }
   function profiles() { return [{ key: 'admin', label: PG.labels.admin, builtin: true, perms: permKeys(true) }].concat(S.huquq); }
   function profileOf(k) { return profiles().filter(function (p) { return p.key === k; })[0] || null; }
@@ -279,10 +531,22 @@
     var cnt = {}; S.users.forEach(function (u) { if (u.faol) cnt[u.rol] = (cnt[u.rol] || 0) + 1; });
     return { profiles: profiles().map(function (p) { return { key: p.key, label: p.label, builtin: p.builtin, perms: p.perms.slice(), count: cnt[p.key] || 0 }; }), groups: PG.groups, deps: PG.deps };
   }
+  var WRITE = /^(candidates\.(save|move|addNote|archive|delete)|vacancies\.update|employees\.updateStatus|tasks\.(save|move|delete)|users\.(add|resetPassword|update)|huquq\.(save|reset|addProfile|renameProfile|deleteProfile)|ob(Create|Update|Add|Set|Regenerate|Delete|Save)\w*|loyiha\w+|org(Save|Delete|Reorder|Move|Approve|FilialCheck)\w*)$/;
   var PUB = { orgPublic: 1, obEmployeeView: 1, obEmployeeDone: 1, obTestStart: 1, obTestSubmit: 1, obEmployeeSurvey: 1 };   // xodim sahifasi: login yo'q, faqat havola tokeni
   var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
   var nowIso = function () { return new Date().toISOString(); };
-  var pubU = function (u) { return { login: u.login, ism: u.ism, rol: u.rol, faol: u.faol, yaratilgan: u.yaratilgan, oxirgi_kirish: u.oxirgi_kirish }; };
+  var pubU = function (u) { return { login: u.login, ism: u.ism, rol: u.rol, kompaniya: cof(u), faol: u.faol, yaratilgan: u.yaratilgan, oxirgi_kirish: u.oxirgi_kirish }; };
+  // Kompaniya doirasi (serverdagi scopeCo_ nusxasi): kompaniyaga biriktirilgan foydalanuvchi uchun uning kompaniyasi, aks holda ''
+  function cof(u) { return u && (u.kompaniya === 'savod' || u.kompaniya === 'avto') ? u.kompaniya : ''; }
+  // Foydalanuvchi kompaniyasi qoidasi (serverdagi userKompaniya_): ceo majburiy; admin/hr/founder uchun ''
+  function userKomp(rol, raw) {
+    var k = String(raw == null ? '' : raw).trim();
+    if (k && ['savod', 'avto'].indexOf(k) < 0) fail('BAD_REQUEST', "Kompaniya noto'g'ri.");
+    if (rol === 'ceo' && !k) fail('BAD_REQUEST', "Bosh direktor uchun kompaniyani tanlang (Savod yoki Avto Akbar).");
+    if (rol === 'admin' || rol === 'hr' || rol === 'founder') k = '';
+    return k;
+  }
+  var vacIn = function (v, co) { return !co || HRG.coFromRaw(v.kompaniya).indexOf(co) >= 0; };
   var userBy = function (l) { return S.users.filter(function (u) { return u.login === l; })[0]; };
   var stageOk = function (k) { return STAGES.some(function (s) { return s.key === k; }); };
   function logA(u, action, d) { S.log.push({ vaqt: nowIso(), login: u ? u.login : '', action: action, tafsilot: d || '' }); }
@@ -298,7 +562,11 @@
   function filDisp(t) { return S && S.org ? HRG.filial.display(t, S.org.fil) : t; }
   function candView(c) { var o = clone(c), d = filDisp(c.filial); if (c.filial && d !== c.filial) o.filial_raw = c.filial; o.filial = d; return o; }
   function empView(e) { var o = clone(e); o.filial = filDisp(e.filial); return o; }
-  function enpsView() { var o = clone(S.enps); o.rows.forEach(function (r) { r.filial = filDisp(r.filial); }); return o; }
+  function enpsView(u) {
+    var o = clone(S.enps), co = cof(u); o.rows.forEach(function (r) { r.filial = filDisp(r.filial); });
+    if (co) { o.rows = o.rows.filter(function (r) { return r.kompaniya === co; }); o.comments = o.comments.filter(function (c) { return c.kompaniya === co; }); }
+    return o;
+  }
   function orgPubFils(co) {
     return S.org.fil.filter(function (f) { return f.faol && (!co || f.kompaniyalar.indexOf(co) >= 0); }).sort(function (a, b) { return a.tartib - b.tartib; })
       .map(function (f) { return { nomi: f.nomi, turi: f.turi, kompaniyalar: f.kompaniyalar.slice(), muqobil: f.muqobil_nomlar.slice() }; });
@@ -308,7 +576,7 @@
     login: function (u, p) {
       var l = String(p.login || '').toLowerCase(); if (l === 'admin') l = 'ali'; if (l === 'rekruter' || l === 'hr') { /* ok */ }
       var user = userBy(l);
-      if (!user) fail('BAD_LOGIN', "Demo: login topilmadi (ali, hr, dilshod yoki rekruter).");
+      if (!user) fail('BAD_LOGIN', "Demo: login topilmadi (ali, hr, dilshod, rekruter, founder, ceo-savod yoki ceo-avto).");
       if (!user.faol) fail('INACTIVE', 'Hisob faol emas. Administratorga murojaat qiling.');
       user.oxirgi_kirish = nowIso(); logA(user, 'login', '');
       var out = { token: 'demo-' + user.login, user: pubU(user) };
@@ -319,10 +587,10 @@
     me: function (u) { return { user: pubU(u) }; },
     bootstrap: function (u) {
       var o = {
-        user: pubU(u), stages: STAGES, sources: SOURCES, taskStatuses: TASK_ST, vacancyStatuses: VAC_ST, empStatuses: EMP_ST, priorities: PRIOS,
-        lists: { companies: [{ id: 'savod', name: "Savod o'quv markazi", branches: BR }, { id: 'avto', name: 'Avto Akbar avtomaktabi', branches: BR }], positions: POS },
-        users: S.users.filter(function (x) { return x.faol; }).map(function (x) { return { login: x.login, ism: x.ism, rol: x.rol }; }),
-        filiallar: orgPubFils('')
+        user: pubU(u), kompaniya: cof(u), stages: STAGES, sources: SOURCES, taskStatuses: TASK_ST, vacancyStatuses: VAC_ST, empStatuses: EMP_ST, priorities: PRIOS,
+        lists: { companies: [{ id: 'savod', name: "Savod o'quv markazi", branches: BR }, { id: 'avto', name: 'Avto Akbar avtomaktabi', branches: BR }].filter(function (c) { return !cof(u) || c.id === cof(u); }), positions: POS },
+        users: S.users.filter(function (x) { return x.faol; }).map(function (x) { return { login: x.login, ism: x.ism, rol: x.rol, kompaniya: cof(x) }; }),
+        filiallar: orgPubFils(cof(u))
       };
       o.perms = userPerms(u); o.profiles = profiles().map(function (p) { return { key: p.key, label: p.label, builtin: p.builtin }; });
       if (u.rol === 'admin') { o.matrix = {}; profiles().forEach(function (p) { o.matrix[p.key] = p.perms.slice(); }); }
@@ -336,13 +604,14 @@
       if (can(u, ['vak.view', 'stat.rek', 'kanban.view'])) o.vacancies = H['vacancies.list'](u);
       if (can(u, 'task.view')) o.tasks = H['tasks.list'](u);
       if (can(u, ['emp.view', 'stat.emp'])) o.employees = H['employees.list'](u);
-      if (can(u, 'stat.enps')) o.enps = enpsView();
-      if (can(u, 'ob.view')) { var ob = S.ob; o.obTemplates = clone(ob.tpls); o.obTplTasks = clone(ob.tpltasks); o.obPlans = clone(ob.plans); o.obTasks = clone(ob.tasks); o.obTests = clone(ob.tests); o.obFeedback = clone(ob.fb); }
-      if (can(u, 'ly.view')) { o.loyiha = clone(S.ly.items); o.loyihaSet = [{ key: 'boshlanish', qiymat: S.ly.boshlanish }]; }
+      if (can(u, 'stat.enps')) o.enps = enpsView(u);
+      if (can(u, 'rahbar')) o.rahbar = H['rahbar.get'](u);
+      if (can(u, 'ob.view')) { var ob = obScoped(cof(u)); o.obTemplates = clone(ob.tpls); o.obTplTasks = clone(ob.tpltasks); o.obPlans = clone(ob.plans); o.obTasks = clone(ob.tasks); o.obTests = clone(ob.tests); o.obFeedback = clone(ob.fb); }
+      if (can(u, 'ly.view') && !cof(u)) { o.loyiha = clone(S.ly.items); o.loyihaSet = [{ key: 'boshlanish', qiymat: S.ly.boshlanish }]; }
       if (can(u, 'org.view')) o.org = orgAll(u);
       return o;
     },
-    'candidates.list': function () { return S.cands.map(candView); },
+    'candidates.list': function (u) { var co = cof(u); return S.cands.filter(function (c) { return !co || c.kompaniya === co; }).map(candView); },
     'candidates.save': function (u, p) {
       var d = p.candidate || p, fio = String(d.fio || '').trim();
       if (fio.length < 2) fail('BAD_REQUEST', 'F.I.Sh kiritilmagan.');
@@ -402,14 +671,19 @@
       var m = String(p.matn || '').trim(); if (!m) fail('BAD_REQUEST', "Izoh bo'sh.");
       var evn = { vaqt: nowIso(), nomzod_id: p.id, login: u.login, tur: 'izoh', dan: '', ga: '', matn: m }; S.hist.push(evn); return clone(evn);
     },
-    'candidates.history': function (u, p) { return clone(S.hist.filter(function (h) { return h.nomzod_id === p.id; }).sort(function (a, b) { return a.vaqt < b.vaqt ? 1 : -1; })); },
-    'candidates.events': function () { return clone(S.hist.filter(function (h) { return h.tur === 'bosqich' || h.tur === 'yaratildi'; })); },
+    'candidates.history': function (u, p) {
+      var co = cof(u); if (co && !S.cands.some(function (c) { return c.id === p.id && c.kompaniya === co; })) fail('NOT_FOUND', 'Nomzod topilmadi.');
+      return clone(S.hist.filter(function (h) { return h.nomzod_id === p.id; }).sort(function (a, b) { return a.vaqt < b.vaqt ? 1 : -1; })); },
+    'candidates.events': function (u) {
+      var co = cof(u), ids = {}; S.cands.forEach(function (c) { if (!co || c.kompaniya === co) ids[c.id] = true; });
+      return clone(S.hist.filter(function (h) { return (h.tur === 'bosqich' || h.tur === 'yaratildi') && ids[h.nomzod_id]; }));
+    },
     'candidates.archive': function (u, p) {
       var c = S.cands.filter(function (x) { return x.id === p.id; })[0]; if (!c) fail('NOT_FOUND', 'Nomzod topilmadi.');
       c.arxiv = !!p.arxiv; S.hist.push({ vaqt: nowIso(), nomzod_id: c.id, login: u.login, tur: 'arxiv', dan: '', ga: '', matn: p.arxiv ? 'Arxivga olindi' : 'Arxivdan chiqarildi' }); return clone(c);
     },
     'candidates.delete': function (u, p) { var n = S.cands.length; S.cands = S.cands.filter(function (x) { return x.id !== p.id; }); if (n === S.cands.length) fail('NOT_FOUND', 'Nomzod topilmadi.'); return true; },
-    'vacancies.list': function () { return S.vacs.map(vacOut).reverse(); },
+    'vacancies.list': function (u) { var co = cof(u); return S.vacs.filter(function (v) { return vacIn(v, co); }).map(vacOut).reverse(); },
     'vacancies.update': function (u, p) {
       var v = S.vacs.filter(function (x) { return x.id === p.id; })[0]; if (!v) fail('NOT_FOUND', "So'rov topilmadi.");
       if (p.holat !== undefined) {
@@ -421,8 +695,8 @@
       if (p.hr_izohi !== undefined) v.hr_izohi = String(p.hr_izohi);
       logA(u, 'vacancies.update', v.id); return vacOut(v);
     },
-    'employees.list': function () { return S.emps.map(empView); },
-    'enps.get': function () { return enpsView(); },
+    'employees.list': function (u) { var co = cof(u); return S.emps.filter(function (e) { return !co || e.companies.indexOf(co) >= 0; }).map(empView); },
+    'enps.get': function (u) { return enpsView(u); },
     'employees.updateStatus': function (u, p) {
       var e = S.emps.filter(function (x) { return x.key === p.key; })[0]; if (!e) fail('NOT_FOUND', 'Xodim topilmadi.');
       if (EMP_ST.indexOf(p.ish_holati) < 0) fail('BAD_REQUEST', "Ish holati noto'g'ri.");
@@ -431,7 +705,7 @@
       logA(u, 'employees.updateStatus', e.key + ' -> ' + e.ish_holati);
       return empView(e);                    // to'liq xodim yozuvi (eski 5 maydon ham ichida)
     },
-    'tasks.list': function (u) { return clone(S.tasks.filter(function (t) { return taskVisible(u, t); })); },
+    'tasks.list': function (u) { var co = cof(u); return clone(S.tasks.filter(function (t) { return taskVisible(u, t) && (!co || !t.kompaniya || t.kompaniya === co); })); },
     'tasks.save': function (u, p) {
       var d = p.task || p, title = String(d.sarlavha || '').trim(); if (title.length < 2) fail('BAD_REQUEST', 'Sarlavhani kiriting.');
       var f = { sarlavha: title, tavsif: d.tavsif || '', masul: d.masul || '', muddat: d.muddat || '', ustuvorlik: PRIOS.indexOf(d.ustuvorlik) >= 0 ? d.ustuvorlik : 'Oddiy', kompaniya: d.kompaniya || '', bogliq: d.bogliq || '' };
@@ -465,15 +739,19 @@
       if (userBy(l)) fail('BAD_REQUEST', 'Bunday login mavjud.');
       if (String(p.ism || '').trim().length < 2) fail('BAD_REQUEST', 'Ismni kiriting.');
       if (!profileOf(p.rol)) fail('BAD_REQUEST', "Rol noto'g'ri.");
-      S.users.push({ login: l, ism: p.ism.trim(), rol: p.rol, faol: true, yaratilgan: nowIso(), oxirgi_kirish: '' });
-      logA(u, 'users.add', l); return { login: l, parol: rndPass() };
+      var komp = userKomp(p.rol, p.kompaniya);
+      S.users.push({ login: l, ism: p.ism.trim(), rol: p.rol, kompaniya: komp, faol: true, yaratilgan: nowIso(), oxirgi_kirish: '' });
+      logA(u, 'users.add', l + (komp ? ' (' + komp + ')' : '')); return { login: l, parol: rndPass() };
     },
     'users.resetPassword': function (u, p) { var x = userBy(p.login); if (!x) fail('NOT_FOUND', 'Foydalanuvchi topilmadi.'); logA(u, 'users.resetPassword', x.login); return { login: x.login, parol: rndPass() }; },
     'users.update': function (u, p) {
       var x = userBy(p.login); if (!x) fail('NOT_FOUND', 'Foydalanuvchi topilmadi.');
       if (p.rol !== undefined && !profileOf(p.rol)) fail('BAD_REQUEST', "Rol noto'g'ri.");
       if (p.faol && !profileOf(p.rol !== undefined ? p.rol : x.rol)) fail('BAD_REQUEST', "Foydalanuvchining profili o'chirilgan. Avval rolni tanlang.");
-      if (p.rol !== undefined) { if (x.login === u.login && p.rol !== x.rol) fail('BAD_REQUEST', "O'z rolingizni o'zgartira olmaysiz."); x.rol = p.rol; }
+      if (p.rol !== undefined && x.login === u.login && p.rol !== x.rol) fail('BAD_REQUEST', "O'z rolingizni o'zgartira olmaysiz.");
+      var kNew = (p.rol !== undefined || p.kompaniya !== undefined) ? userKomp(p.rol !== undefined ? p.rol : x.rol, p.kompaniya !== undefined ? p.kompaniya : x.kompaniya) : null;   // avval tekshiriladi, keyin yoziladi
+      if (p.rol !== undefined) x.rol = p.rol;
+      if (kNew !== null) x.kompaniya = kNew;
       if (p.faol !== undefined) { if (x.login === u.login && !p.faol) fail('BAD_REQUEST', "O'zingizni o'chira olmaysiz."); x.faol = !!p.faol; }
       logA(u, 'users.update', x.login); return pubU(x);
     },
@@ -512,6 +790,22 @@
       var n = S.users.filter(function (x) { return x.faol && x.rol === pr.key; }).length;
       if (n) fail('BAD_REQUEST', 'Bu profilda ' + n + " ta faol foydalanuvchi bor. Avval ularning rolini o'zgartiring.");
       S.huquq = S.huquq.filter(function (x) { return x !== pr; }); logA(u, 'huquq.deleteProfile', pr.key + ' (' + pr.label + ')'); return huquqOut();
+    },
+    // Rahbar kabineti (server aRahbar_ nusxasi): demo ma'lumotlardan hisoblanadi; kompaniyaga biriktirilgan foydalanuvchi uchun faqat o'z kompaniyasi
+    'rahbar.get': function (u) {
+      var co = cof(u);
+      if (u.rol === 'ceo' && !co) fail('FORBIDDEN', "Bosh direktor hisobi kompaniyaga biriktirilmagan. Administratorga murojaat qiling.");
+      var band = orgBand(co), lavs = S.org.lav.filter(function (l) { return !co || l.kompaniya === co; }).map(function (l) { return { kompaniya: l.kompaniya, shtat: l.shtat || 0, band: band.lav[l.id] ? band.lav[l.id].band : 0, faol: l.faol !== false }; });
+      var plans = S.ob.plans.filter(function (p) { return !co || p.kompaniya === co; }), pid = {};
+      plans.forEach(function (p) { pid[p.id] = true; });
+      var D = {
+        today: HRG.today(), cos: co ? [co] : ['savod', 'avto'], withAll: !co,
+        emps: H['employees.list'](u), cands: H['candidates.list'](u), events: H['candidates.events'](u), vacs: H['vacancies.list'](u),
+        plans: clone(plans), obTasks: S.ob.tasks.filter(function (t) { return pid[t.reja_id]; }).map(function (t) { return { reja_id: t.reja_id, holat: t.holat }; }),
+        enps: enpsView(u), lavs: lavs, stages: STAGES, enpsNames: ENPS_LIKERT,
+        loyiha: (!co && u.rol !== 'ceo') ? { items: S.ly.items, stages: (window.HRG_LOYIHA_SEED || { bosqichlar: [] }).bosqichlar } : null
+      };
+      var res = rkBuild_(D); res.generated = nowIso(); res.kompaniya = co; return res;
     },
     'journal.list': function (u, p) { return clone(S.log.slice(-(p.limit || 200)).reverse()); }
   };
@@ -554,6 +848,15 @@
         { id: 'OF-0003', reja_id: c.plan.id, turi: 'mentor', muallif: 'Dilnoza Saidova', sana: HRG.addDays(T, -6), ball: 4, matn: "Metodika bo'yicha bilimi yaxshi, vaqtni boshqarishda biroz mashq kerak." },
         { id: 'OF-0004', reja_id: c.plan.id, turi: 'sorovnoma', muallif: 'Madina Yusupova', sana: HRG.addDays(T, -10), ball: 5, matn: 'Jamoa juda yaxshi kutib oldi.' });
     }
+    // 4) Yakunlangan sinov muddatlari (Rahbar kabineti uchun: oxirgi 90 kunda o'tgan / o'tmagan)
+    [['Sotuv menejeri', 'Aziza Normatova', 70, 'Yakunlandi', 'd-ok1'], ['Instruktor', 'Sanjar Qosimov', 75, 'Yakunlandi', 'd-ok2'], ["Arab tili o'qituvchisi", 'Zarina Ergasheva', 80, 'Yakunlandi', 'd-ok3'],
+      ['Instruktor', 'Doniyor Hasanov', 78, 'Xayrlashildi', 'd-no1'], ['Sotuv menejeri', 'Bekzod Aliyev', 66, 'Xayrlashildi', 'd-no2']].forEach(function (x) {
+      var r = mk(x[0], x[1], '+998 90 000 00 00', 'Mentor', x[2], x[4]);
+      if (!r) return;
+      finish(r, function () { return true; }, 86);
+      if (x[3] === 'Xayrlashildi') r.tasks.forEach(function (t, i) { if (i % 3 === 2) { t.holat = 'Kutilmoqda'; t.bajarildi_sana = ''; t.kim = ''; } });
+      r.plan.holat = x[3]; r.plan.qaror_izoh = x[3] === 'Yakunlandi' ? 'Sinovdan muvaffaqiyatli o\'tdi.' : "Sinov natijasi qoniqarsiz, hamkorlik to'xtatildi.";
+    });
     ob.seq.fb = ob.fb.length;
     return ob;
   }
@@ -570,6 +873,18 @@
     return { plan: plan, tasks: tasks };
   }
   var obFind = function (arr, id) { return arr.filter(function (x) { return x.id === id; })[0]; };
+  // Kompaniyaga qirqilgan onboarding ma'lumoti (serverdagi aObAll_(user) nusxasi); co bo'sh bo'lsa — hammasi
+  function obScoped(co) {
+    var ob = S.ob;
+    if (!co) return ob;
+    var tpl = {}, plan = {}, test = {};
+    ob.tpls.forEach(function (t) { if (t.kompaniya === co) tpl[t.id] = true; });
+    ob.plans.forEach(function (p) { if (p.kompaniya === co) plan[p.id] = true; });
+    var tt = ob.tpltasks.filter(function (t) { return tpl[t.shablon_id]; });
+    tt.forEach(function (t) { if (t.test_id) test[t.test_id] = true; });
+    return { tpls: ob.tpls.filter(function (t) { return tpl[t.id]; }), tpltasks: tt, plans: ob.plans.filter(function (p) { return plan[p.id]; }), tasks: ob.tasks.filter(function (t) { return plan[t.reja_id]; }),
+      tests: ob.tests.filter(function (t) { return test[t.id]; }), fb: ob.fb.filter(function (f) { return plan[f.reja_id]; }) };
+  }
   function obPlanBy(token) {
     var p = S.ob.plans.filter(function (x) { return x.token === token; })[0];
     if (!p) fail('BAD_LINK', "Havola noto'g'ri yoki eskirgan. HR xodimidan yangi havola so'rang.");
@@ -807,30 +1122,31 @@
     return o;
   }
   var S_ob_tpls = function () { return S && S.ob ? S.ob.tpls : null; };
-  function orgBand() {
+  function orgBand(co) {
     var out = { lav: {}, nomatch: {}, empFil: {} }, idx = {};
     S.org.lav.forEach(function (l) { var k = l.kompaniya + '|' + orgNorm(l.nomi); if (!idx[k]) idx[k] = l; });
     S.emps.forEach(function (e) {
-      if (e.ish_holati === 'Ishdan ketgan') return;
+      if (e.ish_holati === 'Ishdan ketgan' || (co && e.companies.indexOf(co) < 0)) return;
       var fr = HRG.filial.resolve(e.filial, S.org.fil);
       if (fr) out.empFil[fr.id] = (out.empFil[fr.id] || 0) + 1;
       if (!e.lavozim) return;
       var nl = orgNorm(e.lavozim);
-      e.companies.forEach(function (co) {
-        var l = idx[co + '|' + nl];
-        if (!l) { var kk = co + '|' + nl; (out.nomatch[kk] = out.nomatch[kk] || { id: kk, kompaniya: co, lavozim: e.lavozim, soni: 0 }).soni++; return; }
+      e.companies.forEach(function (cx) {
+        if (co && cx !== co) return;
+        var l = idx[cx + '|' + nl];
+        if (!l) { var kk = cx + '|' + nl; (out.nomatch[kk] = out.nomatch[kk] || { id: kk, kompaniya: cx, lavozim: e.lavozim, soni: 0 }).soni++; return; }
         var b = out.lav[l.id] || (out.lav[l.id] = { band: 0, fil: {} }); b.band++;
         if (fr) b.fil[fr.id] = (b.fil[fr.id] || 0) + 1;
       });
     });
     return out;
   }
-  function orgUsage(band) {
+  function orgUsage(band, co) {
     var u = {}; function at(id) { return u[id] || (u[id] = { id: id, lav: 0, emp: 0, cand: 0, vak: 0 }); }
-    S.org.lav.forEach(function (l) { l.filial_ids.forEach(function (id) { at(id).lav++; }); });
+    S.org.lav.forEach(function (l) { if (co && l.kompaniya !== co) return; l.filial_ids.forEach(function (id) { at(id).lav++; }); });
     Object.keys(band.empFil).forEach(function (id) { at(id).emp = band.empFil[id]; });
-    S.cands.forEach(function (c) { if (c.arxiv) return; var f = HRG.filial.resolve(c.filial, S.org.fil); if (f) at(f.id).cand++; });
-    S.vacs.forEach(function (v) { var f = HRG.filial.resolve(v.filial, S.org.fil); if (f) at(f.id).vak++; });
+    S.cands.forEach(function (c) { if (c.arxiv || (co && c.kompaniya !== co)) return; var f = HRG.filial.resolve(c.filial, S.org.fil); if (f) at(f.id).cand++; });
+    S.vacs.forEach(function (v) { if (!vacIn(v, co)) return; var f = HRG.filial.resolve(v.filial, S.org.fil); if (f) at(f.id).vak++; });
     return Object.keys(u).map(function (k) { return u[k]; });
   }
   function orgLavOut(u, l, band) {
@@ -840,11 +1156,13 @@
     return o;
   }
   function orgAll(u) {
-    var band = orgBand();
+    var co = cof(u), band = orgBand(co), lavs = S.org.lav.filter(function (l) { return !co || l.kompaniya === co; }), lavIds = {};
+    lavs.forEach(function (l) { lavIds[l.id] = true; });
     return {
-      filUsage: orgUsage(band), sozlamalar: [{ id: 'filial_tekshirildi', v: !!S.org.tekshirildi }],
-      filiallar: clone(S.org.fil), bolimlar: clone(S.org.bol), lavozimlar: S.org.lav.map(function (l) { return orgLavOut(u, l, band); }), yoriqnomalar: clone(S.org.yor),
-      shablonlar: S.ob.tpls.map(function (t) { return { id: t.id, kompaniya: t.kompaniya, lavozim: t.lavozim, nomi: t.nomi }; }),
+      filUsage: orgUsage(band, co), sozlamalar: [{ id: 'filial_tekshirildi', v: !!S.org.tekshirildi }],
+      filiallar: clone(S.org.fil.filter(function (f) { return !co || f.kompaniyalar.indexOf(co) >= 0; })), bolimlar: clone(S.org.bol.filter(function (b) { return !co || b.kompaniya === co; })),
+      lavozimlar: lavs.map(function (l) { return orgLavOut(u, l, band); }), yoriqnomalar: clone(S.org.yor.filter(function (y) { return !co || lavIds[y.lavozim_id]; })),
+      shablonlar: S.ob.tpls.filter(function (t) { return !co || t.kompaniya === co; }).map(function (t) { return { id: t.id, kompaniya: t.kompaniya, lavozim: t.lavozim, nomi: t.nomi }; }),
       nomalum: Object.keys(band.nomatch).map(function (k) { return band.nomatch[k]; }).sort(function (a, b) { return b.soni - a.soni; })
     };
   }
@@ -1029,6 +1347,8 @@
               var login = /^demo-(.+)$/.exec(token || ''); user = login && userBy(login[1]);
               if (!user || !user.faol) fail('UNAUTH', 'Sessiya tugagan. Qaytadan kiring.');
               if (!can(user, PERM[action])) fail('FORBIDDEN', "Bu amal uchun ruxsatingiz yo'q.");
+              // Kompaniyaga biriktirilgan hisob faqat ko'ra oladi (serverdagi doPost qoidasi)
+              if (cof(user) && WRITE.test(action)) fail('FORBIDDEN', "Kompaniyaga biriktirilgan hisob faqat ko'rish uchun.");
             }
             res(H[action](user, payload || {}));
           } catch (e) { rej(e); }
