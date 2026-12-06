@@ -58,7 +58,7 @@
       stat('Shu oy ketgan', String(x.ketgan_bu_oy), x.ketgan_bu_oy > x.qabul_bu_oy && x.ketgan_bu_oy >= 3 ? 'warn' : '', "o'tgan oy: " + x.ketgan_otgan_oy),
       stat("Qo'nimsizlik 3 oy", num(x.qonimsizlik_3, '%'), '', x.ketgan_3 + ' kishi ketgan'),
       stat("Qo'nimsizlik 12 oy", num(x.qonimsizlik_12, '%'), toneTurn(x.qonimsizlik_12), x.ketgan_12 + ' kishi ketgan')));
-    if (s) kids.push(h('div', { class: 'rk-fill' }, h('div', { class: 'rk-fill-t' }, h('b', { text: "Shtat to'ldirilganligi: " + num(s.toldirilgan, '%') }), h('span', { class: 'muted', text: s.band + ' band · ' + s.reja + ' shtat · ' + s.bosh + " ta bo'sh o'rin" })), meter(s.toldirilgan, toneFill(s.toldirilgan))));
+    if (s) kids.push(h('div', { class: 'rk-fill' }, h('div', { class: 'rk-fill-t' }, h('b', { text: "Shtat to'ldirilganligi: " + num(s.toldirilgan, '%') }), h('span', { class: 'muted', text: (s.reja - s.bosh) + ' / ' + s.reja + " o'rin band · " + s.bosh + " ta bo'sh" + (s.band > s.reja - s.bosh ? ' · ' + (s.band - (s.reja - s.bosh)) + ' ortiqcha' : '') })), meter(s.toldirilgan, toneFill(s.toldirilgan))));
     kids.push(h('h4', { class: 'rk-sub', text: "Filiallar bo'yicha faol xodimlar" }));
     kids.push(C.bars((x.filiallar || []).map(function (f) { return { label: f.nomi, value: f.soni }; }), { limit: 8 }));
     return section('Xodimlar', more('stat-xodim', 'stat.emp'), h('div', null, kids), { sub: "Xodimlar anketasi va ish holatlari asosida" });
@@ -66,7 +66,7 @@
   function recCard(b) {
     var r = b.rekruting, by = {};
     r.voronka.forEach(function (v) { by[v.key] = v.soni; });
-    var rows = MAIN.map(function (k, i) { return { label: HRG.stageLabel(k), value: by[k] || 0, conv: i && by[MAIN[i - 1]] ? HRG.pct(by[k] || 0, by[MAIN[i - 1]]) : null, color: HRG.STAGE_COLOR ? HRG.STAGE_COLOR[k] : null }; });
+    var rows = MAIN.map(function (k, i) { return { label: HRG.stageLabel(k), value: by[k] || 0, conv: null, color: HRG.STAGE_COLOR ? HRG.STAGE_COLOR[k] : null }; });
     var kids = [h('div', { class: 'rk-stats' },
       stat('Ochiq vakansiya', String(r.ochiq), '', r.ochiq_oringa + " ta o'rin"),
       stat("Muddati o'tgan", String(r.muddati_otgan), toneOver(r.muddati_otgan)),
