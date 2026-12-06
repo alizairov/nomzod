@@ -753,6 +753,7 @@
       if (p.rol !== undefined) x.rol = p.rol;
       if (kNew !== null) x.kompaniya = kNew;
       if (p.faol !== undefined) { if (x.login === u.login && !p.faol) fail('BAD_REQUEST', "O'zingizni o'chira olmaysiz."); x.faol = !!p.faol; }
+      if (p.ism !== undefined) { var nm = String(p.ism || '').trim().slice(0, 80); if (nm.length < 2) fail('BAD_REQUEST', 'Ismni kiriting.'); x.ism = nm; }
       logA(u, 'users.update', x.login); return pubU(x);
     },
     'huquq.get': function () { return huquqOut(); },
