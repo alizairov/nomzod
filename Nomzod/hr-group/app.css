@@ -876,3 +876,66 @@ g.pk:focus-visible .col-hit{fill:var(--soft)}
 .xf-chip i{font-style:normal;font-size:1.05rem;line-height:1;margin-left:4px;opacity:.7}
 .xf-chip:hover i{opacity:1}
 @media print{.xf-bar{display:none}}
+
+/* ---------- Rahbar kabineti (Ta'sischi / Bosh direktor) ---------- */
+.sr-only{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.co-lock{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:11px;background:var(--soft);color:var(--accent-d);font-weight:700;font-size:.88rem}
+.co-lock i{width:10px;height:10px;border-radius:50%}
+.rk{display:flex;flex-direction:column;gap:14px}
+.rk-hero{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;padding:18px 22px;border-radius:var(--r);color:#fff;background:linear-gradient(135deg,#131815 0%,var(--accent-d) 100%)}
+.rk-hero h2{font-size:1.55rem;font-weight:700;letter-spacing:-.015em;margin-top:2px}
+.rk-hero-k{font-size:.74rem;text-transform:uppercase;letter-spacing:.12em;opacity:.7;font-weight:600}
+.rk-hero-d{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:.84rem}
+.rk-hero-d b{font-size:1.05rem}.rk-hero-d span{opacity:.75}
+.rk-conc header,.rk-cmp header,.rk-ly header{margin-bottom:10px}
+.rk-conc h2,.rk-cmp h2,.rk-ly h2{font-size:1.1rem;font-weight:700}
+.rk-concl{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+.rk-c{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;line-height:1.35}
+.rk-c i{flex:none;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-weight:800;font-size:.8rem;color:#fff;margin-top:0}
+.rk-c.ok{background:#F1FAF4;border-color:#CDEBD8}.rk-c.ok i{background:var(--ok)}
+.rk-c.warn{background:#FFF8E5;border-color:#F2DDA2}.rk-c.warn i{background:#E3A12F}
+.rk-c.bad{background:#FDF0EE;border-color:#F0C5C0}.rk-c.bad i{background:var(--err)}
+.rk-kpis{margin-bottom:0}
+.rk-grid{margin-top:0}
+.rk-card-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.rk-more{height:32px;padding:0 12px;font-size:.82rem}
+.rk-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}
+.rk-stat{background:#F7F9F8;border:1px solid var(--line);border-radius:10px;padding:9px 12px;border-left:4px solid #C9D1CC}
+.rk-stat.warn{border-left-color:#E3A12F;background:#FFFBF0}.rk-stat.bad{border-left-color:var(--err);background:#FEF5F4}
+.rk-stat-v{font-size:1.45rem;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+.rk-stat-l{font-size:.78rem;color:var(--ink);font-weight:600;margin-top:1px}
+.rk-stat-s{font-size:.74rem;margin-top:1px}
+.rk-sub{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 0 8px;font-weight:700}
+.rk-note{font-size:.8rem;margin-top:10px}
+.rk-meter{height:10px;border-radius:99px;background:#E8ECEA;overflow:hidden;min-width:60px}
+.rk-meter i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.rk-meter.warn i{background:#E3A12F}.rk-meter.bad i{background:var(--err)}
+.rk-fill{margin:4px 0 6px}
+.rk-fill-t{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.86rem;margin-bottom:6px}
+.rk-low{display:flex;flex-direction:column;gap:8px}
+.rk-low-r{display:grid;grid-template-columns:minmax(110px,34%) 1fr 36px;gap:10px;align-items:center;font-size:.86rem}
+.rk-low-r b{text-align:right}
+.rk-tbl{width:100%;border-collapse:collapse;font-size:.9rem}
+.rk-tbl th,.rk-tbl td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left}
+.rk-tbl thead th{font-size:.76rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);background:#F6F8F7}
+.rk-tbl .n{text-align:right;font-variant-numeric:tabular-nums}
+.rk-tbl tbody th{font-weight:600}
+.rk-tbl tbody tr:last-child th,.rk-tbl tbody tr:last-child td{border-bottom:0}
+.rk-tbl td:last-child,.rk-tbl thead th:last-child{background:#F6F8F7;font-weight:700}
+.rk-t-warn{color:#8A5A00;font-weight:700;background:#FFF8E5}.rk-t-bad{color:#9B1C12;font-weight:700;background:#FDF0EE}
+.rk-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.rk-big{font-size:2rem;letter-spacing:-.02em;color:var(--accent-d)}
+.rk-ly .rk-meter{height:14px}
+.rk-ly-list{display:flex;flex-direction:column;gap:9px;margin-top:14px}
+.rk-ly-r{display:grid;grid-template-columns:minmax(150px,38%) 1fr 54px;gap:10px;align-items:center;font-size:.86rem}
+.rk-ly-r b{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:640px){.rk-hero{padding:14px 16px}.rk-hero-d{align-items:flex-start}.rk-ly-r{grid-template-columns:1fr 50px}.rk-ly-r .rk-meter{grid-column:1/-1;order:3}}
+.pdf-root .rk{gap:10px}
+.pdf-root .rk-hero{display:none}
+.pdf-root .rk-more{display:none}
+.pdf-root .rk-grid{grid-template-columns:1fr 1fr}
+.pdf-root .rk-stats{grid-template-columns:repeat(2,1fr)}
+.pdf-root .rk-tbl{font-size:11px}
+.pdf-root .rk-c{padding:6px 9px;font-size:11.5px}
+.pdf-root .rk-conc,.pdf-root .rk-cmp,.pdf-root .rk-ly{break-inside:avoid}
+@media print{.rk-hero,.rk-c,.rk-meter i,.rk-stat{-webkit-print-color-adjust:exact;print-color-adjust:exact}.rk-more{display:none}}
