@@ -32,6 +32,20 @@
     });
   }
 
+  function editUser(u, done) {
+    var ism = h('input', { type: 'text', maxlength: 80, value: u.ism }), err = h('div', { class: 'form-err', role: 'alert' });
+    HRG.modal({
+      title: 'Foydalanuvchini tahrirlash', body: h('div', { class: 'form-grid' }, HRG.field('Login', h('input', { type: 'text', value: u.login, disabled: true }), { hint: "Login o'zgarmaydi (vazifa va nomzodlarga bog'langan)" }), HRG.field("To'liq ism", ism, { req: true }), err),
+      actions: [{ label: 'Bekor qilish', kind: 'ghost', onClick: function (c) { c(); } }, { label: 'Saqlash', kind: 'primary', onClick: function (c, b) {
+        err.textContent = ''; var v = ism.value.trim(); if (v.length < 2) { err.textContent = 'Ismni kiriting.'; return; }
+        if (v === u.ism) { c(); return; }
+        b.disabled = true;
+        HRG.api('users.update', { login: u.login, ism: v }).then(function () { (HRG.state.boot.users || []).forEach(function (x) { if (x.login === u.login) x.ism = v; }); if (HRG.user().login === u.login) HRG.user().ism = v; HRG.data.touch(); HRG.toast('Saqlandi'); c(); done(); }, function (e) { b.disabled = false; err.textContent = e.message; });
+      } }]
+    });
+    setTimeout(function () { ism.focus(); ism.select(); }, 50);
+  }
+
   HRG.views.sozlamalar = {
     render: function (root, tok) {
       var hq = HRG.btn('Huquqlar', '', function () { HRG.nav('huquqlar'); }); hq.prepend(HRG.icon('shield', 16));
@@ -74,7 +88,7 @@
             var rp = HRG.btn('Parolni tiklash', 'ghost sm', function () {
               HRG.confirm('Parolni tiklash', '«' + u.ism + '» uchun yangi parol yaratiladi. Eski parol ishlamaydi.', 'Tiklash').then(function (ok) { if (ok) HRG.api('users.resetPassword', { login: u.login }).then(function (r) { showPassword(r.login, r.parol, 'Yangi parol'); }, function (e) { HRG.toast(e.message, 'err'); }); });
             });
-            tb.appendChild(h('tr', { class: u.faol ? '' : 'inactive' }, h('td', null, h('b', { text: u.login }), self ? h('span', { class: 'muted', text: ' (siz)' }) : null), h('td', { text: u.ism }), h('td', null, rs), h('td', null, ksel), h('td', null, HRG.badge(u.faol ? 'Faol' : 'Faol emas', u.faol ? 'ok' : '')), h('td', { class: 'nowrap', text: u.oxirgi_kirish ? HRG.fmtDateTime(u.oxirgi_kirish) : '—' }), h('td', null, h('div', { class: 'row-gap' }, rp, tg))));
+            tb.appendChild(h('tr', { class: u.faol ? '' : 'inactive' }, h('td', null, h('b', { text: u.login }), self ? h('span', { class: 'muted', text: ' (siz)' }) : null), h('td', null, h('span', { class: 'row-gap' }, h('span', { text: u.ism }), (function () { var eb = HRG.btn('', 'ghost sm icon', function () { editUser(u, loadUsers); }, { title: 'Ismni tahrirlash', 'aria-label': 'Ismni tahrirlash: ' + u.login }); eb.appendChild(HRG.icon('pencil', 15)); return eb; })())), h('td', null, rs), h('td', null, ksel), h('td', null, HRG.badge(u.faol ? 'Faol' : 'Faol emas', u.faol ? 'ok' : '')), h('td', { class: 'nowrap', text: u.oxirgi_kirish ? HRG.fmtDateTime(u.oxirgi_kirish) : '—' }), h('td', null, h('div', { class: 'row-gap' }, rp, tg))));
           });
           uBox.appendChild(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, ['Login', 'Ism', 'Rol', 'Kompaniya', 'Holat', 'Oxirgi kirish', 'Amallar'].map(function (x) { return h('th', { text: x }); }))), tb)));
         }, function (e) { HRG.clear(uBox); uBox.appendChild(HRG.errBox(e)); });
