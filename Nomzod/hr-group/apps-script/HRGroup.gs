@@ -1168,7 +1168,8 @@ function rkEmp_(emps, T, lavs, cos) {
   o.filiallar = Object.keys(by).map(function (f) { return { nomi: f, soni: by[f] }; }).sort(function (a, b) { return b.soni - a.soni || (a.nomi < b.nomi ? -1 : 1); }).slice(0, 8);
   var reja = 0, band = 0, filled = 0, vacant = 0, n = 0;
   (lavs || []).forEach(function (l) {
-    if (!l.faol || cos.indexOf(l.kompaniya) < 0 || !l.shtat) return;
+    var lc = l.kompaniyalar || [l.kompaniya];   // umumiy lavozim har bir kompaniya blokida bor, «jami»da bir marta sanaladi
+    if (!l.faol || !l.shtat || !lc.some(function (c) { return cos.indexOf(c) >= 0; })) return;
     n++; reja += l.shtat; band += l.band || 0; filled += Math.min(l.shtat, l.band || 0); vacant += Math.max(0, l.shtat - (l.band || 0));
   });
   o.shtat = n ? { reja: reja, band: band, bosh: vacant, toldirilgan: rkPct_(filled, reja) } : null;
@@ -1307,7 +1308,7 @@ function rkLoyiha_(items, stages) {
   return { jami: tot, bajarildi: done, foiz: rkPct_(done, tot), bosqichlar: stages.map(function (s) { return by[s.key]; }) };
 }
 
-// D: { today, cos:[kompaniyalar], withAll, emps, cands, events, vacs, plans, obTasks, enps:{rows}, lavs:[{kompaniya,shtat,band,faol}], stages:[{key,label}], enpsNames, loyiha:{items, stages}|null }
+// D: { today, cos:[kompaniyalar], withAll, emps, cands, events, vacs, plans, obTasks, enps:{rows}, lavs:[{kompaniya,kompaniyalar,shtat,band,faol}], stages:[{key,label}], enpsNames, loyiha:{items, stages}|null }
 function rkBuild_(D) {
   var T = D.today, blocks = {}, per = {};
   function block(co) {
@@ -1352,11 +1353,12 @@ function aRahbar_(user) {
   var key = 'x_rahbar_' + (co || 'all');
   var hit = MEMO.force ? null : cgetObj_(key);
   if (hit) return hit;
-  var emps = aEmpList_(user), lavs = [], band = null;
-  try { band = orgBand_(co, emps); } catch (e) { band = null; }
+  var emps = aEmpList_(user), lavs = [], band = null, bandAll = null;
+  try { band = orgBand_(co, emps); bandAll = co ? orgBand_('', aEmpList_()) : band; } catch (e) { band = null; }   // umumiy lavozim: band ikkala kompaniya bo'yicha (Bosh direktorga ham)
   if (band) rows_('orglav').forEach(function (l) {
-    if (co && l.kompaniya !== co) return;
-    lavs.push({ kompaniya: l.kompaniya, shtat: num_(l.shtat), band: band.lav[l.id] ? band.lav[l.id].band : 0, faol: l.faol === 'ha' });
+    if (co && !orgHasCo_(l, co)) return;
+    var bb = orgShared_(l) ? bandAll : band;
+    lavs.push({ kompaniya: orgCoKey_(l), kompaniyalar: orgCosOf2_(l), shtat: num_(l.shtat), band: bb.lav[l.id] ? bb.lav[l.id].band : 0, faol: l.faol === 'ha' });
   });
   var plans = rows_('obplan').filter(function (p) { return !co || p.kompaniya === co; }).map(obPlanOut_), pid = {};
   plans.forEach(function (p) { pid[p.id] = true; });
@@ -2525,18 +2527,65 @@ function orgYonalishDefault_(nomi) {
 function orgHas_(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 function orgFind_(rows, id) { id = String(id || ''); if (!id) return null; for (var i = 0; i < rows.length; i++) if (rows[i].id === id) return rows[i]; return null; }
 function orgIds_(v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
-function orgCo_(v) { v = String(v || ''); if (COMPANIES.indexOf(v) < 0) bad_('Kompaniyani tanlang.'); return v; }
-function orgBool_(v) { return !(v === false || v === 'false' || v === '' || v === 0 || v === '0'); }
-// node (id) dan yuqoriga qarab (ota zanjiri) `target` ga yetsa true. field — 'bosh_lavozim_id' yoki 'ota_id'.
-function orgReaches_(rows, id, target, field) {
+// Bo'lim/lavozim kompaniyasi: bitta kalit ('savod') yoki vergul bilan ro'yxat ('savod,avto' — umumiy, ikkala kompaniyaga xizmat qiladi).
+function orgCosOf2_(r) {
+  var v = Array.isArray(r) ? r : String(r && r.kompaniya !== undefined ? r.kompaniya : r || '').split(',');
+  v = v.map(function (x) { return String(x).trim(); });
+  return COMPANIES.filter(function (c) { return v.indexOf(c) >= 0; });
+}
+function orgHasCo_(r, co) { return orgCosOf2_(r).indexOf(co) >= 0; }
+function orgShared_(r) { return orgCosOf2_(r).length > 1; }
+function orgCoKey_(r) { var c = orgCosOf2_(r); return c.length > 1 ? 'umumiy' : (c[0] || ''); }
+// Yaratishda kompaniya: 'savod' | 'avto' | 'savod,avto' | massiv | 'umumiy' (hamma COMPANIES).
+function orgCoList_(v) {
+  var arr = Array.isArray(v) ? v : (String(v || '') === 'umumiy' ? COMPANIES.slice() : String(v || '').split(','));
+  var out = orgCosOf2_(arr);
+  if (!out.length) bad_('Kompaniyani tanlang.');
+  return out;
+}
+// Ro'yxatdagi (vergul bilan) boshliq/ota id lari ichidan `co` kompaniyani qamrab olganini qaytaradi (yo'q bo'lsa ''). field: 'bosh_lavozim_id' | 'ota_id'.
+function orgBossFor_(rows, l, co, field) {
+  var ids = orgIds_(l && l[field || 'bosh_lavozim_id']);
+  for (var i = 0; i < ids.length; i++) { var b = orgFind_(rows, ids[i]); if (b && orgHasCo_(b, co)) return b.id; }
+  return '';
+}
+function orgBossMap_(rows, l, field) {
+  var m = {}; orgCosOf2_(l).forEach(function (c) { m[c] = orgBossFor_(rows, l, c, field); }); return m;
+}
+// `id` dan boshlab kompaniya `co` zanjiri bo'ylab yuqoriga yurib `target` ga yetsa true.
+function orgReachesCo_(rows, id, target, field, co) {
   var seen = {}, cur = orgFind_(rows, id);
   while (cur && !seen[cur.id]) {
     if (cur.id === target) return true;
-    seen[cur.id] = true; cur = orgFind_(rows, cur[field]);
+    seen[cur.id] = true; cur = orgFind_(rows, orgBossFor_(rows, cur, co, field));
   }
   return false;
 }
-
+// Boshliq (lavozim) yoki ota (bo'lim) ro'yxatini tekshiradi; massiv yoki vergulli satr. cos — element kompaniyalari. Tartiblangan vergulli satr qaytaradi.
+function orgCheckBoss_(rows, cur, cos, bossIn, kind) {
+  var isBol = kind === 'bol', field = isBol ? 'ota_id' : 'bosh_lavozim_id';
+  var ids = (Array.isArray(bossIn) ? bossIn : String(bossIn || '').split(',')).map(function (x) { return String(x).trim(); }).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+  if (!ids.length) return '';
+  var bs = ids.map(function (id) {
+    var b = orgFind_(rows, id);
+    if (!b || !cos.some(function (c) { return orgHasCo_(b, c); })) bad_(isBol ? "Yuqori bo'limni to'g'ri tanlang." : "Bo'ysunadigan lavozimni to'g'ri tanlang.");
+    return b;
+  });
+  cos.forEach(function (c) {
+    if (bs.filter(function (b) { return orgHasCo_(b, c); }).length > 1) bad_((isBol ? "Yuqori bo'lim" : "Bo'ysunadigan lavozim") + ' bitta kompaniya uchun faqat bittadan tanlanadi.');
+  });
+  if (cur) bs.forEach(function (b) {
+    cos.forEach(function (c) {
+      if (orgHasCo_(b, c) && orgReachesCo_(rows, b.id, cur.id, field, c)) bad_(isBol ? "Bo'lim o'z-o'ziga yoki o'z quyi bo'limiga bo'ysuna olmaydi." : "Lavozim o'z-o'ziga yoki o'z quyi lavozimiga bo'ysuna olmaydi (aylana hosil bo'ladi).");
+    });
+  });
+  function ord(b) { for (var i = 0; i < cos.length; i++) if (orgHasCo_(b, cos[i])) return i; return 9; }
+  bs.sort(function (a, b) { return ord(a) - ord(b); });
+  return bs.map(function (b) { return b.id; }).join(',');
+}
+function orgCosCover_(r, cos) { return cos.every(function (c) { return orgHasCo_(r, c); }); }
+function orgCosMeet_(r, cos) { return cos.some(function (c) { return orgHasCo_(r, c); }); }
+function orgBool_(v) { return !(v === false || v === 'false' || v === '' || v === 0 || v === '0'); }
 // Xodimlar jadvalidan band sonlari: { lav: {lavId: {band, fil:{filId:n}}}, nomatch: [{id, kompaniya, lavozim, soni}], empFil: {filId: n} }
 // Filial bo'yicha band — xodimning «Filial» matni resolver orqali umumiy ro'yxatdagi filialga moslashganda.
 function orgBand_(co, empsIn) {   // co (ixtiyoriy): faqat shu kompaniya xodimlari hisoblanadi; empsIn (ixtiyoriy): tayyor xodimlar ro'yxati
@@ -2545,8 +2594,9 @@ function orgBand_(co, empsIn) {   // co (ixtiyoriy): faqat shu kompaniya xodimla
   if (!empsIn) { try { emps = aEmpList_(); } catch (e) { emps = []; } }
   if (co) emps = emps.filter(function (e) { return (e.companies || []).indexOf(co) >= 0; });
   var idx = {}, nm = {};
-  rows_('orglav').forEach(function (l) { var k = l.kompaniya + '|' + orgNorm_(l.nomi); if (!idx[k]) idx[k] = l; });
+  rows_('orglav').forEach(function (l) { orgCosOf2_(l).forEach(function (c) { var k = c + '|' + orgNorm_(l.nomi); if (!idx[k]) idx[k] = l; }); });   // umumiy lavozim har bir kompaniya kaliti bilan
   emps.forEach(function (e) {
+    var seenLav = {};   // umumiy lavozimda bitta xodim (ikkala kompaniyada ishlasa ham) bir marta sanaladi
     if (e.ish_holati === 'Ishdan ketgan') return;
     var fr = orgFilialResolve_(e.filial_raw || e.filial);
     if (fr) out.empFil[fr.id] = (out.empFil[fr.id] || 0) + 1;
@@ -2556,6 +2606,8 @@ function orgBand_(co, empsIn) {   // co (ixtiyoriy): faqat shu kompaniya xodimla
       if (co && cx !== co) return;
       var l = idx[cx + '|' + nl];
       if (!l) { var kk = cx + '|' + nl; nm[kk] = nm[kk] || { id: kk, kompaniya: cx, lavozim: e.lavozim, soni: 0 }; nm[kk].soni++; return; }
+      if (seenLav[l.id]) return;
+      seenLav[l.id] = true;
       var b = out.lav[l.id] || (out.lav[l.id] = { band: 0, fil: {} });
       b.band++;
       if (fr) b.fil[fr.id] = (b.fil[fr.id] || 0) + 1;
@@ -2568,10 +2620,11 @@ function orgBand_(co, empsIn) {   // co (ixtiyoriy): faqat shu kompaniya xodimla
 function orgFilOut_(r) {
   return { id: r.id, nomi: r.nomi, kompaniyalar: orgFilCosOf_(r), turi: ORG_FIL_TURI.indexOf(r.turi) >= 0 ? r.turi : 'filial', manzil: r.manzil, muqobil_nomlar: orgFilAliases_(r), faol: r.faol === 'ha', tartib: num_(r.tartib), izoh: r.izoh };
 }
-function orgBolOut_(r) { return { id: r.id, kompaniya: r.kompaniya, nomi: r.nomi, ota_id: r.ota_id, rahbar_lavozim_id: r.rahbar_lavozim_id, rang: r.rang, tartib: num_(r.tartib), izoh: r.izoh, yonalish: ORG_YONALISH.indexOf(r.yonalish) >= 0 ? r.yonalish : orgYonalishDefault_(r.nomi) }; }
+function orgBolOut_(r) { return { id: r.id, kompaniya: orgCoKey_(r), kompaniyalar: orgCosOf2_(r), umumiy: orgShared_(r), ota_map: orgBossMap_(rows_('orgbol'), r, 'ota_id'), nomi: r.nomi, ota_id: r.ota_id, rahbar_lavozim_id: r.rahbar_lavozim_id, rang: r.rang, tartib: num_(r.tartib), izoh: r.izoh, yonalish: ORG_YONALISH.indexOf(r.yonalish) >= 0 ? r.yonalish : orgYonalishDefault_(r.nomi) }; }
 function orgLavOut_(r, band, salary) {
   var b = band && band.lav[r.id], o = {
-    id: r.id, kompaniya: r.kompaniya, bolim_id: r.bolim_id, nomi: r.nomi, bosh_lavozim_id: r.bosh_lavozim_id, shtat: num_(r.shtat), toifa: r.toifa || 'mutaxassis',
+    id: r.id, kompaniya: orgCoKey_(r), kompaniyalar: orgCosOf2_(r), umumiy: orgShared_(r), bosh_map: orgBossMap_(rows_('orglav'), r, 'bosh_lavozim_id'),
+    bolim_id: r.bolim_id, nomi: r.nomi, bosh_lavozim_id: r.bosh_lavozim_id, shtat: num_(r.shtat), toifa: r.toifa || 'mutaxassis',
     filial_ids: orgIds_(r.filial_ids), talablar: r.talablar, vazifalar: r.vazifalar, kpi: r.kpi, ish_tartibi: r.ish_tartibi,
     onboarding_shablon_id: r.onboarding_shablon_id, tartib: num_(r.tartib), x: r.x === '' ? null : num_(r.x), y: r.y === '' ? null : num_(r.y), faol: r.faol === 'ha',
     band: b ? b.band : 0, band_filial: b ? b.fil : {}
@@ -2586,7 +2639,7 @@ function orgYorOut_(r) {
 function orgUsage_(band, co) {
   var u = {};
   function at(id) { return u[id] || (u[id] = { lav: 0, emp: 0, cand: 0, vak: 0 }); }
-  rows_('orglav').forEach(function (l) { if (co && l.kompaniya !== co) return; orgIds_(l.filial_ids).forEach(function (id) { at(id).lav++; }); });
+  rows_('orglav').forEach(function (l) { if (co && !orgHasCo_(l, co)) return; orgIds_(l.filial_ids).forEach(function (id) { at(id).lav++; }); });
   Object.keys(band.empFil || {}).forEach(function (id) { at(id).emp = band.empFil[id]; });
   rows_('cand').forEach(function (c) { if (c.arxiv === 'ha' || (co && c.kompaniya !== co)) return; var f = orgFilialResolve_(c.filial); if (f) at(f.id).cand++; });
   try { aVacList_().forEach(function (v) { if (co && coKey_(v.kompaniya).indexOf(co) < 0) return; var f = orgFilialResolve_(v.filial); if (f) at(f.id).vak++; }); } catch (e) { }
@@ -2595,12 +2648,12 @@ function orgUsage_(band, co) {
 function orgSetting_(key) { var v = ''; rows_('loyihaset').forEach(function (r) { if (r.key === key) v = r.qiymat; }); return v; }
 function aOrgAll_(user) {
   var salary = can_(user, 'org.salary'), co = scopeCo_(user), band = orgBand_(co);
-  var lavs = rows_('orglav').filter(function (r) { return !co || r.kompaniya === co; }), lavIds = {};
+  var lavs = rows_('orglav').filter(function (r) { return !co || orgHasCo_(r, co); }), lavIds = {};
   lavs.forEach(function (r) { lavIds[r.id] = true; });
   return {
     filUsage: orgUsage_(band, co), sozlamalar: [{ id: 'filial_tekshirildi', v: orgSetting_(ORG_FILIAL_FLAG) === '1' }],   // ikkalasi ham ro'yxat (brauzer omborida har bir nom — massiv)
     filiallar: rows_('orgfil').map(orgFilOut_).filter(function (f) { return !co || f.kompaniyalar.indexOf(co) >= 0; }),
-    bolimlar: rows_('orgbol').filter(function (r) { return !co || r.kompaniya === co; }).map(orgBolOut_),
+    bolimlar: rows_('orgbol').filter(function (r) { return !co || orgHasCo_(r, co); }).map(orgBolOut_),
     lavozimlar: lavs.map(function (r) { return orgLavOut_(r, band, salary); }),
     yoriqnomalar: rows_('orgyor').filter(function (r) { return !co || lavIds[r.lavozim_id]; }).map(orgYorOut_),
     shablonlar: rows_('obtpl').filter(function (t) { return !co || t.kompaniya === co; }).map(function (t) { return { id: t.id, kompaniya: t.kompaniya, lavozim: t.lavozim, nomi: t.nomi }; }),   // faqat nomlar: lavozimga bog'lash uchun
@@ -2651,7 +2704,7 @@ function aOrgSaveFilial_(user, req) {
   if (cur) {
     orgFilCosOf_(cur).forEach(function (c) {
       if (cos.indexOf(c) >= 0) return;
-      var n = rows_('orglav').filter(function (l) { return l.kompaniya === c && orgIds_(l.filial_ids).indexOf(cur.id) >= 0; }).length;
+      var n = rows_('orglav').filter(function (l) { return orgHasCo_(l, c) && orgIds_(l.filial_ids).indexOf(cur.id) >= 0; }).length;
       if (n) bad_("Bu filial " + (c === 'savod' ? 'Savod' : 'Avto Akbar') + " kompaniyasining " + n + " ta lavozimiga biriktirilgan. Avval lavozimlardan olib tashlang.");
     });
   }
@@ -2703,16 +2756,12 @@ function aOrgSaveBolim_(user, req) {
   var d = req.item || req, t = tbl_('orgbol'), rows = rowsW_('orgbol'), cur = null;
   var nomi = str_(d.nomi, 120); if (nomi.length < 2) bad_("Bo'lim nomini kiriting.");
   if (d.id) { cur = orgFind_(rows, d.id); if (!cur) fail_('NOT_FOUND', "Bo'lim topilmadi."); }
-  var komp = cur ? cur.kompaniya : orgCo_(d.kompaniya);
-  if (cur && d.kompaniya && d.kompaniya !== cur.kompaniya) bad_("Bo'lim kompaniyasini o'zgartirib bo'lmaydi.");
-  rows.forEach(function (r) { if (r.kompaniya === komp && (!cur || r.id !== cur.id) && orgNorm_(r.nomi) === orgNorm_(nomi)) bad_("Bunday nomli bo'lim mavjud."); });
-  var ota = String(d.ota_id || '');
-  if (ota) {
-    var po = orgFind_(rows, ota); if (!po || po.kompaniya !== komp) bad_("Yuqori bo'limni to'g'ri tanlang.");
-    if (cur && orgReaches_(rows, ota, cur.id, 'ota_id')) bad_("Bo'lim o'z-o'ziga yoki o'z quyi bo'limiga bo'ysuna olmaydi.");
-  }
+  var cos = cur ? orgCosOf2_(cur) : orgCoList_(d.kompaniya), komp = cos.join(',');
+  if (cur && d.kompaniya && orgCoList_(d.kompaniya).join(',') !== komp) bad_("Bo'lim kompaniyasini o'zgartirib bo'lmaydi.");
+  rows.forEach(function (r) { if (orgCosMeet_(r, cos) && (!cur || r.id !== cur.id) && orgNorm_(r.nomi) === orgNorm_(nomi)) bad_("Bunday nomli bo'lim mavjud."); });
+  var ota = orgCheckBoss_(rows, cur, cos, d.ota_id, 'bol');   // umumiy bo'limda har bir kompaniya uchun bittadan yuqori bo'lim (vergulli ro'yxat)
   var head = String(d.rahbar_lavozim_id || '');
-  if (head) { var hl = orgFind_(rows_('orglav'), head); if (!hl || hl.kompaniya !== komp) bad_("Rahbar lavozimini to'g'ri tanlang."); }
+  if (head) { var hl = orgFind_(rows_('orglav'), head); if (!hl || !orgCosMeet_(hl, cos)) bad_("Rahbar lavozimini to'g'ri tanlang."); }
   var rang = ORG_RANG.indexOf(d.rang) >= 0 ? d.rang : ORG_RANG[rows.length % ORG_RANG.length];
   var yo = d.yonalish === undefined && cur ? (ORG_YONALISH.indexOf(cur.yonalish) >= 0 ? cur.yonalish : orgYonalishDefault_(cur.nomi)) : String(d.yonalish || '');
   if (ORG_YONALISH.indexOf(yo) < 0) bad_("Yo'nalishni tanlang: Rahbariyat, Front-office yoki Back-office.");
@@ -2727,7 +2776,7 @@ function aOrgDeleteBolim_(user, req) {
   var cur = orgFind_(rowsW_('orgbol'), req.id); if (!cur) fail_('NOT_FOUND', "Bo'lim topilmadi.");
   var nl = rows_('orglav').filter(function (l) { return l.bolim_id === cur.id; }).length;
   if (nl) bad_("Bu bo'limda " + nl + " ta lavozim bor. Avval ularni boshqa bo'limga ko'chiring yoki o'chiring.");
-  var nc = rows_('orgbol').filter(function (b) { return b.ota_id === cur.id; }).length;
+  var nc = rows_('orgbol').filter(function (b) { return orgIds_(b.ota_id).indexOf(cur.id) >= 0; }).length;
   if (nc) bad_("Bu bo'limning " + nc + " ta quyi bo'limi bor. Avval ularni boshqa bo'limga ko'chiring yoki o'chiring.");
   dropRow_('orgbol', cur);
   log_(user, 'orgDeleteBolim', cur.id + ' ' + cur.nomi);
@@ -2735,28 +2784,21 @@ function aOrgDeleteBolim_(user, req) {
 }
 
 // ----- Lavozimlar -----
-function orgCheckBoss_(rows, cur, komp, bossId) {
-  if (!bossId) return '';
-  var b = orgFind_(rows, bossId);
-  if (!b || b.kompaniya !== komp) bad_("Bo'ysunadigan lavozimni to'g'ri tanlang.");
-  if (cur && orgReaches_(rows, b.id, cur.id, 'bosh_lavozim_id')) bad_("Lavozim o'z-o'ziga yoki o'z quyi lavozimiga bo'ysuna olmaydi (aylana hosil bo'ladi).");
-  return b.id;
-}
 function aOrgSaveLavozim_(user, req) {
   var d = req.item || req, t = tbl_('orglav'), rows = rowsW_('orglav'), cur = null;
   var nomi = str_(d.nomi, 120); if (nomi.length < 2) bad_('Lavozim nomini kiriting.');
   if (d.id) { cur = orgFind_(rows, d.id); if (!cur) fail_('NOT_FOUND', 'Lavozim topilmadi.'); }
-  var komp = cur ? cur.kompaniya : orgCo_(d.kompaniya);
-  if (cur && d.kompaniya && d.kompaniya !== cur.kompaniya) bad_("Lavozim kompaniyasini o'zgartirib bo'lmaydi.");
-  rows.forEach(function (r) { if (r.kompaniya === komp && (!cur || r.id !== cur.id) && orgNorm_(r.nomi) === orgNorm_(nomi)) bad_('Bunday nomli lavozim mavjud (xodimlar sonini hisoblash nom bo\'yicha ishlaydi).'); });
-  var bol = orgFind_(rows_('orgbol'), d.bolim_id); if (!bol || bol.kompaniya !== komp) bad_("Bo'limni tanlang.");
-  var boss = orgCheckBoss_(rows, cur, komp, String(d.bosh_lavozim_id || ''));
+  var cos = cur ? orgCosOf2_(cur) : orgCoList_(d.kompaniya), komp = cos.join(',');
+  if (cur && d.kompaniya && orgCoList_(d.kompaniya).join(',') !== komp) bad_("Lavozim kompaniyasini o'zgartirib bo'lmaydi.");
+  rows.forEach(function (r) { if (orgCosMeet_(r, cos) && (!cur || r.id !== cur.id) && orgNorm_(r.nomi) === orgNorm_(nomi)) bad_('Bunday nomli lavozim mavjud (xodimlar sonini hisoblash nom bo\'yicha ishlaydi).'); });
+  var bol = orgFind_(rows_('orgbol'), d.bolim_id); if (!bol || !orgCosCover_(bol, cos)) bad_("Bo'limni tanlang (u lavozimning barcha kompaniyalarini qamrab olishi kerak).");
+  var boss = orgCheckBoss_(rows, cur, cos, d.bosh_lavozim_id, 'lav');
   var shtat = Math.floor(num_(d.shtat)); if (shtat < 0 || shtat > 999) bad_("Shtat 0 dan 999 gacha bo'lishi kerak.");
   var fils = rows_('orgfil'), fids = (Array.isArray(d.filial_ids) ? d.filial_ids : orgIds_(d.filial_ids)).map(String).filter(function (id, i, a) {
-    var f = orgFind_(fils, id); return f && orgFilHas_(f, komp) && a.indexOf(id) === i;
+    var f = orgFind_(fils, id); return f && cos.some(function (c) { return orgFilHas_(f, c); }) && a.indexOf(id) === i;
   });
   var tpl = String(d.onboarding_shablon_id || '');
-  if (tpl) { var tp = orgFind_(rows_('obtpl'), tpl); if (!tp || tp.kompaniya !== komp) bad_('Onboarding shabloni topilmadi.'); }
+  if (tpl) { var tp = orgFind_(rows_('obtpl'), tpl); if (!tp || cos.indexOf(tp.kompaniya) < 0) bad_('Onboarding shabloni topilmadi.'); }
   var x = d.x === null || d.x === undefined || d.x === '' ? '' : String(Math.round(num_(d.x))), y = d.y === null || d.y === undefined || d.y === '' ? '' : String(Math.round(num_(d.y)));
   var f = {
     kompaniya: komp, bolim_id: bol.id, nomi: nomi, bosh_lavozim_id: boss, shtat: String(shtat), toifa: ORG_TOIFA.indexOf(d.toifa) >= 0 ? d.toifa : 'mutaxassis',
@@ -2776,7 +2818,7 @@ function aOrgSaveLavozim_(user, req) {
 }
 function aOrgDeleteLavozim_(user, req) {
   var rows = rowsW_('orglav'), cur = orgFind_(rows, req.id); if (!cur) fail_('NOT_FOUND', 'Lavozim topilmadi.');
-  var ns = rows.filter(function (l) { return l.bosh_lavozim_id === cur.id; }).length;
+  var ns = rows.filter(function (l) { return orgIds_(l.bosh_lavozim_id).indexOf(cur.id) >= 0; }).length;
   if (ns) bad_("Bu lavozimga " + ns + " ta lavozim bo'ysunadi. Avval ularni boshqa lavozimga ko'chiring yoki o'chiring.");
   var bols = rowsW_('orgbol');
   bols.forEach(function (b) { if (b.rahbar_lavozim_id === cur.id) { b.rahbar_lavozim_id = ''; writeRow_(tbl_('orgbol'), b._r, strip_(b)); touch_('orgbol'); } });
@@ -2786,12 +2828,24 @@ function aOrgDeleteLavozim_(user, req) {
   return true;
 }
 // Sxemada sudrab ko'chirish: bolim_id va/yoki bosh_lavozim_id. Aylana serverda tekshiriladi.
+// Umumiy lavozim uchun req.kompaniya (sxema qaysi kompaniyaniki bo'lsa) berilsa, faqat o'sha kompaniyadagi boshliq almashadi, ikkinchisiniki saqlanadi.
 function aOrgMove_(user, req) {
   var rows = rowsW_('orglav'), cur = orgFind_(rows, req.id); if (!cur) fail_('NOT_FOUND', 'Lavozim topilmadi.');
-  var f = {}, what = [];
-  if (orgHas_(req, 'bosh_lavozim_id')) { f.bosh_lavozim_id = orgCheckBoss_(rows, cur, cur.kompaniya, String(req.bosh_lavozim_id || '')); what.push('boss=' + (f.bosh_lavozim_id || '—')); }
+  var cos = orgCosOf2_(cur), f = {}, what = [];
+  if (orgHas_(req, 'bosh_lavozim_id')) {
+    var raw = Array.isArray(req.bosh_lavozim_id) ? req.bosh_lavozim_id : orgIds_(req.bosh_lavozim_id), list = raw, kc = String(req.kompaniya || '');
+    if (cos.length > 1 && kc) {
+      if (cos.indexOf(kc) < 0) bad_("Lavozim bu kompaniyaga tegishli emas.");
+      var oldB = orgFind_(rows, orgBossFor_(rows, cur, kc, 'bosh_lavozim_id')), nb = raw[0] ? orgFind_(rows, raw[0]) : null;
+      if (oldB) cos.forEach(function (c) {   // eski boshliq boshqa kompaniyani ham qamragan bo'lsa, u yerdagi boshliq jimgina yo'qolmasin
+        if (c !== kc && orgHasCo_(oldB, c) && !(nb && orgHasCo_(nb, c))) bad_("Bu lavozim ikkala kompaniyada ham «" + oldB.nomi + "»ga bo'ysunadi. Boshliqni lavozimni tahrirlash oynasida kompaniyalar bo'yicha alohida o'zgartiring.");
+      });
+      list = orgIds_(cur.bosh_lavozim_id).filter(function (id) { return !oldB || id !== oldB.id; }).concat(raw.slice(0, 1));
+    }
+    f.bosh_lavozim_id = orgCheckBoss_(rows, cur, cos, list, 'lav'); what.push('boss=' + (f.bosh_lavozim_id || '—') + (kc ? ' (' + kc + ')' : ''));
+  }
   if (orgHas_(req, 'bolim_id')) {
-    var bol = orgFind_(rows_('orgbol'), req.bolim_id); if (!bol || bol.kompaniya !== cur.kompaniya) bad_("Bo'limni to'g'ri tanlang.");
+    var bol = orgFind_(rows_('orgbol'), req.bolim_id); if (!bol || !orgCosCover_(bol, cos)) bad_("Bo'limni to'g'ri tanlang.");
     f.bolim_id = bol.id; what.push('bolim=' + bol.id);
   }
   if (!what.length) bad_("Ko'chirish uchun ma'lumot yo'q.");
@@ -2874,14 +2928,14 @@ function aOrgPublic_(u, req) {
     };
     all.filiallar = pubFils('');
     COMPANIES.forEach(function (co) {
-      var bm = {}; bols.forEach(function (b) { if (b.kompaniya === co) bm[b.id] = b; });
+      var bm = {}; bols.forEach(function (b) { if (orgHasCo_(b, co)) bm[b.id] = b; });
       var fm = {}; fils.forEach(function (f) { if (orgFilHas_(f, co) && f.faol === 'ha') fm[f.id] = f; });
       var byTartib = function (a, b) { return num_(a.tartib) - num_(b.tartib); };
       all[co] = {
         kompaniya: co,
         filiallar: pubFils(co),
         bolimlar: Object.keys(bm).map(function (k) { return bm[k]; }).sort(byTartib).map(function (b) { return { nomi: b.nomi }; }),
-        lavozimlar: lavs.filter(function (l) { return l.kompaniya === co && l.faol === 'ha' && bm[l.bolim_id]; }).sort(byTartib).map(function (l) {
+        lavozimlar: lavs.filter(function (l) { return orgHasCo_(l, co) && l.faol === 'ha' && bm[l.bolim_id]; }).sort(byTartib).map(function (l) {
           return { nomi: l.nomi, bolim: bm[l.bolim_id].nomi, filiallar: orgIds_(l.filial_ids).filter(function (id) { return fm[id]; }).map(function (id) { return fm[id].nomi; }) };
         })
       };
@@ -2916,7 +2970,7 @@ function orgSeedData_() {
   var FIDS = ORG_REAL_FILIALLAR.map(fil);   // umumiy filiallar ro'yxati (ikkala kompaniya uchun bitta)
   var aAll = [FIDS[0], FIDS[1]];   // taxminiy: Filial menejeri (Avto Akbar) dastlab MINOR va INTEGRO filiallarini boshqaradi
   var aR = bol('avto', 'Rahbariyat', '', S, ORG_TAXMINIY);
-  var aS = bol('avto', "Sotuv bo'limi", '', G), aO = bol('avto', "O'quv bo'limi", '', B), aF = bol('avto', 'Filiallar boshqaruvi', '', O), aM = bol('avto', "Ma'muriyat", '', Y), aH = bol('avto', "HR bo'limi", '', P);
+  var aS = bol('avto', "Sotuv bo'limi", '', G), aO = bol('avto', "O'quv bo'limi", '', B), aF = bol('avto', 'Filiallar boshqaruvi', '', O), aM = bol('avto', "Ma'muriyat", '', Y);
   var aDir = lav('avto', aR, 'Direktor', '', 1, 'rahbar', [], { vazifalar: "Avtomaktabning umumiy boshqaruvi, strategiya va natijalar uchun javobgarlik." });
   head(aR, aDir);
   var aSB = lav('avto', aS, "Sotuv bo'limi boshlig'i", aDir, 1, 'rahbar', [], { vazifalar: "Sotuv rejasi, menejerlar ishi va tushum nazorati." });
@@ -2930,8 +2984,6 @@ function orgSeedData_() {
   head(aF, aFM);
   lav('avto', aM, 'Buxgalter', aDir, 1, 'mutaxassis', [], { vazifalar: "Hisob-kitob, soliq va hisobotlar." });
   lav('avto', aM, 'Administrator', aDir, 2, 'ishchi', [], { vazifalar: "Qabul, hujjatlar va jadvalni yuritish." });
-  var aHM = lav('avto', aH, 'HR menejeri', aDir, 1, 'mutaxassis', [], { vazifalar: "Rekruting, onboarding, xodimlar bazasi va HR jarayonlari." });
-  head(aH, aHM);
 
   // --- Savod (o'quv markazi) ---
   var sR = bol('savod', 'Rahbariyat', '', S, ORG_TAXMINIY);
@@ -2946,6 +2998,12 @@ function orgSeedData_() {
   lav('savod', sM, 'Buxgalter', sDir, 1, 'mutaxassis', [], { vazifalar: "Hisob-kitob va hisobotlar." });
   var sSMM = lav('savod', sK, 'SMM mutaxassisi', sDir, 1, 'mutaxassis', [], { vazifalar: "Ijtimoiy tarmoqlar, kontent va reklama." });
   head(sK, sSMM);
+
+  // --- Umumiy (ikkala kompaniyaga xizmat qiladi): kompaniya 'savod,avto'; HR menejeri har kompaniyada o'z Direktoriga bo'ysunadi ---
+  var uH = bol('savod,avto', "HR bo'limi", '', P);
+  var uHM = lav('savod,avto', uH, 'HR menejeri', sDir + ',' + aDir, 1, 'mutaxassis', [], { vazifalar: "Rekruting, onboarding, xodimlar bazasi va HR jarayonlari (Savod va Avto Akbar uchun umumiy)." });
+  head(uH, uHM);
+  lav('savod,avto', uH, 'Rekruter', uHM, 1, 'mutaxassis', [], { vazifalar: "Nomzodlarni qidirish, suhbatlar va vakansiyalarni yopish (ikkala kompaniya uchun)." });
   return out;
 }
 function orgEnsureSheets_(ss) {
@@ -2961,7 +3019,8 @@ function orgSeed_() {
   var d = orgSeedData_(), tpls = rowsFresh_('obtpl');
   function tplId(co, nomi) {
     var n = orgNorm_(nomi); if (!n) return '';
-    for (var i = 0; i < tpls.length; i++) if (tpls[i].kompaniya === co && orgNorm_(tpls[i].lavozim) === n) return tpls[i].id;
+    var cl = String(co).split(',');   // umumiy lavozim: shablon kompaniyalardan birida bo'lsa bo'ldi
+    for (var i = 0; i < tpls.length; i++) if (cl.indexOf(tpls[i].kompaniya) >= 0 && orgNorm_(tpls[i].lavozim) === n) return tpls[i].id;
     return '';
   }
   obWriteSeed_('orgfil', d.filiallar.map(function (f) { return { id: f.id, kompaniya: f.kompaniyalar[0], nomi: f.nomi, manzil: f.manzil, faol: f.faol ? 'ha' : '', tartib: String(f.tartib), kompaniyalar: f.kompaniyalar.join(','), turi: f.turi, muqobil_nomlar: f.muqobil_nomlar.join(' | '), izoh: f.izoh }; }));
