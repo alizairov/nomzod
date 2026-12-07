@@ -753,7 +753,9 @@ body.printing .stk-bar i,body.printing .hm-c,body.printing .fl-bar i,body.printi
 .oc-n .muted{font-size:.7rem}
 .oc-b{margin-left:auto;font-size:.68rem;font-weight:700;padding:1px 8px;border-radius:99px;white-space:nowrap}
 .oc-b.warn{background:#FFF0C7;color:#7A5600}.oc-b.bad{background:#FBE0DD;color:#9B1C12}.oc-b.ok{background:#DDF3E5;color:#14683A}
-.oc-f{display:flex}
+.oc-f{display:flex;align-items:center;gap:6px}
+.oc-sh{margin-left:auto;display:inline-flex;align-items:center;gap:3px;flex:none;font-size:.66rem;font-weight:700;color:#5B2F8F;background:#F3EEFB;border-radius:99px;padding:0 7px}
+.oc-sh .co-dot{width:7px;height:7px}
 .oc-chip{font-size:.68rem;font-weight:600;background:#EEF1EF;color:#444D48;border-radius:99px;padding:0 8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .oc-col{position:absolute;left:50%;bottom:-12px;transform:translateX(-50%);min-width:24px;height:22px;padding:0 6px;border-radius:99px;border:1px solid #B3BDB7;background:#fff;font-size:.74rem;font-weight:700;cursor:pointer;line-height:1;color:var(--ink)}
 .oc-col:hover{background:var(--soft)}
