@@ -71,12 +71,6 @@
     var all = []; GROUPS[g].idx.forEach(function (i) { all = all.concat(stmtVals(rows, i)); });
     return all.length >= MIN_N ? mean(all) : null;
   }
-  function pearson(x, y) {
-    var n = x.length; if (n < 3) return null;
-    var mx = mean(x), my = mean(y), sxy = 0, sxx = 0, syy = 0, i;
-    for (i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) * (x[i] - mx); syy += (y[i] - my) * (y[i] - my); }
-    return sxx && syy ? sxy / Math.sqrt(sxx * syy) : null;
-  }
   function median(a) { var s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
   function level(v) { for (var i = 0; i < LEVELS.length; i++) if (LEVELS[i].test(v)) return LEVELS[i]; return LEVELS[4]; }
   function meanColor(m) { return m < 3 ? COL.red : m < SPLIT_X ? COL.yellow : COL.green; }
@@ -134,37 +128,6 @@
     });
     return h('div', { class: 'stk' }, o.title ? h('div', { class: 'stk-t', text: o.title }) : null, bar, leg);
   };
-  // 1–5 o'rtacha ballar uchun gorizontal chiziqlar. items: [{label, value}]
-  E.meanBars = function (items) {
-    var box = h('div', { class: 'bars', role: 'list' });
-    items.forEach(function (it) {
-      box.appendChild(h('div', { class: 'bar-row', role: 'listitem' },
-        h('div', { class: 'bar-l', title: it.label, text: it.label }),
-        h('div', { class: 'bar-t' }, it.value == null ? null : h('div', { class: 'bar-f', style: { width: Math.max(3, it.value / 5 * 100) + '%', background: meanColor(it.value) } })),
-        h('div', { class: 'bar-v' }, h('b', { text: f1(it.value) }), h('span', { text: ' / 5' }))));
-    });
-    return box;
-  };
-  // 6 o'qli radar (guruh o'rtachalari, 1–5)
-  E.radar = function (items) {
-    var cx = 150, cy = 128, R = 84, n = items.length;
-    var svg = S('svg', { viewBox: '0 0 300 256', class: 'radar', role: 'img', 'aria-label': 'Sohalar radari: ' + items.map(function (x) { return x.label + ' ' + f1(x.value); }).join(', ') });
-    var ang = function (k) { return -Math.PI / 2 + k * 2 * Math.PI / n; };
-    var P = function (k, v) { return [cx + R * v / 5 * Math.cos(ang(k)), cy + R * v / 5 * Math.sin(ang(k))]; };
-    [1, 2, 3, 4, 5].forEach(function (lv) {
-      svg.appendChild(S('polygon', { points: items.map(function (x, k) { return P(k, lv).map(function (z) { return z.toFixed(1); }).join(','); }).join(' '), fill: lv === 4 ? '#F4F6F5' : 'none', stroke: lv === 5 ? '#C9D1CC' : '#E1E6E3', 'stroke-width': 1 }));
-    });
-    items.forEach(function (x, k) { var e = P(k, 5); svg.appendChild(S('line', { x1: cx, y1: cy, x2: e[0].toFixed(1), y2: e[1].toFixed(1), stroke: '#E1E6E3', 'stroke-width': 1 })); });
-    var vals = items.map(function (x, k) { return P(k, x.value == null ? 0 : x.value); });
-    svg.appendChild(S('polygon', { points: vals.map(function (z) { return z[0].toFixed(1) + ',' + z[1].toFixed(1); }).join(' '), fill: '#1F7A63', 'fill-opacity': 0.22, stroke: '#1F7A63', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
-    vals.forEach(function (z) { svg.appendChild(S('circle', { cx: z[0].toFixed(1), cy: z[1].toFixed(1), r: 3.5, fill: '#1F7A63' })); });
-    items.forEach(function (x, k) {
-      var a = ang(k), lx = cx + (R + 14) * Math.cos(a), ly = cy + (R + 14) * Math.sin(a), c = Math.cos(a);
-      svg.appendChild(S('text', { x: lx.toFixed(1), y: (ly + 4).toFixed(1), 'text-anchor': c > 0.3 ? 'start' : c < -0.3 ? 'end' : 'middle', class: 'col-lab', text: x.label + ' ' + f1(x.value) }));
-    });
-    return h('div', { class: 'radar-wrap' }, svg);
-  };
-  // Davrlar dinamikasi (chiziqli grafik). series: [{key, label, color, dash, pts:[v|null]}], labels: davrlar
   E.lines = function (labels, series) {
     var W = 520, H = 250, L = 42, Rr = 24, T = 18, B = 40, pw = W - L - Rr, ph = H - T - B;
     var vals = []; series.forEach(function (s) { s.pts.forEach(function (v) { if (v != null) vals.push(v); }); });
@@ -190,50 +153,103 @@
     series.forEach(function (s) { legend.appendChild(h('li', null, h('i', { style: { background: s.color } }), h('span', { text: s.label }))); });
     return h('div', null, h('div', { class: 'col-wrap' }, svg), legend);
   };
-  // Ustuvorlik matritsasi (scatter): X = o'rtacha ball, Y = eNPS bilan korrelyatsiya
-  E.scatter = function (pts, xs, ys) {
-    var W = 560, H = 380, L = 50, Rr = 14, T = 14, B = 46, pw = W - L - Rr, ph = H - T - B;
-    var minx = Math.min(SPLIT_X, Math.min.apply(null, pts.map(function (p) { return p.x; }))) - 0.2, maxx = Math.max(SPLIT_X, Math.max.apply(null, pts.map(function (p) { return p.x; }))) + 0.2;
-    var miny = Math.min(0, Math.min.apply(null, pts.map(function (p) { return p.y; }))) - 0.05, maxy = Math.max(0.3, Math.max.apply(null, pts.map(function (p) { return p.y; }))) + 0.05;
-    var X = function (v) { return L + (v - minx) / (maxx - minx) * pw; }, Y = function (v) { return T + (maxy - v) / (maxy - miny) * ph; };
-    var svg = S('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'scatter', role: 'img', 'aria-label': 'Ustuvorlik matritsasi: bayonotlarning o\'rtacha bali va eNPS ga ta\'siri' });
-    var sx = X(xs), sy = Y(ys);
-    svg.appendChild(S('rect', { x: L, y: T, width: Math.max(0, sx - L), height: Math.max(0, sy - T), fill: '#FDECEC' }));
-    svg.appendChild(S('rect', { x: L, y: T, width: pw, height: ph, fill: 'none', stroke: '#D9DFDB', 'stroke-width': 1 }));
-    var xt = Math.ceil(minx * 2) / 2; for (; xt <= maxx; xt += 0.5) {
-      svg.appendChild(S('line', { x1: X(xt), x2: X(xt), y1: T, y2: T + ph, stroke: '#EEF1EF', 'stroke-width': 1 }));
-      svg.appendChild(S('text', { x: X(xt), y: T + ph + 15, 'text-anchor': 'middle', class: 'col-sub', text: f1(xt) }));
-    }
-    var ystep = maxy - miny > 0.7 ? 0.2 : 0.1, yt = Math.ceil(miny / ystep) * ystep; for (; yt <= maxy; yt += ystep) {
-      svg.appendChild(S('line', { x1: L, x2: L + pw, y1: Y(yt), y2: Y(yt), stroke: '#EEF1EF', 'stroke-width': 1 }));
-      svg.appendChild(S('text', { x: L - 6, y: Y(yt) + 4, 'text-anchor': 'end', class: 'col-sub', text: f1(Math.round(yt * 10) / 10) }));
-    }
-    svg.appendChild(S('line', { x1: sx, x2: sx, y1: T, y2: T + ph, stroke: '#8A939C', 'stroke-width': 1.2, 'stroke-dasharray': '5 4' }));
-    svg.appendChild(S('line', { x1: L, x2: L + pw, y1: sy, y2: sy, stroke: '#8A939C', 'stroke-width': 1.2, 'stroke-dasharray': '5 4' }));
-    svg.appendChild(S('text', { x: L + 8, y: Math.max(T + 16, sy - 8), class: 'sc-q bad', text: 'Birinchi navbatda tuzatish' }));
-    svg.appendChild(S('text', { x: L + pw - 8, y: T + 16, 'text-anchor': 'end', class: 'sc-q', text: 'Saqlab qoling' }));
-    svg.appendChild(S('text', { x: L + 8, y: T + ph - 8, class: 'sc-q', text: 'Past ustuvorlik' }));
-    svg.appendChild(S('text', { x: L + pw - 8, y: T + ph - 8, 'text-anchor': 'end', class: 'sc-q', text: 'Yaxshi holat' }));
-    svg.appendChild(S('text', { x: L + pw / 2, y: H - 6, 'text-anchor': 'middle', class: 'col-lab', text: "O'rtacha ball (1–5)" }));
-    svg.appendChild(S('text', { x: 12, y: T + ph / 2, 'text-anchor': 'middle', class: 'col-lab', transform: 'rotate(-90 12 ' + (T + ph / 2) + ')', text: "eNPS ga ta'siri (r)" }));
-    var placed = [], rank = 0;
-    pts.slice().sort(function (a, b) { return b.y - a.y; }).forEach(function (p) {
-      var cx = X(p.x), cy = Y(p.y), fix = p.x < xs && p.y >= ys;
-      var c = S('circle', { cx: cx.toFixed(1), cy: cy.toFixed(1), r: fix ? 6 : 5, fill: GROUPS[p.s.g].color, stroke: fix ? '#C62828' : '#ffffff', 'stroke-width': fix ? 2 : 1.5 });
-      c.appendChild(S('title', { text: p.s.name + ' — ' + p.s.full + ' (ball ' + f1(p.x) + ', r = ' + f2(p.y) + ')' }));
-      svg.appendChild(c);
-      if (fix) {
-        rank++;
-        var lx = cx + 8, ly = cy - 6, guard = 0;
-        while (guard++ < 8 && placed.some(function (b) { return Math.abs(b.y - ly) < 10 && Math.abs(b.x - lx) < 12; })) ly -= 10;
-        placed.push({ x: lx, y: ly });
-        svg.appendChild(S('text', { x: lx.toFixed(1), y: ly.toFixed(1), class: 'sc-lab', text: String(rank) }));
-      }
+  /* ---------- Sohalar bloki va «Nimani tuzatish» bloki ---------- */
+  // Bir nechta bayonot bo'yicha 1–5 javoblar taqsimoti: a — rozi (4–5), m — ikkilanadi (3), d — rozi emas (1–2), foizda
+  function likDist(rows, idxs) {
+    var a = 0, m = 0, d = 0;
+    idxs.forEach(function (i) { stmtVals(rows, i).forEach(function (v) { if (v >= 4) a++; else if (v === 3) m++; else d++; }); });
+    var t = a + m + d; return t ? { t: t, a: a / t * 100, m: m / t * 100, d: d / t * 100, u: (m + d) / t * 100 } : null;
+  }
+  function uTone(u) { return u >= 35 ? 'r' : u >= 20 ? 'y' : 'g'; }
+  var U_TXT = { r: 'Muammo', y: "E'tibor kerak", g: 'Yaxshi' };
+  function distBar(ds) {
+    var seg = function (p, cls, lab) { return p > 0 ? h('i', { class: cls, style: { width: p + '%' }, title: lab + ': ' + Math.round(p) + '%', text: p >= 8 ? Math.round(p) + '%' : '' }) : null; };
+    return h('div', { class: 'dz-bar', role: 'img', 'aria-label': 'Rozi emas ' + Math.round(ds.d) + '%, ikkilanadi ' + Math.round(ds.m) + '%, rozi ' + Math.round(ds.a) + '%' },
+      seg(ds.d, 'd', 'Rozi emas (1–2)'), seg(ds.m, 'm', 'Ikkilanadi (3)'), seg(ds.a, 'a', 'Rozi (4–5)'));
+  }
+  function distLegend() {
+    return h('ul', { class: 'dz-leg' }, [['d', "Rozi emas (1–2 ball)"], ['m', 'Ikkilanadi (3 ball)'], ['a', 'Rozi (4–5 ball)']].map(function (x) { return h('li', null, h('i', { class: x[0] }), h('span', { text: x[1] })); }));
+  }
+  function sohaBlock(sel, prev, prevP) {
+    var rows = [];
+    GROUPS.forEach(function (g, gx) {
+      var ds = likDist(sel, g.idx); if (!ds) return;
+      var pm = prev.length >= MIN_N ? groupMean(prev, gx) : null, m = groupMean(sel, gx);
+      var worst = null;
+      g.idx.forEach(function (si) { var st = stmtStat(sel, si); if (st.n >= MIN_N && (!worst || 100 - st.hi > worst.u)) worst = { s: STMT[si], u: 100 - st.hi }; });
+      rows.push({ g: g, ds: ds, m: m, dm: pm == null || m == null ? null : m - pm, worst: worst });
     });
-    return h('div', { class: 'col-wrap' }, svg);
-  };
+    if (!rows.length) return HRG.empty("Ma'lumot yo'q");
+    rows.sort(function (x, y) { return y.ds.u - x.ds.u; });
+    var w = rows[0], b = rows[rows.length - 1];
+    var head = h('div', { class: 'dz-sum ' + uTone(w.ds.u) },
+      h('p', null, h('b', { text: 'Eng zaif soha — ' + w.g.name + '. ' }), 'Xodimlarning ' + pc(w.ds.u) + ' i bu soha fikrlariga to\'liq rozi emas (' + pc(w.ds.d) + ' rozi emas, ' + pc(w.ds.m) + ' ikkilanadi).' +
+        (w.worst ? ' Eng ko\'p norozilik: «' + w.worst.s.full.replace(/\.$/, '') + '» — ' + pc(w.worst.u) + ' rozi emas.' : '')),
+      rows.length > 1 ? h('p', null, h('b', { text: 'Eng kuchli soha — ' + b.g.name + ': ' }), pc(b.ds.a) + ' xodim rozi.') : null);
+    var list = h('div', { class: 'dz-list', role: 'list' });
+    rows.forEach(function (r, i) {
+      var t = uTone(r.ds.u);
+      list.appendChild(h('div', { class: 'dz-row', role: 'listitem' },
+        h('div', { class: 'dz-name' }, h('span', { class: 'dz-n', text: String(i + 1) }), h('b', { text: r.g.name }), h('span', { class: 'hm-tag ' + t, text: U_TXT[t] })),
+        distBar(r.ds),
+        h('div', { class: 'dz-m' }, h('b', { text: f1(r.m) }), h('span', { text: ' / 5' }),
+          r.dm == null ? null : h('small', { class: r.dm >= 0.05 ? 'up' : r.dm <= -0.05 ? 'down' : '', title: prevP + ' ga nisbatan', text: Math.abs(r.dm) < 0.05 ? ' ±0' : (r.dm > 0 ? ' ▲' : ' ▼') + f1(Math.abs(r.dm)) })),
+        r.worst && r.worst.u >= 10 ? h('div', { class: 'dz-w' }, 'Eng zaif fikr: «' + r.worst.s.full.replace(/\.$/, '') + '» — ', h('b', { text: pc(r.worst.u) + ' rozi emas' })) : null));
+    });
+    return h('div', null, head, distLegend(), list,
+      h('p', { class: 'muted hm-note', text: "«To'liq rozi emas» = 3 va undan past ball. Yaxshi: 20% dan kam; e'tibor kerak: 20–34%; muammo: 35% va undan ko'p." + (prev.length >= MIN_N ? ' ▲▼ — o\'tgan davrga (' + prevP + ') nisbatan o\'rtacha ball o\'zgarishi.' : '') }));
+  }
+  // Har bir fikr: rozi bo'lmaganlar (1–3) va rozilar (4–5) eNPS i. Taxminiy o'sish = rozi bo'lmaganlar ulushi × (rozilar eNPS − rozi bo'lmaganlar eNPS)
+  function fixBlock(sel) {
+    var items = [];
+    STMT.forEach(function (s) {
+      var fav = [], non = [];
+      sel.forEach(function (r) { var v = r.likert[s.i]; if (v == null) return; (v >= 4 ? fav : non).push(r.enps); });
+      var t = fav.length + non.length; if (t < MIN_N) return;
+      var it = { s: s, u: non.length / t * 100, eF: null, eN: null, score: null };
+      if (fav.length >= MIN_N && non.length >= MIN_N) { it.eF = nps(fav).score; it.eN = nps(non).score; it.score = it.u * Math.max(0, it.eF - it.eN); }
+      items.push(it);
+    });
+    if (items.length < 4) return HRG.empty("Tahlil uchun ma'lumot yetarli emas");
+    items.sort(function (a, b) { return (b.score == null ? -1 : b.score) - (a.score == null ? -1 : a.score) || b.u - a.u; });
+    var maxS = Math.max.apply(null, items.map(function (x) { return x.score || 0; })) || 1;
+    var gaps = items.filter(function (x) { return x.eF != null; }).map(function (x) { return x.eF - x.eN; }), gMed = gaps.length ? median(gaps) : 0;
+    items.forEach(function (x, i) {   // ustuvorlik: eng muhim 3 tasi — birinchi navbat, keyingi 3 tasi — reja; past ulush + kuchli ta'sir — kuchli tomon
+      var rel = (x.score || 0) / maxS;
+      x.rel = rel;
+      x.st = x.u >= 15 && rel >= 0.25 && i < 3 ? ['r', 'Birinchi navbatda'] : x.u >= 15 && rel >= 0.25 && i < 6 ? ['y', "Rejaga qo'shing"]
+        : x.u <= 15 && (x.eF == null || x.eF - x.eN >= gMed) ? ['g', 'Kuchli tomon — saqlang'] : x.u >= 25 ? ['na', 'Keyingi bosqich'] : ['na', 'Hozircha shart emas'];
+    });
+    var top = items.filter(function (x) { return x.st[0] === 'r'; });
+    var keep = items.filter(function (x) { return x.st[0] === 'g'; }).slice(0, 3);
+    var head = h('div', { class: 'dz-sum ' + (top.length ? 'r' : 'g') },
+      top.length ? [h('p', null, h('b', { text: 'Birinchi navbatda shu ' + top.length + ' ta masala bilan ishlang:' })),
+        h('ol', null, top.map(function (x) { return h('li', null, h('b', { text: x.s.full.replace(/\.$/, '') }), h('span', { class: 'muted', text: ' — ' + GROUPS[x.s.g].name + '. ' + pc(x.u) + " xodim rozi emas; ularda eNPS " + fs(x.eN) + ', rozilarda ' + fs(x.eF) + '.' })); }))]
+        : h('p', null, h('b', { text: "Jiddiy muammo ko'rinmayapti. " }), "Hech bir fikrga xodimlarning 15% dan ko'pi rozi emas yoki bu eNPS ga sezilarli ta'sir qilmayapti."),
+      keep.length ? h('p', { class: 'keep' }, h('b', { text: 'Kuchli tomonlar (saqlab qoling): ' }), keep.map(function (x) { return x.s.name; }).join(', ') + '.') : null);
+    var tbl = h('table', { class: 'fx' });
+    tbl.appendChild(h('thead', null, h('tr', null, h('th', { text: '#' }), h('th', { text: 'Fikr' }), h('th', { text: "Rozi emas (1–3)" }), h('th', { title: "Shu fikrga rozi bo'lmaganlar va rozi bo'lganlar orasidagi eNPS", text: 'eNPS: rozi emas → rozi' }), h('th', { title: "Rozi bo'lmaganlar ulushi × eNPS farqi (eng yuqorisiga nisbatan)", text: 'Ustuvorlik' }), h('th', { text: 'Xulosa' }))));
+    var tb = h('tbody'), LIM = 8;
+    items.forEach(function (x, i) {
+      var st = x.st, u = Math.round(x.u);
+      tb.appendChild(h('tr', { class: i >= LIM ? 'fx-more' : '', hidden: i >= LIM ? true : null },
+        h('td', { class: 'fx-i', text: String(i + 1) }),
+        h('td', { class: 'fx-s' }, h('span', { text: x.s.full.replace(/\.$/, '') }), h('small', null, h('i', { style: { background: GROUPS[x.s.g].color } }), GROUPS[x.s.g].name)),
+        h('td', { class: 'fx-u' }, h('span', { class: 'fx-bar' }, h('i', { class: uTone(x.u), style: { width: Math.max(2, u) + '%' } })), h('b', { text: u + '%' })),
+        h('td', { class: 'fx-e' }, x.eN == null ? h('span', { class: 'muted', title: "Har guruhda kamida 5 javob kerak", text: 'javob kam' }) : [h('span', { class: 'neg', text: fs(x.eN) }), ' → ', h('span', { class: 'pos', text: fs(x.eF) })]),
+        h('td', { class: 'fx-g' }, x.score == null ? '—' : h('span', { class: 'fx-bar p' }, h('i', { style: { width: Math.max(3, Math.round(x.rel * 100)) + '%' } }))),
+        h('td', null, h('span', { class: 'hm-tag ' + st[0], text: st[1] }))));
+    });
+    tbl.appendChild(tb);
+    var more = items.length > LIM ? h('button', { type: 'button', class: 'btn ghost sm fx-btn', text: 'Barcha ' + items.length + ' ta fikrni ko\'rsatish', onclick: function () {
+      var open = more.getAttribute('data-open') === '1';
+      tb.querySelectorAll('.fx-more').forEach(function (tr) { tr.hidden = open; });
+      more.setAttribute('data-open', open ? '0' : '1'); more.textContent = open ? 'Barcha ' + items.length + ' ta fikrni ko\'rsatish' : 'Faqat birinchi ' + LIM + ' tasini ko\'rsatish';
+    } }) : null;
+    return h('div', null, head, h('div', { class: 'hm-wrap' }, tbl), more,
+      h('p', { class: 'muted hm-note', text: "Qanday o'qiladi: «−10 → +55» — shu fikrga rozi bo'lmagan xodimlarda eNPS −10, rozi bo'lganlarda +55. Farq qanchalik katta bo'lsa, bu masala xodimning kompaniyani tavsiya qilishiga shunchalik kuchli ta'sir qiladi. Ustuvorlik = rozi bo'lmaganlar ulushi × shu farq: ko'pchilikka tegadigan va ta'siri kuchli masalalar tepada. Bu bog'liqlik, sababni to'liq isbotlamaydi, lekin qayerdan boshlashni ko'rsatadi. Har guruhda kamida 5 javob bo'lmasa, eNPS ko'rsatilmaydi." }));
+  }
 
-  /* ---------- Bo'sh holat ---------- */
   function copyText(t) {
     var done = function () { HRG.toast('Havola nusxalandi'); };
     if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(done, function () { fallbackCopy(t); done(); }); return; }
@@ -471,8 +487,7 @@
     add('Davrlar dinamikasi', trendBody, { sub: 'eNPS davrlar bo\'yicha' + (F.branch ? ' · ' + F.branch : ''), wide: !showCmp });
 
     /* 7. Sohalar bo'yicha baholar (heatmap) */
-    var toneOf = function (m) { return m < 3 ? 'r' : m < SPLIT_X ? 'y' : 'g'; };
-    var TONE_TXT = { g: 'Yaxshi', y: "O'rtacha", r: 'Muammo' };
+    var TONE_TXT = { g: 'Yaxshi', y: "E'tibor kerak", r: 'Muammo' };   // rang — to'liq rozi bo'lmaganlar (1–3 ball) ulushi bo'yicha, o'rtacha ball emas
     var cols = (HRG.state.company === 'all' ? ['savod', 'avto'] : [HRG.state.company]).filter(function (k) { return coRows(sel, k).length >= MIN_N; });
     if (HRG.state.company === 'all' && cols.length > 1) cols.push('all');
     if (!cols.length) cols = [HRG.state.company === 'all' ? 'all' : HRG.state.company];
@@ -482,15 +497,15 @@
     var tb = h('tbody');
     GROUPS.forEach(function (g, gx) {
       tb.appendChild(h('tr', { class: 'hm-g' }, h('td', null, h('i', { style: { background: g.color } }), g.name), cols.map(function (k, ci) {
-        var m = groupMean(colRows[ci], gx);
-        return h('td', { class: 'hm-gm' }, m == null ? '' : h('span', { class: 'hm-tag ' + toneOf(m), text: 'Soha o\'rtachasi ' + f1(m) + ' · ' + TONE_TXT[toneOf(m)] }));
+        var m = groupMean(colRows[ci], gx), ds = likDist(colRows[ci], g.idx), t = ds ? uTone(ds.u) : 'g';
+        return h('td', { class: 'hm-gm' }, m == null || !ds ? '' : h('span', { class: 'hm-tag ' + t, title: pc(ds.u) + ' to\'liq rozi emas', text: 'O\'rtacha ' + f1(m) + ' · ' + pc(ds.a) + ' rozi · ' + TONE_TXT[t] }));
       })));
       g.idx.forEach(function (si) {
         var s = STMT[si];
         tb.appendChild(h('tr', null, h('th', { class: 'hm-s', scope: 'row' }, h('span', { class: 'hm-full', text: s.full.replace(/\.$/, '') }), h('small', { text: s.name })), cols.map(function (k, ci) {
           var st = stmtStat(colRows[ci], si);
           if (st.n < MIN_N) return h('td', { class: 'hm-c na', title: '5 tadan kam javob' }, h('b', { text: '—' }), h('small', { text: 'javob kam' }));
-          var tone = toneOf(st.mean), agree = Math.max(0, Math.min(100, Math.round(st.hi)));
+          var agree = Math.max(0, Math.min(100, Math.round(st.hi))), tone = uTone(100 - agree);
           return h('td', { class: 'hm-c ' + tone, title: s.full + ' — o\'rtacha ' + f1(st.mean) + ' / 5; ' + agree + '% xodim rozi (4–5 ball)' },
             h('b', null, f1(st.mean), h('em', { text: ' / 5' })),
             h('span', { class: 'hm-bar' }, h('i', { style: { width: agree + '%' } })),
@@ -500,8 +515,8 @@
     });
     tbl.appendChild(tb);
     var legend = h('div', { class: 'hm-legend' },
-      h('p', { text: "Xodimlar har bir fikrga 1 dan 5 gacha baho berdi: 1 — mutlaqo qo'shilmayman, 5 — to'liq qo'shilaman. Katakda: o'rtacha ball va 4–5 ball bergan (ya'ni rozi bo'lgan) xodimlar ulushi." }),
-      h('div', { class: 'hm-keys' }, h('span', { class: 'hm-tag g', text: 'Yaxshi: 3,8–5' }), h('span', { class: 'hm-tag y', text: "O'rtacha: 3,0–3,7" }), h('span', { class: 'hm-tag r', text: 'Muammo: 3,0 dan past' }), h('span', { class: 'hm-tag na', text: '— : 5 tadan kam javob' })));
+      h('p', { text: "Xodimlar har bir fikrga 1 dan 5 gacha baho berdi: 1 — mutlaqo qo'shilmayman, 5 — to'liq qo'shilaman. Katakda: o'rtacha ball va 4–5 ball bergan (ya'ni rozi bo'lgan) xodimlar ulushi. Rang rozi bo'lganlar ulushiga qarab beriladi: o'rtacha ball yuqori bo'lsa ham, har to'rtinchi xodim rozi bo'lmasa — bu muammo." }),
+      h('div', { class: 'hm-keys' }, h('span', { class: 'hm-tag g', text: "Yaxshi: 80% dan ko'p rozi" }), h('span', { class: 'hm-tag y', text: "E'tibor kerak: 66–80% rozi" }), h('span', { class: 'hm-tag r', text: 'Muammo: 65% va kam rozi' }), h('span', { class: 'hm-tag na', text: '— : 5 tadan kam javob' })));
     var hm = h('div', null, legend, h('div', { class: 'hm-wrap' }, tbl), h('p', { class: 'muted hm-note', text: "«Bilmayman» javoblari hisobga olinmaydi." }));
     add("Sohalar bo'yicha baholar", hm, { wide: true, sub: "24 ta fikr, 6 ta soha · qizil — birinchi navbatda e'tibor kerak" });
 
@@ -509,30 +524,12 @@
     var dSav = coRows(sel, 'savod'), dAvt = coRows(sel, 'avto');
     if (HRG.state.company === 'all' && dSav.length >= MIN_N && dAvt.length >= MIN_N) add('Savod va Avto Akbar: sohalar taqqoslanishi', dumbbell(dSav, dAvt, sel), { wide: true, sub: "Har bir fikr bo'yicha o'rtacha ball. Pastdagilar — eng zaif; katta farqlar qalin yozilgan" });
 
-    /* 8. Soha o'rtachalari: radar + chiziqlar */
-    add("6 soha bo'yicha o'rtacha", h('div', { class: 'grp' }, E.radar(gm), E.meanBars(gm)), { wide: true, sub: 'Soha ichidagi barcha bayonotlar bo\'yicha o\'rtacha ball (1–5)' });
+    /* 8. Sohalar: qayerda muammo bor — eng zaifdan kuchliga, rozi / ikkilanadi / rozi emas taqsimoti */
+    add("Sohalar: qayerda muammo bor?", sohaBlock(sel, prev, prevP), { wide: true, sub: "Eng zaif sohadan kuchliga qarab. Chiziq — xodimlar soha fikrlariga qanday javob bergani" });
 
-    /* 9. Asosiy omillar */
-    var kdBody, kdSub = 'X — o\'rtacha ball, Y — bayonot bahosi eNPS bilan qanchalik bog\'liq (Pearson r)';
-    if (n < MIN_KD) kdBody = HRG.empty('Ishonchli tahlil uchun kamida 15 javob kerak', 'Hozir ' + n + ' ta javob bor.');
-    else {
-      var pts = [];
-      STMT.forEach(function (s) {
-        var xs = [], ys = []; sel.forEach(function (r) { if (r.likert[s.i] != null) { xs.push(r.likert[s.i]); ys.push(r.enps); } });
-        var r = xs.length >= 10 ? pearson(xs, ys) : null;
-        if (r != null) pts.push({ s: s, x: mean(xs), y: r });
-      });
-      if (pts.length < 4) kdBody = HRG.empty("Tahlil uchun ma'lumot yetarli emas");
-      else {
-        var ys0 = median(pts.map(function (p) { return p.y; }));
-        var fix = pts.filter(function (p) { return p.x < SPLIT_X && p.y >= ys0; }).sort(function (a, b) { return b.y - a.y; });
-        var fl = h('div', { class: 'fix' }, h('h4', { text: 'Birinchi navbatda tuzatish' }), h('p', { class: 'muted', text: "Ball past (< 3,8), lekin eNPS ga ta'siri yuqori (medianadan yuqori) bo'lgan bayonotlar." }),
-          fix.length ? h('ol', null, fix.map(function (p) { return h('li', { title: p.s.full }, h('b', { text: p.s.name }), h('span', { class: 'muted', text: ' — ' + GROUPS[p.s.g].name + ' · ball ' + f1(p.x) + ' · ta\'sir r = ' + f2(p.y) })); })) : h('p', { text: "Hozircha bunday bayonot yo'q." }));
-        var gl = h('ul', { class: 'zone-leg' }); GROUPS.forEach(function (g) { gl.appendChild(h('li', null, h('i', { style: { background: g.color } }), h('span', { text: g.name }))); });
-        kdBody = h('div', null, E.scatter(pts, SPLIT_X, ys0), gl, fl);
-      }
-    }
-    add('Asosiy omillar (ustuvorlik matritsasi)', kdBody, { wide: true, sub: kdSub });
+    /* 9. Nimani birinchi tuzatish kerak — taxminiy eNPS o'sishi bo'yicha reyting */
+    var kdBody = n < MIN_KD ? HRG.empty('Ishonchli tahlil uchun kamida 15 javob kerak', 'Hozir ' + n + ' ta javob bor.') : fixBlock(sel);
+    add('Nimani birinchi tuzatish kerak?', kdBody, { wide: true, sub: "Har bir fikr: qancha xodim rozi emas va bu eNPS ga qanchalik ta'sir qiladi. Eng muhimlari tepada" });
 
     /* 10–11. Xalaqit beradigan va ushlab turadigan omillar */
     var multi = function (key, none) { var m = {}; sel.forEach(function (r) { r[key].forEach(function (v) { if (v !== none) m[v] = (m[v] || 0) + 1; }); }); return Object.keys(m).map(function (k) { return { label: k, value: m[k] }; }).sort(function (a, b) { return b.value - a.value; }); };
