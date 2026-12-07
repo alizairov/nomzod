@@ -307,6 +307,56 @@
     return h('div', null, h('div', { class: 'cm-live' }, h('div', { class: 'cm-bar' }, tabs, search), qbox, body, more), pdf);
   }
 
+
+  /* ---------- Savod va Avto Akbar: sohalar taqqoslanishi (dumbbell) ---------- */
+  var READ = { q_role: 'Vazifalar aniq', q_tools: 'Jihoz va resurslar yetarli', q_load: "Ish yuklamasi me'yorida", q_sched: 'Ish grafigi barqaror', q_mgr_respect: 'Rahbar hurmat qiladi', q_mgr_feedback: 'Rahbar ish haqida fikr bildiradi', q_mgr_open: 'Rahbarga bemalol murojaat qiladi', q_mgr_fair: 'Rahbar hammaga adolatli', q_pay_fair: 'Maosh mehnatga mos', q_pay_time: "Maosh o'z vaqtida beriladi", q_bonus: 'Bonus va jarima adolatli', q_team: 'Hamkasblar bilan hamkorlik', q_climate: "Jamoada sog'lom muhit", q_safe: "Xatoni qo'rqmay ayta oladi", q_cross: "Bo'limlararo ishlash oson", q_growth: "O'sish imkoniyati", q_learn: 'Kasbiy rivojlanish (trening, ustoz)', q_recog: "Yaxshi ish e'tirof etiladi", q_voice: 'Fikr va takliflar tinglanadi', q_trust: 'Rahbariyatga ishonch', q_info: "O'zgarishlardan o'z vaqtida xabar topadi", q_proud: 'Kompaniyada ishlashdan faxrlanadi', q_balance: 'Ish va shaxsiy hayot muvozanati', q_place: 'Ish joyi sharoiti' };
+  function dumbbell(rs, ra, all) {
+    var f1x = function (v) { return v.toFixed(1).replace('.', ','); };
+    var items = [];
+    STMT.forEach(function (s, i) {
+      var a = stmtStat(rs, i), b = stmtStat(ra, i), t = stmtStat(all, i);
+      if (a.n < MIN_N || b.n < MIN_N) return;
+      items.push({ name: READ[s.k] || s.name, full: s.full, s: a.mean, a: b.mean, t: t.mean });
+    });
+    if (!items.length) return HRG.empty("Taqqoslash uchun javoblar yetarli emas");
+    items.sort(function (x, y) { return x.t - y.t; });
+    var lo = Math.min(3, Math.floor(Math.min.apply(null, items.map(function (x) { return Math.min(x.s, x.a); })) * 2) / 2), hi = 5;
+    var x0 = 300, x1 = 700, y0 = 70, rh = 22, H = y0 + items.length * rh + 16;
+    var X = function (v) { return x0 + (v - lo) / (hi - lo) * (x1 - x0); };
+    var cS = HRG.CO.savod.color, cA = HRG.CO.avto.color;
+    var svg = S('svg', { viewBox: '0 0 760 ' + H, class: 'dmb', role: 'img', 'aria-label': 'Savod va Avto Akbar sohalar bo\'yicha taqqoslanishi' });
+    // legenda
+    svg.appendChild(S('circle', { cx: 306, cy: 22, r: 5, fill: cS }));
+    svg.appendChild(S('text', { x: 316, y: 26, class: 'dmb-lg', text: 'Savod' }));
+    svg.appendChild(S('circle', { cx: 376, cy: 22, r: 5, fill: cA }));
+    svg.appendChild(S('text', { x: 386, y: 26, class: 'dmb-lg', text: 'Avto Akbar' }));
+    if (lo < 3.8) { svg.appendChild(S('rect', { x: 470, y: 16, width: 14, height: 12, fill: '#D64545', 'fill-opacity': 0.12 })); svg.appendChild(S('text', { x: 490, y: 26, class: 'dmb-lg', text: "3,8 dan past — e'tibor kerak" })); }
+    // zona va o'q
+    if (lo < 3.8) svg.appendChild(S('rect', { x: X(lo), y: y0 - 14, width: X(3.8) - X(lo), height: items.length * rh + 6, fill: '#D64545', 'fill-opacity': 0.06 }));
+    for (var v = lo; v <= hi + 1e-9; v += 0.5) {
+      svg.appendChild(S('line', { x1: X(v), x2: X(v), y1: y0 - 14, y2: y0 + items.length * rh - 8, stroke: '#E3E7E5' }));
+      svg.appendChild(S('text', { x: X(v), y: y0 - 22, 'text-anchor': 'middle', class: 'dmb-ax', text: f1x(v) }));
+    }
+    items.forEach(function (it, i) {
+      var y = y0 + i * rh, big = Math.abs(it.a - it.s) >= 0.5, mn = Math.min(it.s, it.a), mx = Math.max(it.s, it.a);
+      var g = S('g', { class: 'dmb-row' });
+      g.appendChild(S('title', { text: it.full + ' — Savod: ' + f1x(it.s) + ', Avto Akbar: ' + f1x(it.a) }));
+      g.appendChild(S('text', { x: x0 - 12, y: y + 4, 'text-anchor': 'end', class: 'dmb-lab' + (big ? ' big' : ''), text: it.name }));
+      g.appendChild(S('line', { x1: X(mn), x2: X(mx), y1: y, y2: y, stroke: '#C3C8C5', 'stroke-width': 3 }));
+      g.appendChild(S('circle', { cx: X(it.s), cy: y, r: 5.5, fill: cS }));
+      g.appendChild(S('circle', { cx: X(it.a), cy: y, r: 5.5, fill: cA }));
+      if (big) {
+        var lowC = it.s < it.a ? cS : cA, highC = it.s < it.a ? cA : cS;
+        g.appendChild(S('text', { x: X(mn) - 10, y: y + 4, 'text-anchor': 'end', class: 'dmb-v', fill: lowC, text: f1x(mn) }));
+        g.appendChild(S('text', { x: X(mx) + 10, y: y + 4, class: 'dmb-v', fill: highC, text: f1x(mx) }));
+      }
+      svg.appendChild(g);
+    });
+    var gaps = items.filter(function (x) { return Math.abs(x.a - x.s) >= 0.5; }).sort(function (x, y) { return Math.abs(y.a - y.s) - Math.abs(x.a - x.s); }).slice(0, 3).map(function (x) { return x.name.toLowerCase() + ' (' + (x.s < x.a ? 'Savod' : 'Avto Akbar') + ' orqada)'; });
+    var note = gaps.length ? 'Eng katta farqlar: ' + gaps.join(', ') + '.' : "Kompaniyalar o'rtasida 0,5 balldan katta farq yo'q.";
+    return h('div', null, h('div', { class: 'dmb-wrap' }, svg), h('p', { class: 'muted hm-note', text: note + " «Bilmayman» javoblari va 5 tadan kam javobli fikrlar hisobga olinmaydi." }));
+  }
+
   /* ---------- Asosiy chizish ---------- */
   function paint(content, D, pdf) {
     HRG.clear(content);
@@ -454,6 +504,10 @@
       h('div', { class: 'hm-keys' }, h('span', { class: 'hm-tag g', text: 'Yaxshi: 3,8–5' }), h('span', { class: 'hm-tag y', text: "O'rtacha: 3,0–3,7" }), h('span', { class: 'hm-tag r', text: 'Muammo: 3,0 dan past' }), h('span', { class: 'hm-tag na', text: '— : 5 tadan kam javob' })));
     var hm = h('div', null, legend, h('div', { class: 'hm-wrap' }, tbl), h('p', { class: 'muted hm-note', text: "«Bilmayman» javoblari hisobga olinmaydi." }));
     add("Sohalar bo'yicha baholar", hm, { wide: true, sub: "24 ta fikr, 6 ta soha · qizil — birinchi navbatda e'tibor kerak" });
+
+    /* 7b. Savod va Avto Akbar taqqoslash (dumbbell) — faqat «Hammasi», ikkala kompaniyada ≥5 javob */
+    var dSav = coRows(sel, 'savod'), dAvt = coRows(sel, 'avto');
+    if (HRG.state.company === 'all' && dSav.length >= MIN_N && dAvt.length >= MIN_N) add('Savod va Avto Akbar: sohalar taqqoslanishi', dumbbell(dSav, dAvt, sel), { wide: true, sub: "Har bir fikr bo'yicha o'rtacha ball. Pastdagilar — eng zaif; katta farqlar qalin yozilgan" });
 
     /* 8. Soha o'rtachalari: radar + chiziqlar */
     add("6 soha bo'yicha o'rtacha", h('div', { class: 'grp' }, E.radar(gm), E.meanBars(gm)), { wide: true, sub: 'Soha ichidagi barcha bayonotlar bo\'yicha o\'rtacha ball (1–5)' });

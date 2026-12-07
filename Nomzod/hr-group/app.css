@@ -648,6 +648,9 @@ table.hm thead th:first-child{text-align:left;font-weight:500}
 .cm-qmain b{display:block;font-size:.98rem;line-height:1.35;margin-top:2px}
 .cm-who{font-size:.8rem;margin-top:4px}
 .cm-q{font-size:.78rem;color:var(--muted);margin-top:6px}.cm-q span{color:var(--text,#1D2B24);font-weight:600}
+.dmb-wrap{overflow-x:auto}.dmb{width:100%;min-width:560px;height:auto;display:block;font-size:12px}
+.dmb-lab{fill:var(--text,#1D2B24)}.dmb-lab.big{font-weight:700}.dmb-lg,.dmb-ax{fill:var(--muted,#6B756F)}.dmb-v{font-size:11px;font-weight:600}
+.dmb-row:hover .dmb-lab{text-decoration:underline}
 .fl-note{font-size:.8rem;margin:0 0 10px;line-height:1.4}
 .fl{display:flex;flex-direction:column;gap:10px}
 .fl-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:.88rem}
