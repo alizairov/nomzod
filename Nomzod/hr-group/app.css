@@ -703,17 +703,6 @@ table.hm thead th:first-child{text-align:left;font-weight:500}
 .fl-bar{height:8px;background:#EEF1EF;border-radius:6px;margin-top:4px;overflow:hidden}
 .fl-bar i{display:block;height:100%;border-radius:6px}
 .fl-none{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
-.grp{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
-.grp>.radar-wrap{flex:0 0 300px;max-width:100%}
-.grp>.bars{flex:1 1 280px;min-width:0}
-.radar{width:100%;height:auto;display:block}
-.scatter{width:100%;min-width:480px;height:auto;display:block}
-.sc-q{font-size:10px;fill:#8A958F;font-weight:600}.sc-q.bad{fill:#C62828}
-.sc-lab{font-size:10.5px;fill:#7A1710;font-weight:600}
-.fix{margin-top:12px;background:#FDF3F2;border:1px solid #F3D3D0;border-radius:10px;padding:12px 14px}
-.fix h4{font-size:.9rem;color:#9B1C12}
-.fix p{font-size:.8rem;margin:2px 0 6px}
-.fix ol{margin:0;padding-left:20px;font-size:.86rem;display:flex;flex-direction:column;gap:3px}
 .bars-none{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
 .br-tbl td.l,.br-tbl th.l{text-align:left}
 .br-tbl tr.gray td{color:#7C8794;background:#F6F7F6}
@@ -753,10 +742,8 @@ table.hm thead th:first-child{text-align:left;font-weight:500}
 .pdf-root table.hm{min-width:0;font-size:10.5px}
 .pdf-root table.hm th,.pdf-root table.hm td{padding:3px 6px}
 .pdf-root .hm-c{min-width:0}
-.pdf-root .scatter{min-width:0}
 .pdf-root .trend{min-width:0}
 .pdf-root .cmp{grid-template-columns:1fr}
-.pdf-root .grp>.radar-wrap{flex-basis:260px}
 body.printing .stk-bar i,body.printing .hm-c,body.printing .fl-bar i,body.printing .hm-tag,body.printing .hm-bar i,body.printing .br-e,body.printing .sd{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @media (max-width:640px){
   .cmp{grid-template-columns:1fr}
@@ -1032,3 +1019,38 @@ g.pk:focus-visible .col-hit{fill:var(--soft)}
 .org-addlim{max-width:240px}
 .pdf-root .org-ftab .org-lim{border:0;background:transparent}
 .ly-seg{max-width:100%;overflow-x:auto;scrollbar-width:none}.ly-seg button{flex:none}
+
+/* eNPS: sohalar va «Nimani tuzatish» bloklari */
+.dz-sum{border-radius:10px;padding:12px 14px;margin-bottom:12px;font-size:.9rem;line-height:1.45;border:1px solid}
+.dz-sum.r{background:#FDF3F2;border-color:#F3D3D0}.dz-sum.y{background:#FFF8E6;border-color:#F3E2B0}.dz-sum.g{background:#F0F8F2;border-color:#CDEBD6}
+.dz-sum p{margin:0}.dz-sum p+p,.dz-sum p+ol,.dz-sum ol+p{margin-top:6px}
+.dz-sum ol{margin:4px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.dz-sum .gain{color:#0F5A2E;white-space:nowrap}.dz-sum .keep{color:#0F5A2E}
+.dz-leg{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.78rem;color:var(--muted)}
+.dz-leg li{display:inline-flex;align-items:center;gap:6px}.dz-leg i{width:10px;height:10px;border-radius:3px}
+.dz-leg i.d,.dz-bar i.d{background:#D64545}.dz-leg i.m,.dz-bar i.m{background:#C9D1CC}.dz-leg i.a,.dz-bar i.a{background:#1F9D55}
+.dz-list{display:flex;flex-direction:column}
+.dz-row{display:grid;grid-template-columns:minmax(190px,30%) 1fr 96px;gap:6px 14px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.dz-row:first-child{border-top:0}
+.dz-name{display:flex;align-items:center;gap:8px;min-width:0}.dz-name b{font-size:.95rem}
+.dz-n{width:22px;height:22px;border-radius:50%;background:#EEF1EF;display:inline-flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;flex:none}
+.dz-bar{display:flex;height:22px;border-radius:6px;overflow:hidden;background:#EEF1EF}
+.dz-bar i{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:.72rem;font-weight:700;color:#fff;min-width:2px;overflow:hidden}
+.dz-bar i.m{color:#131815}
+.dz-m{text-align:right;white-space:nowrap}.dz-m span{color:var(--muted);font-size:.78rem}
+.dz-m small{font-size:.76rem;font-weight:600;color:var(--muted)}.dz-m small.up{color:#1F9D55}.dz-m small.down{color:#C62828}
+.dz-w{grid-column:2/4;font-size:.8rem;color:#4A544E}.dz-w b{color:#9B1C12}
+table.fx{width:100%;border-collapse:collapse;font-size:.85rem}
+.fx th{text-align:left;font-size:.74rem;font-weight:600;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.fx td{padding:8px;border-bottom:1px solid #EEF1EF;vertical-align:middle}
+.fx-i{color:var(--muted);width:24px}
+.fx-s span{display:block;line-height:1.35}.fx-s small{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:.74rem;margin-top:2px}
+.fx-s small i{width:8px;height:8px;border-radius:2px}
+.fx-u{white-space:nowrap;width:150px}.fx-u b{font-size:.84rem;margin-left:6px}
+.fx-bar{display:inline-block;vertical-align:middle;width:90px;height:8px;background:#EEF1EF;border-radius:5px;overflow:hidden}
+.fx-bar i{display:block;height:100%;border-radius:5px}.fx-bar i.r{background:#D64545}.fx-bar i.y{background:#E3B93C}.fx-bar i.g{background:#6BBF59}
+.fx-e{white-space:nowrap;font-weight:600}.fx-e .neg{color:#C62828}.fx-e .pos{color:#1F7A4D}
+.fx-g{white-space:nowrap;width:110px}.fx-bar.p{width:90px}.fx-bar.p i{background:#1F7A63}
+.fx-btn{margin-top:8px}
+@media (max-width:700px){.dz-row{grid-template-columns:1fr 80px}.dz-bar{grid-column:1/3;grid-row:2}.dz-w{grid-column:1/3}}
+.pdf-root .fx-more{display:table-row}
