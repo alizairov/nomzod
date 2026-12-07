@@ -954,3 +954,36 @@ g.pk:focus-visible .col-hit{fill:var(--soft)}
 .enps-q-note{margin:0 0 4px;font-size:.82rem}
 .enps-q-list{margin:0;padding-left:26px;font-size:.88rem;line-height:1.45}
 .enps-q-list li{margin:3px 0}
+
+/* Nomlarni standartlash (Xodimlar) va Shtat jadvali «Filiallar bo'yicha» */
+.emp-warn{color:#B7791F;font-weight:700;cursor:help}
+.emp-asl{font-size:.74rem;color:var(--muted);line-height:1.25;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.emp-asl-box{margin-top:10px;padding:9px 12px;border:1px dashed #CBD3CE;border-radius:10px;font-size:.86rem;background:#FAFBFA}
+.emp-asl-box i{font-style:normal;font-weight:600}
+.emp-asl-box .muted{margin-top:4px;font-size:.8rem}
+.std-badge{display:inline-block;margin-left:8px;min-width:20px;padding:0 6px;border-radius:99px;background:#E3A12F;color:#fff;font-size:.74rem;font-weight:700;line-height:20px;text-align:center}
+.std-badge[hidden]{display:none}
+.std-top{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.std-add{margin-left:auto;font-size:.86rem;font-weight:600}
+.std-tbl select{max-width:260px}
+.std-tbl td{vertical-align:top}
+.std-bad td{background:#FFFBF0}
+.std-oth{font-size:.76rem;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.std-st{font-size:.76rem;color:var(--muted);margin-left:6px}
+.org-seg{margin:0 0 12px;flex:none}
+.org-lim{width:78px;text-align:right;padding:4px 6px}
+.org-lim-n{font-size:.72rem;font-weight:500;white-space:nowrap}
+.org-fr .org-car{display:inline-block;width:16px;color:var(--muted)}
+.org-fr.open td{background:#F6F8F7}
+.org-fd>td{padding:0 0 0 28px!important;background:#FAFBFA}
+.org-sub-tbl{margin:6px 0 10px;width:calc(100% - 12px)}
+.org-sub-tbl th,.org-sub-tbl td{padding:5px 10px}
+.org-sub-tbl .org-ind{padding-left:10px!important}
+.org-gen td{background:#F0F3F1}
+.org-oth td{color:#7A5600}
+.org-nofil td{background:#FFFBF0}
+.org-over{color:var(--err);font-weight:700}
+.org-nm{max-width:420px;white-space:normal;line-height:1.3}
+.org-add td{padding-top:6px}
+.org-addlim{max-width:240px}
+.pdf-root .org-ftab .org-lim{border:0;background:transparent}

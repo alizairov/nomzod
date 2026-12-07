@@ -111,13 +111,19 @@
   };
 
   /* ================= XODIMLAR ================= */
-  var EF = { q: '', tur: '', filial: '', bolim: '', holat: '', sort: 'fio', dir: 1, page: 1 }, emps = [], eBox = null;
+  var EF = { q: '', tur: '', filial: '', bolim: '', lavozim: '', moslash: '', holat: '', sort: 'fio', dir: 1, page: 1 }, emps = [], eBox = null;
   var HST = { 'Faol': 'ok', "Ta'tilda": 'info', 'Dekretda': 'violet', 'Ishdan ketgan': 'bad' };
   var PAGE = 100;
   // Ustoz: lavozim nomida o'qituvchi / ustoz / instruktor / muallim / mentor / repetitor / teacher bo'lsa (rahbar, metodist emas)
   var USTOZ_RE = /(o'?qituvchi|ustoz|instrukt|muallim|mudarris|repetitor|mentor|teacher|tutor|преподав|учитель|инструкт)/, NOT_USTOZ_RE = /(rahbar|boshlig|mudir|direktor|menejer|metodist|koordinator)/;
   function isUstoz(e) { var l = HRG.norm(e.lavozim); return USTOZ_RE.test(l) && !NOT_USTOZ_RE.test(l); }
   HRG.isUstoz = isUstoz;
+  // Standartlash (serverdagi empOut_): bolim/lavozim/filial — tuzilmadagi standart nom (moslashmasa asl matn), *_asl — anketada yozilgani, *_ok — moslashganmi.
+  // Eski server (maydonlar yo'q) bo'lsa — hammasi moslashgan deb hisoblanadi.
+  var UNM = { lavozim: 'Tuzilmadagi lavozimga moslanmagan', bolim: "Tuzilmadagi bo'limga moslanmagan", filial: 'Tuzilmadagi filialga moslanmagan' };
+  function bad(e, k) { return !!e[k + '_asl'] && e[k + '_ok'] === false; }
+  function unmatched(e) { return bad(e, 'lavozim') || bad(e, 'bolim') || bad(e, 'filial'); }
+  function aslOf(e, k) { return e[k + '_asl'] != null ? e[k + '_asl'] : e[k]; }
   function staj(e) { return HRG.monthsBetween(e.kirgan, e.ish_holati === 'Ishdan ketgan' && e.ketgan_sana ? e.ketgan_sana : null); }
   function eFiltered() {
     var q = HRG.norm(EF.q);
@@ -127,8 +133,10 @@
       if (EF.tur === 'boshqa' && isUstoz(e)) return false;
       if (EF.filial && e.filial !== EF.filial) return false;
       if (EF.bolim && e.bolim !== EF.bolim) return false;
+      if (EF.lavozim && e.lavozim !== EF.lavozim) return false;
+      if (EF.moslash === 'bad' && !unmatched(e)) return false;
       if (EF.holat && e.ish_holati !== EF.holat) return false;
-      return !q || HRG.norm([e.fio, e.telefon, e.lavozim, e.telegram].join(' ')).indexOf(q) >= 0;
+      return !q || HRG.norm([e.fio, e.telefon, e.lavozim, e.lavozim_asl, e.telegram].join(' ')).indexOf(q) >= 0;
     });
     var k = EF.sort, dir = EF.dir;
     l.sort(function (a, b) {
@@ -149,7 +157,7 @@
       var tr = h('tr', { class: 'clickable', tabindex: '0', 'aria-label': e.fio }); var open = function () { openEmp(e); };
       tr.addEventListener('click', function (ev) { if (ev.target.tagName !== 'A') open(); }); tr.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') open(); });
       tr.appendChild(h('td', null, h('b', { text: e.fio.split(' ').slice(0, 2).join(' ') })));
-      tr.appendChild(h('td', null, HRG.coChips(e.companies))); tr.appendChild(h('td', { text: e.filial })); tr.appendChild(h('td', { text: e.bolim })); tr.appendChild(h('td', { text: e.lavozim }));
+      tr.appendChild(h('td', null, HRG.coChips(e.companies))); tr.appendChild(stdCell(e, 'filial')); tr.appendChild(stdCell(e, 'bolim')); tr.appendChild(stdCell(e, 'lavozim'));
       tr.appendChild(h('td', { class: 'n', text: e.tugilgan ? String(HRG.age(e.tugilgan)) : '—' })); tr.appendChild(h('td', { class: 'nowrap', text: HRG.fmtTenure(staj(e)) }));
       tr.appendChild(h('td', null, HRG.badge(e.ish_holati, HST[e.ish_holati] || '')));
       tr.appendChild(h('td', { class: 'nowrap' }, HRG.telHref(e.telefon) ? h('a', { href: HRG.telHref(e.telefon), text: e.telefon }) : e.telefon));
@@ -165,10 +173,18 @@
     eBox.appendChild(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' }, h('thead', null, head), tb)));
     if (shown.length < list.length) eBox.appendChild(h('div', { class: 'more' }, HRG.btn('Yana ko\'rsatish (' + (list.length - shown.length) + ')', '', function () { EF.page++; eRender(); })));
   }
+  // Standart nom + (asl yozuv boshqacha bo'lsa) ostida kichik kulrang «anketada: …»; moslashmagan bo'lsa sariq ⚠
+  function stdCell(e, k) {
+    var std = e[k], asl = e[k + '_asl'], td = h('td');
+    td.appendChild(document.createTextNode(std || ''));
+    if (bad(e, k)) td.appendChild(h('span', { class: 'emp-warn', title: UNM[k], 'aria-label': UNM[k], text: ' ⚠' }));
+    if (asl && asl !== std) td.appendChild(h('div', { class: 'emp-asl', title: 'Anketada yozilgan: ' + asl, text: 'anketada: ' + asl }));
+    return td;
+  }
   function exportCsv() {
     var list = eFiltered();
-    var head = ['№', 'F.I.Sh', 'Jinsi', "Tug'ilgan sana", 'Yosh', 'Telefon', 'Telegram', 'Yashash tumani', 'Oilaviy holati', 'Farzandlar soni', 'Talaba', 'Kompaniya', 'Filial', "Bo'lim", 'Lavozim', 'Ishga kirgan sana', 'Staj', 'Ish kunlari', 'Ish vaqti', 'Tushlik vaqti', 'Ish holati', 'Ketgan sana', 'Sabab', 'HR izohi'];
-    var rows = list.map(function (e) { return [e.num, e.fio, e.jins, HRG.fmtDate(e.tugilgan), e.tugilgan ? HRG.age(e.tugilgan) : '', e.telefon, e.telegram, e.tuman, e.oilaviy, e.farzand, e.talaba, e.kompaniya, e.filial, e.bolim, e.lavozim, HRG.fmtDate(e.kirgan), HRG.fmtTenure(staj(e)), e.kunlar, e.vaqt, e.tushlik, e.ish_holati, e.ketgan_sana ? HRG.fmtDate(e.ketgan_sana) : '', e.sabab, e.hr_izohi]; });
+    var head = ['№', 'F.I.Sh', 'Jinsi', "Tug'ilgan sana", 'Yosh', 'Telefon', 'Telegram', 'Yashash tumani', 'Oilaviy holati', 'Farzandlar soni', 'Talaba', 'Kompaniya', 'Filial', "Bo'lim", 'Lavozim', 'Ishga kirgan sana', 'Staj', 'Ish kunlari', 'Ish vaqti', 'Tushlik vaqti', 'Ish holati', 'Ketgan sana', 'Sabab', 'HR izohi', 'Filial (anketada)', "Bo'lim (anketada)", 'Lavozim (anketada)'];
+    var rows = list.map(function (e) { return [e.num, e.fio, e.jins, HRG.fmtDate(e.tugilgan), e.tugilgan ? HRG.age(e.tugilgan) : '', e.telefon, e.telegram, e.tuman, e.oilaviy, e.farzand, e.talaba, e.kompaniya, e.filial, e.bolim, e.lavozim, HRG.fmtDate(e.kirgan), HRG.fmtTenure(staj(e)), e.kunlar, e.vaqt, e.tushlik, e.ish_holati, e.ketgan_sana ? HRG.fmtDate(e.ketgan_sana) : '', e.sabab, e.hr_izohi, aslOf(e, 'filial'), aslOf(e, 'bolim'), aslOf(e, 'lavozim')]; });
     HRG.download('xodimlar-' + HRG.today() + '.csv', '﻿' + HRG.toCsv([head].concat(rows)), 'text/csv;charset=utf-8');
     HRG.toast(list.length + ' ta xodim yuklab olindi');
   }
@@ -187,6 +203,12 @@
     dr.body.appendChild(dl2([['Jinsi', e.jins], ["Tug'ilgan sana", e.tugilgan ? HRG.fmtDate(e.tugilgan) + (yosh != null ? ' (' + yosh + ' yosh)' : '') : ''], ['Telefon', e.telefon, HRG.telHref(e.telefon)], ['Telegram', e.telegram, HRG.tgHref(e.telegram)], ['Yashash tumani', e.tuman], ['Oilaviy holati', e.oilaviy], ['Farzandlar soni', e.farzand], ['Talaba', e.talaba]]));
     dr.body.appendChild(h('h4', { class: 'sec-sm', text: 'Ish ma\'lumotlari' }));
     dr.body.appendChild(dl2([['Kompaniya', e.kompaniya], ['Filial', e.filial], ["Bo'lim", e.bolim], ['Lavozim', e.lavozim], ['Ishga kirgan sana', HRG.fmtDate(e.kirgan) + ' (staj: ' + HRG.fmtTenure(staj(e)) + ')'], ['Ish kunlari', e.kunlar], ['Ish vaqti', e.vaqt], ['Tushlik vaqti', e.tushlik], ['Grafik izohi', e.grafik], ['Anketa yuborilgan', HRG.fmtDate(e.yuborilgan)]]));
+    if (e.lavozim_asl != null) {
+      dr.body.appendChild(h('div', { class: 'emp-asl-box' }, h('b', { text: 'Anketada yozilgan: ' }),
+        'Filial ', h('i', { text: e.filial_asl || '—' }), bad(e, 'filial') ? h('span', { class: 'emp-warn', title: UNM.filial, text: ' ⚠' }) : null, ", Bo'lim ", h('i', { text: e.bolim_asl || '—' }), bad(e, 'bolim') ? h('span', { class: 'emp-warn', title: UNM.bolim, text: ' ⚠' }) : null,
+        ', Lavozim ', h('i', { text: e.lavozim_asl || '—' }), bad(e, 'lavozim') ? h('span', { class: 'emp-warn', title: UNM.lavozim, text: ' ⚠' }) : null,
+        h('div', { class: 'muted', text: unmatched(e) ? "Tuzilmadagi nomga moslanmagan qismlar bor: «Nomlarni standartlash» orqali moslang." : "Platformada standart (tuzilmadagi) nom ko'rsatiladi; anketa jadvaliga hech narsa yozilmaydi." })));
+    }
     var save = HRG.btn('Saqlash', 'primary', function () {
       err.textContent = ''; if (hs.value === 'Ishdan ketgan' && !gone.value) { err.textContent = 'Ketgan sanani kiriting.'; return; }
       var patch = { ish_holati: hs.value, ketgan_sana: hs.value === 'Ishdan ketgan' ? gone.value : '', sabab: why.value, hr_izohi: note.value };
@@ -204,11 +226,101 @@
       return [h('dt', { text: r[0] }), h('dd', null, r[2] ? h('a', { href: r[2], target: r[2].indexOf('http') === 0 ? '_blank' : null, rel: 'noopener noreferrer', text: String(r[1]) }) : String(r[1]))];
     }));
   }
+  /* ---------- Nomlarni standartlash (HR: org.edit) ----------
+     Xodimlar anketasidagi (o'zlari yozgan, xatolari bilan) lavozim / bo'lim / filial matnlari kompaniya bo'yicha unikal ro'yxatda chiqadi;
+     har biri tuzilmadagi yozuvga bog'lanadi (server: orgMapName — yozuvning «Muqobil nomlar»iga qo'shiladi). Anketa jadvaliga hech narsa yozilmaydi. */
+  var SD = { kind: 'lavozim', only: null }, SKINDS = [['lavozim', 'Lavozimlar'], ['bolim', "Bo'limlar"], ['filial', 'Filiallar']];
+  var SDATA = { lavozim: 'orgLav', bolim: 'orgBol', filial: 'orgFil' };
+  function nkey(kind, t) { return kind === 'filial' ? HRG.filial.key(t) : HRG.nameKey(t); }
+  // Kompaniya bo'yicha unikal matnlar (kalit bo'yicha guruhlangan). Bo'lim: faqat lavozimi moslashmagan xodimlar hisobga olinadi (lavozim moslashsa, bo'lim lavozimdan olinadi).
+  function stdGroups(kind) {
+    var map = {}, list = [];
+    emps.forEach(function (e) {
+      var asl = aslOf(e, kind); if (!asl) return;
+      (e.companies || []).forEach(function (co) {
+        if (!HRG.coOk([co])) return;
+        if (kind === 'bolim' && HRG.filial.resolveName('lavozim', co, aslOf(e, 'lavozim'))) return;
+        var key = nkey(kind, asl); if (!key) return;
+        var gk = co + '|' + key, g = map[gk];
+        if (!g) { g = map[gk] = { co: co, key: key, vars: {}, n: 0 }; list.push(g); }
+        g.vars[asl] = (g.vars[asl] || 0) + 1; g.n++;
+      });
+    });
+    list.forEach(function (g) {
+      var vs = Object.keys(g.vars).sort(function (a, b) { return g.vars[b] - g.vars[a] || (a < b ? -1 : 1); });
+      g.main = vs[0]; g.others = vs.slice(1);
+      g.cur = HRG.filial.resolveName(kind, g.co, g.main);
+      g.official = !!g.cur && nkey(kind, g.cur.nomi) === g.key;   // asosiy nomiga teng: «uzib» bo'lmaydi
+    });
+    return list;
+  }
+  function stdUnmatched() { var n = 0; SKINDS.forEach(function (k) { n += stdGroups(k[0]).filter(function (g) { return !g.cur; }).length; }); return n; }
+  function stdOpts(kind, co, g) {
+    var arr = HRG.data.list(SDATA[kind]).filter(function (r) { return HRG.filial.has(r, co) && (r.faol !== false || (g.cur && g.cur.id === r.id)); }).slice().sort(function (a, b) { return (a.tartib || 0) - (b.tartib || 0); });
+    var bols = HRG.data.list('orgBol');
+    return [{ value: '', label: '— moslanmagan' }].concat(arr.map(function (r) {
+      var b = kind === 'lavozim' ? bols.filter(function (x) { return x.id === r.bolim_id; })[0] : null;
+      return { value: r.id, label: r.nomi + (b ? ' · ' + b.nomi : '') };
+    }));
+  }
+  var stdBadge = null;
+  function updStdBadge() { if (!stdBadge) return; var n = stdUnmatched(); stdBadge.textContent = n ? String(n) : ''; stdBadge.hidden = !n; stdBadge.title = n ? n + " ta yozuv tuzilmadagi nomga moslanmagan" : ''; }
+  var drawBar = null;
+  function openStd() {
+    var dr = HRG.drawer({ title: 'Nomlarni standartlash', subtitle: 'Anketadagi lavozim, bo\'lim va filial matnlarini tuzilmadagi nomga moslash' });
+    var panel = dr.body.closest('.drawer'); if (panel) panel.classList.add('wide');
+    if (SD.only === null) SD.only = stdUnmatched() > 0;
+    var tabs = h('div', { class: 'cm-tabs', role: 'tablist', 'aria-label': 'Nom turi' }), top = h('div', { class: 'std-top' }), list = h('div', { class: 'std-list' });
+    dr.body.appendChild(h('p', { class: 'muted', text: "Xodimlar o'zlari to'ldirgan anketada nomlar xato yoki boshqacha yozilgan. Bu yerda ularni tuzilmadagi nomga bog'laysiz: tanlangan nom shu yozuvning «Muqobil nomlar»iga qo'shiladi va barcha shu yozilishdagi xodimlar standart nom bilan ko'rinadi (katta-kichik harf, tutuq belgisi, bo'shliq va kirill/lotin farqsiz). Anketa jadvaliga hech narsa yozilmaydi." }));
+    dr.body.appendChild(tabs); dr.body.appendChild(top); dr.body.appendChild(list);
+    function draw() {
+      HRG.clear(tabs); HRG.clear(top); HRG.clear(list);
+      SKINDS.forEach(function (k) {
+        var n = stdGroups(k[0]).filter(function (g) { return !g.cur; }).length;
+        tabs.appendChild(h('button', { type: 'button', role: 'tab', class: SD.kind === k[0] ? 'on' : '', 'aria-selected': SD.kind === k[0] ? 'true' : 'false', onclick: function () { SD.kind = k[0]; draw(); } }, k[1], h('em', { text: n ? n + ' ta moslanmagan' : 'hammasi moslangan' })));
+      });
+      var only = h('input', { type: 'checkbox', checked: SD.only ? true : null, onchange: function (e) { SD.only = e.target.checked; draw(); } });
+      var addTxt = SD.kind === 'lavozim' ? 'Tashkiliy tuzilmada yangi lavozim qo\'shish' : SD.kind === 'bolim' ? "Tashkiliy tuzilmada yangi bo'lim qo'shish" : "Tashkiliy tuzilmada yangi filial qo'shish";
+      top.appendChild(h('label', { class: 'check' }, only, ' Faqat moslanmaganlar'));
+      top.appendChild(h('a', { href: '#/org', class: 'std-add', onclick: function () { dr.close(); } }, addTxt + ' →'));
+      if (SD.kind === 'bolim') list.appendChild(h('div', { class: 'notice' }, "Bo'lim faqat lavozimi tuzilmadagi lavozimga moslanmagan xodimlar uchun muhim. Lavozim moslashsa, bo'lim lavozimdan olinadi (shuning uchun bu yerda faqat shu xodimlarning bo'limlari ko'rsatiladi)."));
+      var gs = stdGroups(SD.kind).sort(function (a, b) { return (a.cur ? 1 : 0) - (b.cur ? 1 : 0) || b.n - a.n || (a.main < b.main ? -1 : 1); });
+      if (SD.only) gs = gs.filter(function (g) { return !g.cur; });
+      if (!gs.length) { list.appendChild(HRG.empty(SD.only ? "Moslanmagan yozuv yo'q" : "Yozuv yo'q", SD.only ? "Hammasi tuzilmadagi nomga moslangan. Hammasini ko'rish uchun «Faqat moslanmaganlar»ni o'chiring." : '')); return; }
+      var tb = h('tbody');
+      gs.forEach(function (g) {
+        var sel = HRG.select(stdOpts(SD.kind, g.co, g), g.cur ? g.cur.id : '', { 'aria-label': 'Moslash: ' + g.main, disabled: g.official ? true : null, title: g.official ? "Tuzilmadagi asosiy nomga teng — o'zgartirib bo'lmaydi" : null });
+        var stt = h('span', { class: 'std-st' });
+        sel.addEventListener('change', function () {
+          var id = sel.value, prev = g.cur ? g.cur.id : '';
+          sel.disabled = true; stt.textContent = 'Saqlanmoqda…';
+          HRG.mutate('orgMapName', { kind: SD.kind, kompaniya: g.co, text: g.main, id: id }).then(function (r) {
+            HRG.data.applyOrg(r); emps = HRG.data.list('employees');
+            var nm = id ? (HRG.data.list(SDATA[SD.kind]).filter(function (x) { return x.id === id; })[0] || {}).nomi : '';
+            HRG.toast(id ? '«' + g.main + '» → ' + nm : "Bog'lanish olib tashlandi"); draw(); eRender(); updStdBadge(); if (drawBar) drawBar();
+          }, function (e) { sel.value = prev; sel.disabled = false; stt.textContent = ''; HRG.toast(e.message, 'err'); });
+        });
+        tb.appendChild(h('tr', { class: g.cur ? '' : 'std-bad' },
+          h('td', null, h('b', { text: g.main }), HRG.coChips([g.co]), g.others.length ? h('div', { class: 'muted std-oth', title: g.others.join(' · '), text: 'boshqa yozilishlar: ' + g.others.join(' · ') }) : null),
+          h('td', { class: 'n', text: String(g.n) }),
+          h('td', null, g.cur ? h('span', { text: g.cur.nomi }) : HRG.badge('— moslanmagan', 'warn')),
+          h('td', null, sel, stt)));
+      });
+      list.appendChild(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl std-tbl' }, h('thead', null, h('tr', null, [['Anketadagi yozuv', ''], ['Xodim', 'n'], ['Hozirgi standart', ''], ['Moslash', '']].map(function (t) { return h('th', { text: t[0], class: t[1] }); }))), tb)));
+    }
+    draw();
+  }
+
   HRG.views.xodimlar = {
     render: function (root, tok) {
       var csv = null;
       if (HRG.perm('emp.export')) { csv = HRG.btn('CSV yuklash', '', exportCsv); csv.prepend(HRG.icon('down', 16)); }
-      root.appendChild(HRG.pageHead('Xodimlar', 'Xodimlar anketasi ma\'lumotlari (Google Sheets: «Xodimlar», faqat o\'qiladi)', csv));
+      var std = null; stdBadge = null;
+      if (HRG.perm('org.edit')) {
+        stdBadge = h('span', { class: 'std-badge', hidden: true, 'aria-label': 'Moslanmagan yozuvlar soni' });
+        std = HRG.btn('Nomlarni standartlash', '', openStd); std.appendChild(stdBadge);
+      }
+      root.appendChild(HRG.pageHead('Xodimlar', 'Xodimlar anketasi ma\'lumotlari (Google Sheets: «Xodimlar», faqat o\'qiladi). Bo\'lim, lavozim va filial tuzilmadagi standart nom bilan ko\'rsatiladi.', [std, csv]));
       var bar = h('div', { class: 'filters' }); eBox = h('div', { class: 'card flush' }, HRG.skeleton(6));
       root.appendChild(bar); root.appendChild(eBox);
       HRG.data.get('employees').then(function (l) {
@@ -224,9 +336,15 @@
             onclick: function () { EF.tur = t[0]; EF.page = 1; HRG.$$('button', tabs).forEach(function (b, i) { var on = i === ['', 'ustoz', 'boshqa'].indexOf(t[0]); b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }); eRender(); } }, t[1], h('em', { text: String(t[2]) })));
         });
         root.insertBefore(tabs, bar);
-        bar.appendChild(q); bar.appendChild(mk('filial', 'Barcha filiallar', uniq('filial'))); bar.appendChild(mk('bolim', "Barcha bo'limlar", uniq('bolim'))); bar.appendChild(mk('holat', 'Barcha holatlar', HRG.state.boot.empStatuses));
-        bar.appendChild(h('span', { class: 'muted', id: 'em-count' }));
-        eRender();
+        drawBar = function () {   // filtr ro'yxatlari standart nomlardan (moslashgandan keyin qayta quriladi)
+          inCo = emps.filter(function (e) { return HRG.coOk(e.companies); }); HRG.clear(bar);
+          bar.appendChild(q); bar.appendChild(mk('filial', 'Barcha filiallar', uniq('filial'))); bar.appendChild(mk('bolim', "Barcha bo'limlar", uniq('bolim'))); bar.appendChild(mk('lavozim', 'Barcha lavozimlar', uniq('lavozim')));
+          bar.appendChild(HRG.select([{ value: '', label: 'Moslash: Hammasi' }, { value: 'bad', label: 'Moslash: Moslanmaganlar' }], EF.moslash, { 'aria-label': 'Moslash holati', onchange: function (e) { EF.moslash = e.target.value; EF.page = 1; eRender(); } }));
+          bar.appendChild(mk('holat', 'Barcha holatlar', HRG.state.boot.empStatuses));
+          bar.appendChild(h('span', { class: 'muted', id: 'em-count' }));
+          eRender();
+        };
+        drawBar(); updStdBadge();
       }, function (e) { if (!HRG.stale(tok)) { HRG.clear(eBox); eBox.appendChild(HRG.errBox(e)); } });
     }
   };

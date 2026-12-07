@@ -5,8 +5,9 @@
   var HRG = window.HRG;
   var OB_NAMES = ['obTemplates', 'obTplTasks', 'obPlans', 'obTasks', 'obTests', 'obFeedback'];   // Onboarding (faqat admin/hr uchun serverdan keladi)
   var LY_NAMES = ['loyiha', 'loyihaSet'];   // Shartnoma ishlari (faqat admin/hr uchun serverdan keladi)
-  var ORG_NAMES = ['orgFil', 'orgBol', 'orgLav', 'orgYor', 'orgTpl', 'orgNom', 'orgUse', 'orgCfg'];   // Tashkiliy tuzilma: filiallar, bo'limlar, lavozimlar, yo'riqnomalar, onboarding shablon nomlari, tuzilmada yo'q lavozimlar, filial ishlatilishi (orgUse: {id, lav, emp, cand, vak}), sozlamalar (orgCfg: {id, v}) (server: out.org)
-  var ORG_KEYS = ['filiallar', 'bolimlar', 'lavozimlar', 'yoriqnomalar', 'shablonlar', 'nomalum', 'filUsage', 'sozlamalar'];
+  var ORG_NAMES = ['orgFil', 'orgBol', 'orgLav', 'orgYor', 'orgTpl', 'orgNom', 'orgUse', 'orgCfg', 'orgFilShtat', 'orgFilFakt'];   // Tashkiliy tuzilma: filiallar, bo'limlar, lavozimlar, yo'riqnomalar, onboarding shablon nomlari, tuzilmada yo'q lavozimlar, filial ishlatilishi (orgUse: {id, lav, emp, cand, vak}), sozlamalar (orgCfg: {id, v}),
+  // Filial shtati: limitlar (orgFilShtat: {kompaniya, filial_id, lavozim_id, limit}) va fakt (orgFilFakt: {kompaniya, filial_id ('' = filiali aniqlanmagan), fakt, other, lav:{lavozim_id: n}}) (server: out.org)
+  var ORG_KEYS = ['filiallar', 'bolimlar', 'lavozimlar', 'yoriqnomalar', 'shablonlar', 'nomalum', 'filUsage', 'sozlamalar', 'filshtat', 'filfakt'];
   var NAMES = ['candidates', 'events', 'vacancies', 'tasks', 'employees'].concat(OB_NAMES, LY_NAMES, ORG_NAMES);
   var PFX = HRG.demo ? 'd_' : '';
   var S = { lists: {}, enps: null, rahbar: null, boot: null, loaded: false, lastSync: 0, serverTime: '', status: 'idle', pending: 0, seq: 0, resync: false };
@@ -97,7 +98,16 @@
     return !!(prevRole && HRG.session.user && (prevRole !== HRG.session.user.rol || (prevSig && prevSig !== accessSig(S.boot))));
   }
 
+  // orgMapName javobi: yangilangan tuzilma (out.org) va (emp.view bo'lsa) xodimlar ro'yxati — ombor qayta yuklanmasdan yangilanadi
+  function applyOrgResult(r) {
+    if (!r) return;
+    var g = r.org || {};
+    ORG_NAMES.forEach(function (n, i) { replaceIn(S.lists[n], g[ORG_KEYS[i]] || []); });
+    if (r.employees) replaceIn(S.lists.employees, r.employees);
+    saveSoon();
+  }
   HRG.data = {
+    applyOrg: applyOrgResult,
     ready: function () { return ready; },
     loaded: function () { return S.loaded; },
     enps: function () { return S.enps || { rows: [], comments: [], ready: false }; },   // eNPS dashboard (anonim, serverda tayyorlangan)
