@@ -3297,14 +3297,13 @@ function nomlarSeedData_() {
   return {
     yangiLavozimlar: [
       { kompaniya: 'avto', nomi: "Direktor o'rinbosari", bolim_id: 'BL-0001', bosh_lavozim_id: 'LV-0001', shtat: 2, toifa: 'rahbar', muqobil: ['Zam direktor', 'Zamderektor', 'Zamdirektor'] },
-      { kompaniya: 'avto', nomi: 'Ekspress operator', bolim_id: 'BL-0002', bosh_lavozim_id: 'LV-0002', shtat: 2, toifa: 'mutaxassis', muqobil: ['Express', 'Ekspres aperator', 'Ekspress', 'Ekspres operator'] },
       { kompaniya: 'savod', nomi: 'Sotuv Team Leader', bolim_id: 'BL-0011', bosh_lavozim_id: 'LV-0018', shtat: 1, toifa: 'mutaxassis', muqobil: ['Teamled', 'Teamleader', 'Team leader'] },
       { kompaniya: 'savod', nomi: 'Offline servis rahbari', bolim_id: 'BL-0012', bosh_lavozim_id: 'LV-0011', shtat: 1, toifa: 'rahbar', muqobil: [] }
     ],
     lavozimMuqobil: [
       { id: 'LV-0009', kompaniya: 'avto', nomi: 'Administrator', muqobil: ['Adminstrator', 'Admistrator', 'Admenstrotor', 'Admistratsiya', 'Adminstratr', 'Admin', 'Admin:Chilonzor 19 kv', 'Админстратор', 'админ'] },
       { id: 'LV-0005', kompaniya: 'avto', nomi: 'Instruktor', muqobil: ['Avtoinstruktor', 'Avto instruktor', 'Instruktr', 'Insturuktir', 'Инуструктр'] },
-      { id: 'LV-0025', kompaniya: 'avto', nomi: 'Sotuvchi Operator', muqobil: ['Operator', 'Call operator', 'Call operatr', 'Operatr'] },
+      { id: 'LV-0025', kompaniya: 'avto', nomi: 'Sotuvchi Operator', muqobil: ['Operator', 'Call operator', 'Call operatr', 'Operatr', 'Sotuv menejeri', 'Ekspress operator', 'Express', 'Ekspres aperator', 'Ekspress', 'Ekspres operator'] },   // Avto Akbar'da barcha call-markaz operatorlari (ekspress, avtodrom, avtomat, A/B/C) bitta lavozim
       { id: 'LV-0024', kompaniya: 'avto', nomi: 'Sotuv Team Leader', muqobil: ['Teamleader', 'Team leader', 'Teamlead', 'Teamled'] },
       { id: 'LV-0002', kompaniya: 'avto', nomi: "Sotuv bo'limi boshlig'i", muqobil: ["Sotuv bo'limi rahbari"] },
       { id: 'LV-0006', kompaniya: 'avto', nomi: "Nazariya o'qituvchisi", muqobil: ["O'qituvchi"] },
