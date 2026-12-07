@@ -1076,11 +1076,11 @@
   // Filial shtati jadvali. pdf=true: hammasi yoyilgan, boshqaruv elementlarisiz. Qaytaradi: {table, csv}
   function filTable(pdf) {
     var co = curCo(), edit = canEdit() && !pdf, ix = empIx(), hasEmps = HRG.data.list('employees').length > 0;
-    var csv = [['Kompaniya', 'Filial', 'Turi', 'Lavozim', 'Xodimlar (fakt)', 'Limit', 'Farq', 'Holat']], tb = h('tbody'), tot = { fakt: 0, limit: 0 };
+    var csv = [['Kompaniya', 'Filial', 'Turi', 'Lavozim', 'Xodimlar (fakt)', 'Limit', 'Farq', 'Holat']], tb = h('tbody'), tot = { fakt: 0, limit: 0, lfakt: 0 };
     var lavs = scopeLav().filter(function (l) { return l.faol; }).sort(function (a, b) { return a.kompaniya === b.kompaniya ? byT(a, b) : (a.kompaniya < b.kompaniya ? 1 : -1); });
     filList().forEach(function (f) {
       var st = filStat(f), s = stText(st), open = pdf || !!U.xf[f.id], list = ix[f.id] || [];
-      tot.fakt += st.fakt; if (st.limit != null) tot.limit += st.limit;
+      tot.fakt += st.fakt; if (st.limit != null) { tot.limit += st.limit; tot.lfakt += st.fakt; }
       var tr = h('tr', { class: 'clickable org-fr' + (open ? ' open' : '') + (f.faol ? '' : ' inactive'), tabindex: pdf ? null : '0', 'aria-expanded': pdf ? null : (open ? 'true' : 'false'), 'aria-label': f.nomi });
       if (!pdf) { var tg = function () { U.xf[f.id] = !U.xf[f.id]; paint(); }; tr.addEventListener('click', tg); tr.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === tr) { e.preventDefault(); tg(); } }); }
       tr.appendChild(h('td', null, h('span', { class: 'org-car', 'aria-hidden': 'true', text: open ? '▾' : '▸' }), h('b', { text: f.nomi }), f.faol ? null : [' ', HRG.badge('nofaol', '')]));
@@ -1130,8 +1130,8 @@
         h('td', { text: '—' }), h('td', { class: 'n', text: String(nf.fakt) }), h('td', { class: 'n', text: '—' }), h('td', { class: 'n', text: '—' }), h('td', null, HRG.badge('Moslanmagan', 'warn'))));
       csv.push([coName(co), 'Filiali aniqlanmagan', '', '', nf.fakt, '', '', 'Moslanmagan']);
     }
-    tb.appendChild(h('tr', { class: 'org-ct' }, h('td', { text: 'JAMI: ' + HRG.CO[co].full }), h('td'), h('td', { class: 'n', text: String(tot.fakt) }), h('td', { class: 'n', text: String(tot.limit) }), h('td', { class: 'n', text: diffText(tot.fakt - tot.limit) }), h('td')));
-    csv.push([coName(co), 'JAMI', '', '', tot.fakt, tot.limit, tot.fakt - tot.limit, '']);
+    tb.appendChild(h('tr', { class: 'org-ct' }, h('td', { text: 'JAMI: ' + HRG.CO[co].full }), h('td'), h('td', { class: 'n', text: String(tot.fakt) }), h('td', { class: 'n', text: String(tot.limit) }), h('td', { class: 'n', text: tot.limit ? diffText(tot.lfakt - tot.limit) : '—', title: 'Faqat limit qo\'yilgan filiallar bo\'yicha' }), h('td')));
+    csv.push([coName(co), 'JAMI', '', '', tot.fakt, tot.limit, tot.limit ? tot.lfakt - tot.limit : '', 'Farq — faqat limit qo\'yilgan filiallar']);
     var table = h('table', { class: 'tbl org-tbl org-ftab' + (pdf ? ' org-shtat' : '') }, h('thead', null, h('tr', null, ['Filial', 'Turi', 'Xodimlar (fakt)', 'Limit', 'Farq', 'Holat'].map(function (t, i) { return h('th', { text: t, class: i >= 2 && i <= 4 ? 'n' : '' }); }))), tb);
     return { table: table, csv: csv, noEmps: !hasEmps };
   }
