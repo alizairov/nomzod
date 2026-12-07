@@ -454,11 +454,55 @@ table.mini td{padding:6px 8px;border-bottom:1px solid #EEF1EF;text-align:right}
 .ly-edit{flex:none;height:32px;padding:0 12px;font-size:.82rem}
 .ly-none{padding:14px 16px}
 .ly-doneinfo{margin-top:12px}
+.ly-bar{display:flex}
+.ly-bar i.jar{background:#4F7FD9;border-radius:0 99px 99px 0}
+.ly-bar i+i.jar{margin-left:2px}
+.ly-pct{display:inline;margin:0;font-size:1.05rem}
+.ly-sum-l .ly-bar{margin-top:8px}
+.ly-stats{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.ly-stat{display:flex;align-items:baseline;gap:6px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font-size:.85rem;color:#3b4540}
+.ly-stat b{font-size:1.15rem}
+.ly-stat::before{content:'';width:9px;height:9px;border-radius:50%;align-self:center;background:#C9D1CD}
+.ly-stat.d::before{background:var(--accent)}.ly-stat.j::before{background:#4F7FD9}
+.ly-stat:hover{border-color:#C9D1CD}
+.ly-stat.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--ring)}
+.ly-stat.j.on{border-color:#4F7FD9;box-shadow:0 0 0 2px rgba(79,127,217,.28)}
+.ly-jar-n{color:#1B4F8A;font-weight:600}
+.ly-seg-n{font-size:.75rem;font-weight:700;opacity:.7;margin-left:2px}
+.ly-seg-n:empty{display:none}
+.switch button .ly-seg-dot{width:8px;height:8px;border-radius:50%;background:#4F7FD9}
+.ly-now{padding:0;overflow:hidden;border:1px solid #C9DAF5}
+.ly-now-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:12px 16px;background:#EEF4FD;border-bottom:1px solid #D7E3F7}
+.ly-now-h h2{font-size:1.05rem;font-weight:700;display:flex;align-items:center;gap:8px}
+.ly-now-h p{font-size:.84rem}
+.ly-dot{width:10px;height:10px;border-radius:50%;background:#4F7FD9;box-shadow:0 0 0 0 rgba(79,127,217,.5);animation:lyPulse 2s infinite}
+@keyframes lyPulse{0%{box-shadow:0 0 0 0 rgba(79,127,217,.5)}70%{box-shadow:0 0 0 7px rgba(79,127,217,0)}100%{box-shadow:0 0 0 0 rgba(79,127,217,0)}}
+@media (prefers-reduced-motion:reduce){.ly-dot{animation:none}}
+.ly-now-n{font-size:.78rem;font-weight:700;background:#4F7FD9;color:#fff;border-radius:99px;padding:1px 9px}
+.ly-now-empty{padding:12px 16px;font-size:.88rem}
+.ly-now-it{display:flex;gap:12px;align-items:flex-start;padding:10px 16px;border-top:1px solid #EEF1EF;box-shadow:inset 3px 0 0 #4F7FD9}
+.ly-now-it:first-child{border-top:0}
+.ly-now-it.late{box-shadow:inset 3px 0 0 var(--err);background:#FFFAF9}
+.ly-now-main{flex:1;min-width:0}
+.ly-now-main p{margin-top:3px;font-size:.85rem}
+.ly-now-link{border:0;background:none;padding:0;font-weight:700;text-align:left;cursor:pointer;color:var(--ink)}
+.ly-now-link:hover{color:var(--accent-d);text-decoration:underline}
+.ly-now-note{background:#FFF8E1;border-radius:8px;padding:3px 9px}
+.ly-acts{display:flex;gap:6px;flex:none;align-items:center}
+.ly-acts .btn{height:32px;padding:0 12px;font-size:.82rem}
+.ly-start{background:#EEF4FD;color:#1B4F8A;border:1px solid #C9DAF5}
+.ly-start:hover{background:#DFEAFB}
+.ly-done-btn{background:var(--ok);color:#fff;border:0}
+.ly-done-btn:hover{filter:brightness(.95)}
+.ly-item.jar{background:#F7FAFF;box-shadow:inset 3px 0 0 #4F7FD9}
+.ly-item.jar.late{background:#FFFAF9;box-shadow:inset 3px 0 0 var(--err)}
+.ly-item.flash{animation:lyFlash 1.6s ease}
+@keyframes lyFlash{0%,40%{background:#FFF3C4}100%{}}
+@media (max-width:640px){.ly-now-it{flex-wrap:wrap;padding:10px 12px}.ly-now-it .ly-acts{width:100%}.ly-item .ly-acts{margin-left:32px;flex-wrap:wrap}}
 @media (max-width:760px){
   .ly-sum{grid-template-columns:1fr}
   .ly-item{padding:10px 12px;flex-wrap:wrap}
   .ly-main{flex-basis:calc(100% - 40px)}
-  .ly-edit{margin-left:32px}
   .ly-prog{min-width:0;width:100%}
 }
 /* PDF: Shartnoma ishlari jadvallari */
@@ -987,3 +1031,4 @@ g.pk:focus-visible .col-hit{fill:var(--soft)}
 .org-add td{padding-top:6px}
 .org-addlim{max-width:240px}
 .pdf-root .org-ftab .org-lim{border:0;background:transparent}
+.ly-seg{max-width:100%;overflow-x:auto;scrollbar-width:none}.ly-seg button{flex:none}
