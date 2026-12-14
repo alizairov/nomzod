@@ -10,6 +10,8 @@
  *
  * Script Properties (Project Settings): XODIMLAR_SHEET_ID, SOROV_SHEET_ID, PLATFORMA_SHEET_ID.
  * Onboarding moduli: setup() yangi jadvallarni ham yaratadi. Ishlayotgan jadvalda bir marta setupOnboarding() ni ishga tushiring.
+ * Onboarding 2.0: deploydan keyin muharrirdan setupOnboarding2() (jadvallar, boshlang'ich kontent, ruxsatlar), so'ng authorizeOnboarding2() (Drive va UrlFetch ruxsati).
+ *   Script Properties: GEMINI_API_KEY (AI tahlil), ixtiyoriy GEMINI_MODEL, OB_AUDIO_FOLDER_ID (zapislar papkasi; bo'lmasa avtomatik yaratiladi).
  * Huquqlar: «Huquqlar» varag'i birinchi murojaatda o'zi yaratiladi (qo'lda sozlash shart emas); bo'sh bo'lsa standart ruxsatlar ishlaydi.
  * Xodimlar jadvali FAQAT O'QILADI. So'rovlar jadvaliga faqat 3 ta ustun yoziladi: Holat, Mas'ul HR, HR izohi.
  */
@@ -48,10 +50,16 @@ var TABLES = {
   // Onboarding moduli
   obtpl: { name: 'Onboarding shablonlar', cols: ['id', 'kompaniya', 'lavozim', 'nomi', 'sinov_kun', 'faol', 'yaratilgan'] },
   obtpltask: { name: 'Onboarding shablon vazifalar', cols: ['id', 'shablon_id', 'bosqich', 'tartib', 'nomi', 'tavsif', 'masul', 'kun', 'yopilish', 'material_url', 'test_id'] },
-  obplan: { name: 'Onboarding rejalar', cols: ['id', 'nomzod_id', 'ism', 'telefon', 'kompaniya', 'lavozim', 'shablon_id', 'mentor', 'boshlanish', 'sinov_tugash', 'holat', 'token', 'qaror_izoh', 'yaratgan', 'yaratilgan'] },
+  // Onboarding 2.0: obplan ga yangi ustunlar OXIRIGA qo'shilgan (heal). Yangi jadvallar birinchi murojaatda o'zi yaratiladi.
+  obplan: { name: 'Onboarding rejalar', heal: true, cols: ['id', 'nomzod_id', 'ism', 'telefon', 'kompaniya', 'lavozim', 'shablon_id', 'mentor', 'boshlanish', 'sinov_tugash', 'holat', 'token', 'qaror_izoh', 'yaratgan', 'yaratilgan', 'bolim', 'filial', 'parol_hash', 'salt', 'bosqich', 'texnik_ochiq', 'oxirgi_kirish'] },
   obtask: { name: 'Onboarding topshiriqlar', cols: ['id', 'reja_id', 'bosqich', 'tartib', 'nomi', 'tavsif', 'masul', 'yopilish', 'material_url', 'test_id', 'muddat', 'holat', 'bajarildi_sana', 'kim', 'ball', 'urinish', 'izoh'] },
   obtest: { name: 'Onboarding testlar', cols: ['id', 'nomi', 'otish_bali', 'vaqt_daqiqa', 'max_urinish', 'savollar'] },
   obfb: { name: 'Onboarding fikrlar', cols: ['id', 'reja_id', 'turi', 'muallif', 'sana', 'ball', 'matn'] },
+  obkont: { name: 'Onboarding kontent', cols: ['id', 'kompaniya', 'shablon_id', 'bolim', 'nomi', 'qisqa', 'matn', 'video_url', 'havola', 'narx', 'davomiylik', 'faq', 'ochilish_kun', 'tartib', 'faol', 'yangilangan', 'yangilagan'] },
+  obkun: { name: 'Onboarding kunlar', cols: ['id', 'shablon_id', 'kun', 'nomi', 'tavsif', 'vazifalar', 'test_id', 'tartib'] },
+  obnaz: { name: 'Onboarding nazorat sozlamalari', cols: ['id', 'shablon_id', 'kun', 'nomi', 'test_id', 'savol_soni', 'vaqt_daqiqa', 'otish_foiz', 'suhbat_otish_foiz', 'mezonlar', 'info'] },
+  obprog: { name: 'Onboarding progress', cols: ['id', 'reja_id', 'tur', 'ref', 'holat', 'ball', 'sana', 'qoshimcha'] },
+  obnat: { name: 'Onboarding nazorat natijalari', cols: ['id', 'reja_id', 'kun', 'holat', 'savollar', 'test_ball', 'test_sana', 'urinish', 'suhbat', 'suhbat_foiz', 'xulosa', 'qaror', 'zapis_id', 'zapis_url', 'protokol', 'ai', 'baholagan', 'baholangan_sana'] },
   // Shartnoma ishlari moduli (shartnoma 1-ilovasi: kelishilgan ishlar ro'yxati)
   loyiha: { name: 'Shartnoma ishlari', cols: ['id', 'bosqich', 'guruh', 'raqam', 'ish', 'dod', 'isbot', 'isbot_havola', 'holat', "mas'ul", 'izoh', 'bajarildi_sana', 'bajardi', 'tartib', 'yangilangan', 'yangilagan'] },
   loyihaset: { name: 'Loyiha sozlamalari', cols: ['key', 'qiymat', 'yangilangan', 'yangilagan'] },
@@ -78,7 +86,7 @@ function doPost(e) {
   try {
     var raw = e && e.postData && e.postData.contents;
     if (!raw) return fail_resp_('BAD_REQUEST', "So'rov bo'sh keldi.");
-    if (raw.length > 200000) return fail_resp_('BAD_REQUEST', "So'rov juda katta.");
+    if (raw.length > 200000 && !(raw.length <= OB_BIG_BODY && raw.slice(0, 120).indexOf('"action":"obAudioUpload"') >= 0)) return fail_resp_('BAD_REQUEST', "So'rov juda katta.");
     var req;
     try { req = JSON.parse(raw); } catch (x) { return fail_resp_('BAD_REQUEST', "Ma'lumot formati noto'g'ri."); }
     if (!req || typeof req !== 'object') return fail_resp_('BAD_REQUEST', "Ma'lumot formati noto'g'ri.");
@@ -90,7 +98,7 @@ function doPost(e) {
       user = auth_(req.token);
       if (!can_(user, def.perm)) return fail_resp_('FORBIDDEN', "Bu amal uchun ruxsatingiz yo'q.");
       // Kompaniyaga biriktirilgan foydalanuvchi (masalan, Bosh direktor) faqat KO'RA oladi: boshqa kompaniya yozuvlarini o'zgartirib bo'lmasin.
-      if (def.write && scopeCo_(user)) return fail_resp_('FORBIDDEN', "Kompaniyaga biriktirilgan hisob faqat ko'rish uchun.");
+      if (def.write && !def.scopeWrite && scopeCo_(user)) return fail_resp_('FORBIDDEN', "Kompaniyaga biriktirilgan hisob faqat ko'rish uchun.");
     }
     if (def.write) { lock = LockService.getScriptLock(); lock.waitLock(20000); }
     var data;
@@ -162,6 +170,32 @@ var ACTIONS = {
   'obTestStart': { pub: true, fn: aObTestStart_ },
   'obTestSubmit': { pub: true, write: true, fn: aObTestSubmit_ },
   'obEmployeeSurvey': { pub: true, write: true, fn: aObEmployeeSurvey_ },
+  // Onboarding 2.0: xodim kabineti (telefon + parol yoki havola; sessiya tokeni obs_...)
+  'obLogin': { pub: true, write: true, fn: aObLogin_ },
+  'obLogout': { pub: true, fn: aObLogout_ },
+  'obMe': { pub: true, fn: aObMe_ },
+  'obOrientDone': { pub: true, write: true, fn: aObOrientDone_ },
+  'obTaskTick': { pub: true, write: true, fn: aObTaskTick_ },
+  'obKontSeen': { pub: true, write: true, fn: aObKontSeen_ },
+  'obDayTestStart': { pub: true, fn: aObDayTestStart_ },
+  'obDayTestSubmit': { pub: true, write: true, fn: aObDayTestSubmit_ },
+  'obNazTestStart': { pub: true, write: true, fn: aObNazTestStart_ },
+  'obNazTestSubmit': { pub: true, write: true, fn: aObNazTestSubmit_ },
+  // Onboarding 2.0: HR tomoni
+  'obMove': { perm: 'ob.edit', write: true, fn: aObMove_ },
+  'obSetPassword': { perm: 'ob.edit', write: true, fn: aObSetPassword_ },
+  'obNazOpen': { perm: 'ob.edit', write: true, fn: aObNazOpen_ },
+  'obNazGrade': { perm: 'ob.edit', write: true, fn: aObNazGrade_ },
+  'obTexnikOpen': { perm: 'ob.edit', write: true, fn: aObTexnikOpen_ },
+  'obNote': { perm: ['ob.edit', 'ob.izoh'], write: true, scopeWrite: true, fn: aObNote_ },
+  'obAudioUpload': { perm: ['ob.edit', 'ob.izoh'], write: true, scopeWrite: true, fn: aObAudioUpload_ },
+  'obAiAnalyze': { perm: ['ob.edit', 'ob.izoh'], scopeWrite: true, fn: aObAiAnalyze_ },   // qulfni o'zi oladi (AI chaqiruvi qulfdan tashqarida)
+  'obKontSave': { perm: 'ob.baza', write: true, fn: aObKontSave_ },
+  'obKontDelete': { perm: 'ob.baza', write: true, fn: aObKontDelete_ },
+  'obKunSave': { perm: 'ob.baza', write: true, fn: aObKunSave_ },
+  'obKunDelete': { perm: 'ob.baza', write: true, fn: aObKunDelete_ },
+  'obNazSave': { perm: 'ob.baza', write: true, fn: aObNazSave_ },
+  'obNazDelete': { perm: 'ob.baza', write: true, fn: aObNazDelete_ },
   // Shartnoma ishlari
   'loyihaSave': { perm: 'ly.edit', write: true, fn: aLoyihaSave_ },
   'loyihaToggle': { perm: 'ly.edit', write: true, fn: aLoyihaToggle_ },
@@ -1489,7 +1523,9 @@ var PERM_GROUPS = [
   { key: 'onboarding', label: 'Onboarding', icon: 'flag', items: [
     { key: 'ob.view', label: "Onboarding — ko'rish", desc: "Yangi xodimlarning moslashuv rejalari va natijalari" },
     { key: 'ob.edit', label: 'Onboarding rejalar/shablonlar/testlarni tahrirlash', desc: "Reja boshlash, topshiriq belgilash, fikr, qaror, shablon va testlar" },
-    { key: 'ob.delete', label: "Onboarding rejasini o'chirish", desc: "Rejani topshiriqlari va fikrlari bilan o'chirish" }] },
+    { key: 'ob.delete', label: "Onboarding rejasini o'chirish", desc: "Rejani topshiriqlari va fikrlari bilan o'chirish" },
+    { key: 'ob.izoh', label: 'Onboarding — kuzatish va izoh yozish', desc: "Izoh, qo'ng'iroq zapisi va AI tahlili (kompaniyaga biriktirilgan hisob ham o'z kompaniyasida)" },
+    { key: 'ob.baza', label: 'Onboarding bazasini tahrirlash', desc: "Kontent (produktlar, skriptlar), kunlik reja, nazorat sozlamalari va qo'ng'iroq chek-listi" }] },
   { key: 'shartnoma', label: 'Shartnoma ishlari', icon: 'clipcheck', items: [
     { key: 'ly.view', label: "Shartnoma ishlari — ko'rish", desc: "Kelishilgan ishlar ro'yxati va bajarilish holati" },
     { key: 'ly.edit', label: 'Belgilash va tahrirlash', desc: "Bajarildi belgisi, ish qo'shish, tahrirlash va o'chirish" }] },
@@ -1512,13 +1548,13 @@ var PERM_GROUPS = [
 var PERM_DEPS = {
   'kanban.edit': 'kanban.view', 'kanban.delete': 'kanban.view', 'vak.edit': 'vak.view',
   'task.all': 'task.view', 'task.edit': 'task.view', 'emp.edit': 'emp.view', 'emp.export': 'emp.view',
-  'ob.edit': 'ob.view', 'ob.delete': 'ob.view', 'ly.edit': 'ly.view',
+  'ob.edit': 'ob.view', 'ob.delete': 'ob.view', 'ob.izoh': 'ob.view', 'ob.baza': 'ob.view', 'ly.edit': 'ly.view',
   'org.edit': 'org.view', 'org.doc': 'org.view', 'org.salary': 'org.view'
 };
 // Standart ruxsatlar = huquqlar moduli kiritilishidan oldingi rollar xatti-harakati bilan bir xil
 var PERM_DEFAULTS = {
   hr: ['bosh', 'kanban.view', 'kanban.edit', 'kanban.delete', 'vak.view', 'vak.edit', 'task.view', 'task.all', 'task.edit', 'emp.view', 'emp.edit', 'emp.export',
-    'ob.view', 'ob.edit', 'ly.view', 'ly.edit', 'org.view', 'org.edit', 'org.doc', 'org.salary', 'stat.emp', 'stat.rek', 'stat.enps', 'pdf'],
+    'ob.view', 'ob.edit', 'ob.baza', 'ob.izoh', 'ly.view', 'ly.edit', 'org.view', 'org.edit', 'org.doc', 'org.salary', 'stat.emp', 'stat.rek', 'stat.enps', 'pdf'],
   rekruter: ['bosh', 'kanban.view', 'kanban.edit', 'vak.view', 'vak.edit', 'task.view', 'task.edit', 'org.view', 'stat.rek', 'pdf'],
   // Rahbariyat: Ta'sischi (ikkala kompaniya) va Bosh direktor (bitta kompaniyaga biriktirilgan; users.kompaniya). Faqat xulosalar va statistika.
   founder: ['rahbar', 'stat.emp', 'stat.rek', 'stat.enps', 'pdf'],
@@ -1896,7 +1932,7 @@ var OB_STAGES = ['Ishga kelishdan oldin', 'Birinchi kun', 'Birinchi hafta', 'Mus
 var OB_MASUL = ['HR', 'Rahbar', 'Mentor', 'Xodim'];
 var OB_YOPILISH = ['belgi', 'test', 'mentor'];
 var OB_PLAN_ST = ['Jarayonda', 'Yakunlandi', 'Uzaytirildi', 'Xayrlashildi'];
-var OB_TURI = ['mentor', 'baholash', 'sorovnoma'];
+var OB_TURI = ['mentor', 'baholash', 'sorovnoma', 'izoh', 'qongiroq'];
 var OB_TABLES = ['obtest', 'obtpl', 'obtpltask', 'obplan', 'obtask', 'obfb'];
 var OB_RATE_TOKEN = 60, OB_RATE_FAIL = 300;   // bir daqiqada bitta havola uchun / 10 daqiqada noma'lum havolalar uchun (hamma uchun)
 
@@ -1931,16 +1967,17 @@ function addRows_(name, list) {
 function obQuestions_(r) {
   var a; try { a = JSON.parse(r.savollar || '[]'); } catch (e) { a = []; }
   if (!Array.isArray(a)) return [];
-  return a.map(function (q) { return { q: String(q.q || ''), options: (q.options || []).map(String), correct: Math.floor(num_(q.correct)) }; });
+  return a.map(function (q) { var o = { q: String(q.q || ''), options: (q.options || []).map(String), correct: Math.floor(num_(q.correct)) }; if (q.izoh) o.izoh = String(q.izoh); return o; });
 }
 function obTplOut_(r) { return { id: r.id, kompaniya: r.kompaniya, lavozim: r.lavozim, nomi: r.nomi, sinov_kun: num_(r.sinov_kun), faol: r.faol === 'ha', yaratilgan: r.yaratilgan }; }
 function obTplTaskOut_(r) {
   return { id: r.id, shablon_id: r.shablon_id, bosqich: num_(r.bosqich), tartib: num_(r.tartib), nomi: r.nomi, tavsif: r.tavsif, masul: r.masul, kun: num_(r.kun), yopilish: r.yopilish, material_url: r.material_url, test_id: r.test_id };
 }
-function obPlanOut_(r) {
+function obPlanOut_(r, noToken) {   // parol_hash va salt HECH QACHON chiqmaydi
   return {
+    bolim: r.bolim || '', filial: r.filial || '', bosqich: obBosqich_(r), texnik_ochiq: r.texnik_ochiq === 'ha', parol_bor: !!r.parol_hash, oxirgi_kirish: r.oxirgi_kirish || '',
     id: r.id, nomzod_id: r.nomzod_id, ism: r.ism, telefon: r.telefon, kompaniya: r.kompaniya, lavozim: r.lavozim, shablon_id: r.shablon_id, mentor: r.mentor,
-    boshlanish: normDate_(r.boshlanish), sinov_tugash: normDate_(r.sinov_tugash), holat: r.holat || 'Jarayonda', token: r.token, qaror_izoh: r.qaror_izoh, yaratgan: r.yaratgan, yaratilgan: r.yaratilgan
+    boshlanish: normDate_(r.boshlanish), sinov_tugash: normDate_(r.sinov_tugash), holat: r.holat || 'Jarayonda', token: noToken === true ? '' : r.token, qaror_izoh: r.qaror_izoh, yaratgan: r.yaratgan, yaratilgan: r.yaratilgan
   };
 }
 function obTaskOut_(r, pub) {
@@ -1955,12 +1992,14 @@ function obTaskOut_(r, pub) {
 function obTestOut_(r) { return { id: r.id, nomi: r.nomi, otish_bali: num_(r.otish_bali), vaqt_daqiqa: num_(r.vaqt_daqiqa), max_urinish: num_(r.max_urinish), savollar: obQuestions_(r) }; }
 function obFbOut_(r) { return { id: r.id, reja_id: r.reja_id, turi: r.turi, muallif: r.muallif, sana: r.sana, ball: num_(r.ball), matn: r.matn }; }
 function aObAll_(user) {
-  var co = scopeCo_(user);
+  var co = scopeCo_(user), full = can_(user, 'ob.edit'), outPlan = function (r) { return obPlanOut_(r, !full); };   // havola tokeni faqat ob.edit ga
   if (!co) {
-    return {
-      obTemplates: rows_('obtpl').map(obTplOut_), obTplTasks: rows_('obtpltask').map(obTplTaskOut_), obPlans: rows_('obplan').map(obPlanOut_),
+    var planAll = {}, tplAll = {};
+    rows_('obplan').forEach(function (p) { planAll[p.id] = true; }); rows_('obtpl').forEach(function (t) { tplAll[t.id] = true; });
+    return obMerge_({
+      obTemplates: rows_('obtpl').map(obTplOut_), obTplTasks: rows_('obtpltask').map(obTplTaskOut_), obPlans: rows_('obplan').map(outPlan),
       obTasks: rows_('obtask').map(function (r) { return obTaskOut_(r, false); }), obTests: rows_('obtest').map(obTestOut_), obFeedback: rows_('obfb').map(obFbOut_)
-    };
+    }, aObAll2_(user, planAll, tplAll));
   }
   // Kompaniyaga qirqilgan: shablonlar va rejalar o'z kompaniyasiniki; ularning vazifalari/fikrlari; testlar — faqat shu shablonlarda ishlatilganlari.
   var tpl = {}, plan = {}, test = {};
@@ -1968,14 +2007,18 @@ function aObAll_(user) {
   rows_('obplan').forEach(function (p) { if (p.kompaniya === co) plan[p.id] = true; });
   var tplTasks = rows_('obtpltask').filter(function (t) { return tpl[t.shablon_id]; });
   tplTasks.forEach(function (t) { if (t.test_id) test[t.test_id] = true; });
-  return {
+  rows_('obkun').forEach(function (k) { if (tpl[k.shablon_id]) obTestIds_(k.test_id).forEach(function (id) { test[id] = true; }); });
+  rows_('obnaz').forEach(function (k) { if (tpl[k.shablon_id]) obTestIds_(k.test_id).forEach(function (id) { test[id] = true; }); });
+  return obMerge_({
     obTemplates: rows_('obtpl').filter(function (t) { return tpl[t.id]; }).map(obTplOut_), obTplTasks: tplTasks.map(obTplTaskOut_),
-    obPlans: rows_('obplan').filter(function (p) { return plan[p.id]; }).map(obPlanOut_),
+    obPlans: rows_('obplan').filter(function (p) { return plan[p.id]; }).map(outPlan),
     obTasks: rows_('obtask').filter(function (t) { return plan[t.reja_id]; }).map(function (r) { return obTaskOut_(r, false); }),
     obTests: rows_('obtest').filter(function (t) { return test[t.id]; }).map(obTestOut_),
     obFeedback: rows_('obfb').filter(function (f) { return plan[f.reja_id]; }).map(obFbOut_)
-  };
+  }, aObAll2_(user, plan, tpl));
 }
+function obMerge_(a, b) { for (var k in b) a[k] = b[k]; return a; }
+function obTestIds_(s) { return String(s || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
 
 // ----- Xodimlar tomoni uchun umumiy tekshiruvlar -----
 function obRate_(key, limit, ttl) {
@@ -1983,19 +2026,7 @@ function obRate_(key, limit, ttl) {
   if (n >= limit) fail_('RATE_LIMIT', "Juda ko'p so'rov. Birozdan keyin qayta urinib ko'ring.");
   c.put(k, String(n + 1), ttl);
 }
-// Havola bo'yicha reja. Token noma'lum/noto'g'ri bo'lsa BAD_LINK, "Xayrlashildi" bo'lsa REVOKED.
-function obPlanByToken_(token) {
-  token = String(token || '').toLowerCase();
-  var plan = null;
-  if (/^[a-f0-9]{32}$/.test(token)) {
-    var rows = rows_('obplan');
-    for (var i = 0; i < rows.length; i++) if (rows[i].token === token) { plan = rows[i]; break; }
-  }
-  if (!plan) { obRate_('obfail', OB_RATE_FAIL, 600); fail_('BAD_LINK', "Havola noto'g'ri yoki eskirgan. HR xodimidan yangi havola so'rang."); }
-  obRate_('obtok_' + plan.id, OB_RATE_TOKEN, 120);
-  if (plan.holat === 'Xayrlashildi') fail_('REVOKED', 'Bu havola endi faol emas.');
-  return plan;
-}
+// Havola/sessiya bo'yicha reja: obPlanByToken_ — Onboarding 2.0 bo'limida (ikkala tokenni qabul qiladi).
 function obPlanTasks_(planId) { return rows_('obtask').filter(function (t) { return t.reja_id === planId; }); }
 function obTestMeta_(t) {
   return { id: t.id, nomi: t.nomi, otish_bali: num_(t.otish_bali), vaqt_daqiqa: num_(t.vaqt_daqiqa), max_urinish: num_(t.max_urinish), savol_soni: obQuestions_(t).length };
@@ -2087,7 +2118,7 @@ function aObEmployeeSurvey_(u, req) {
 function obPlanFind_(id) { var p = obFind_(rowsW_('obplan'), id); if (!p) fail_('NOT_FOUND', 'Onboarding rejasi topilmadi.'); return p; }
 function aObCreatePlan_(user, req) {
   var ism = str_(req.ism, 120); if (ism.length < 2) bad_('Xodim ismini kiriting.');
-  var tel = str_(req.telefon, 40); if (tel && phoneKey_(tel).length < 7) bad_("Telefon raqami noto'g'ri.");
+  var tel = str_(req.telefon, 40), pkey = phoneKey_(tel); if (pkey.length < 9) bad_("Telefon raqamini kiriting (kamida 9 raqam): xodim shu raqam bilan kiradi.");
   var komp = String(req.kompaniya || ''); if (COMPANIES.indexOf(komp) < 0) bad_('Kompaniyani tanlang.');
   var start = req.boshlanish ? normDate_(req.boshlanish) : todayIso_(); if (!start) bad_("Boshlanish sanasi noto'g'ri.");
   var tpl = obFind_(rows_('obtpl'), req.shablon_id);
@@ -2096,14 +2127,20 @@ function aObCreatePlan_(user, req) {
   if (tpl.faol !== 'ha') bad_('Shablon faol emas.');
   var items = rows_('obtpltask').filter(function (x) { return x.shablon_id === tpl.id; })
     .sort(function (a, b) { return num_(a.bosqich) - num_(b.bosqich) || num_(a.tartib) - num_(b.tartib); });
-  if (!items.length) bad_("Shablonda vazifalar yo'q.");
+  var hasDays = rows_('obkun').some(function (k) { return k.shablon_id === tpl.id; });
+  if (!items.length && !hasDays) bad_("Shablonda vazifalar ham, kunlar ham yo'q.");
   var plans = rowsW_('obplan'), tasks = rowsW_('obtask'), nid = str_(req.nomzod_id, 20);
+  var bolim = str_(req.bolim, 120), filial = str_(req.filial, 120);
+  if (!bolim) bad_("Bo'limni kiriting.");
+  if (!filial) bad_('Filialni kiriting.');
+  if (obPlanActiveByPhone_(plans, pkey, '').length) bad_("Bu telefon raqami bilan jarayondagi onboarding bor.");
   if (nid && plans.some(function (p) { return p.nomzod_id === nid && p.holat === 'Jarayonda'; })) bad_('Bu nomzod uchun onboarding allaqachon boshlangan.');
   var plan = {
     id: obId_('OB-', obMaxNum_(plans, 'OB-') + 1, 4), nomzod_id: nid, ism: ism, telefon: tel, kompaniya: komp, lavozim: tpl.lavozim, shablon_id: tpl.id,
     mentor: str_(req.mentor, 80), boshlanish: start, sinov_tugash: addDaysIso_(start, num_(tpl.sinov_kun)), holat: 'Jarayonda', token: randomHex_(32),
-    qaror_izoh: '', yaratgan: user.login, yaratilgan: nowIso_()
+    qaror_izoh: '', yaratgan: user.login, yaratilgan: nowIso_(), bolim: bolim, filial: filial, parol_hash: '', salt: '', bosqich: 'jarayonda', texnik_ochiq: '', oxirgi_kirish: ''
   };
+  var parol = obSetPass_(plan);   // bir marta ko'rsatiladi; bazada faqat hash
   var n = obMaxNum_(tasks, 'OT-');
   var list = items.map(function (x) {
     return {
@@ -2113,7 +2150,7 @@ function aObCreatePlan_(user, req) {
   });
   var madePlan = addRow_('obplan', plan), madeTasks = addRows_('obtask', list);
   log_(user, 'obCreatePlan', plan.id + ' ' + ism + ' (' + tpl.nomi + ')');
-  return { plan: obPlanOut_(madePlan), tasks: madeTasks.map(function (r) { return obTaskOut_(r, false); }) };
+  return { plan: obPlanOut_(madePlan), tasks: madeTasks.map(function (r) { return obTaskOut_(r, false); }), parol: parol };
 }
 function aObUpdateTask_(user, req) {
   var t = obFind_(rowsW_('obtask'), req.id);
@@ -2144,6 +2181,8 @@ function aObSetPlanStatus_(user, req) {
   var p = obPlanFind_(req.id), holat = String(req.holat || '');
   if (OB_PLAN_ST.indexOf(holat) < 0) bad_("Holat noto'g'ri.");
   p.holat = holat; p.qaror_izoh = txt_(req.qaror_izoh, 2000);
+  if (holat === 'Yakunlandi') p.bosqich = 'qabul'; else if (holat === 'Xayrlashildi') p.bosqich = 'rad';
+  else if (obBosqich_(p) === 'qabul' || obBosqich_(p) === 'rad') p.bosqich = 'jarayonda';
   writeRow_(tbl_('obplan'), p._r, strip_(p)); touch_('obplan');
   log_(user, 'obSetPlanStatus', p.id + ' -> ' + holat);
   return obPlanOut_(p);
@@ -2159,6 +2198,8 @@ function aObDeletePlan_(user, req) {
   var p = obPlanFind_(req.id);
   rowsW_('obtask').filter(function (t) { return t.reja_id === p.id; }).sort(function (a, b) { return b._r - a._r; }).forEach(function (t) { dropRow_('obtask', t); });
   rowsW_('obfb').filter(function (f) { return f.reja_id === p.id; }).sort(function (a, b) { return b._r - a._r; }).forEach(function (f) { dropRow_('obfb', f); });
+  rowsW_('obprog').filter(function (t) { return t.reja_id === p.id; }).sort(function (a, b) { return b._r - a._r; }).forEach(function (t) { dropRow_('obprog', t); });
+  rowsW_('obnat').filter(function (t) { return t.reja_id === p.id; }).sort(function (a, b) { return b._r - a._r; }).forEach(function (t) { dropRow_('obnat', t); });
   dropRow_('obplan', p);
   log_(user, 'obDeletePlan', p.id + ' ' + p.ism);
   return true;
@@ -2232,7 +2273,9 @@ function obCleanQuestions_(arr) {
     if (opts.length < 2 || opts.length > 6 || opts.some(function (o) { return !o; })) bad_((i + 1) + "-savolda 2 dan 6 gacha to'ldirilgan javob bo'lishi kerak.");
     var c = Math.floor(num_(q.correct));
     if (c < 0 || c >= opts.length) bad_((i + 1) + "-savol uchun to'g'ri javobni belgilang.");
-    return { q: text, options: opts, correct: c };
+    var o = { q: text, options: opts, correct: c }, iz = str_(q && q.izoh, 400);
+    if (iz) o.izoh = iz;   // tushuntirish (kun testida to'g'ri javob bilan birga ko'rsatiladi)
+    return o;
   });
 }
 function aObSaveTest_(user, req) {
@@ -2253,10 +2296,667 @@ function aObSaveTest_(user, req) {
 }
 function aObDeleteTest_(user, req) {
   var cur = obFind_(rowsW_('obtest'), req.id); if (!cur) fail_('NOT_FOUND', 'Test topilmadi.');
+  if (rows_('obkun').some(function (x) { return obTestIds_(x.test_id).indexOf(cur.id) >= 0; }) || rows_('obnaz').some(function (x) { return obTestIds_(x.test_id).indexOf(cur.id) >= 0; })) bad_("Bu test kunlik reja yoki nazoratda ishlatilmoqda. Avval ularda almashtiring.");
   if (rows_('obtpltask').some(function (x) { return x.test_id === cur.id; })) bad_("Bu test shablon vazifalarida ishlatilmoqda. Avval vazifalardan olib tashlang.");
   dropRow_('obtest', cur);
   log_(user, 'obDeleteTest', cur.id + ' ' + cur.nomi);
   return true;
+}
+
+// ---------- Onboarding 2.0 (kanban, kunlik modullar, nazorat 7/15/30, zapis va AI) ----------
+// Yangi jadvallar: obkont, obkun, obnaz, obprog, obnat (birinchi murojaatda o'zi yaratiladi; obplan ga ustunlar OXIRIGA qo'shiladi — heal).
+// Qo'ng'iroq chek-listi: obnaz da kun=0 va shablon_id='kompaniya:avto' (yoki 'kompaniya:savod') qatori. Izohlar va qo'ng'iroq tahlili: obfb (turi 'izoh' / 'qongiroq').
+var OB_BOSQICH = ['jarayonda', 'kun7', 'kun15', 'kun30', 'qabul', 'rad'];
+var OB_BOLIM = ['orientation', 'kompaniya', 'produkt', 'skript', 'texnik'];
+var OB_NAT_HOLAT = ['yopiq', 'ochiq', 'topshirildi', 'baholandi'];
+var OB_QAROR = ['otdi', 'otmadi', 'imkoniyat'];
+var OB_TABLES2 = ['obkont', 'obkun', 'obnaz', 'obprog', 'obnat'];
+var OB_SESS_TTL = 21600;                 // xodim sessiyasi: 6 soat (CacheService maksimumi)
+var OB_AUDIO_MAX = 22 * 1024 * 1024;     // yuklanadigan audio (dekodlangan bayt)
+var OB_AI_MAX = 18 * 1024 * 1024;        // AI tahlili uchun (Gemini inline_data chegarasi)
+var OB_BIG_BODY = 30000000;              // faqat obAudioUpload uchun so'rov hajmi (belgi)
+
+function obJson_(s, def) { try { var v = JSON.parse(s); return v == null ? def : v; } catch (e) { return def; } }
+function obBosqich_(p) {
+  var b = String(p.bosqich || '');
+  if (OB_BOSQICH.indexOf(b) >= 0) return b;
+  return p.holat === 'Yakunlandi' ? 'qabul' : (p.holat === 'Xayrlashildi' ? 'rad' : 'jarayonda');
+}
+function obCalDay_(plan) { var d = daysDiff_(normDate_(plan.boshlanish), todayIso_()); return d == null ? 0 : d + 1; }   // 1-kun = boshlanish sanasi
+function obSave_(name, row) { writeRow_(tbl_(name), row._r, strip_(row)); touch_(name); }
+function obNewPass_() { var h = randomHex_(24), s = ''; for (var i = 0; i < 6; i++) s += String(parseInt(h.substr(i * 4, 4), 16) % 10); return s; }
+function obSetPass_(plan) { var pass = obNewPass_(); plan.salt = randomHex_(16); plan.parol_hash = hash_(plan.salt, pass); cache_().remove('obfail_' + phoneKey_(plan.telefon)); return pass; }
+function obPlanActiveByPhone_(rows, key, exceptId) {   // jarayondagi (qabul/rad emas) rejalar
+  return rows.filter(function (p) { return p.id !== exceptId && phoneKey_(p.telefon) === key && key && obBosqich_(p) !== 'qabul' && obBosqich_(p) !== 'rad' && p.holat !== 'Xayrlashildi'; });
+}
+
+// ----- Chiqish shakllari (yangi jadvallar) -----
+function obFaqOut_(s) {
+  var a = obJson_(s, []); if (!Array.isArray(a)) return [];
+  return a.map(function (x) { return { q: String(x && x.q || ''), a: String(x && x.a || '') }; }).filter(function (x) { return x.q || x.a; });
+}
+function obKontOut_(r) {
+  return { id: r.id, kompaniya: r.kompaniya, shablon_id: r.shablon_id, bolim: r.bolim, nomi: r.nomi, qisqa: r.qisqa, matn: r.matn, video_url: r.video_url, havola: r.havola, narx: r.narx, davomiylik: r.davomiylik,
+    faq: obFaqOut_(r.faq), ochilish_kun: num_(r.ochilish_kun), tartib: num_(r.tartib), faol: r.faol === 'ha', yangilangan: r.yangilangan, yangilagan: r.yangilagan };
+}
+function obVazOut_(s) {
+  var a = obJson_(s, []); if (!Array.isArray(a)) return [];
+  return a.map(function (v) { return { id: String(v && v.id || ''), nomi: String(v && v.nomi || ''), tavsif: String(v && v.tavsif || ''), kont_id: String(v && v.kont_id || ''), havola: String(v && v.havola || '') }; });
+}
+function obKunOut_(r) { return { id: r.id, shablon_id: r.shablon_id, kun: num_(r.kun), nomi: r.nomi, tavsif: r.tavsif, vazifalar: obVazOut_(r.vazifalar), test_id: r.test_id, tartib: num_(r.tartib) }; }
+function obMezOut_(s) {
+  var a = obJson_(s, []); if (!Array.isArray(a)) return [];
+  return a.map(function (m) { return { id: String(m && m.id || ''), mezon: String(m && m.mezon || ''), savollar: String(m && m.savollar || '') }; }).filter(function (m) { return m.id; });
+}
+function obNazOut_(r) {
+  return { id: r.id, shablon_id: r.shablon_id, kun: num_(r.kun), nomi: r.nomi, test_id: r.test_id, savol_soni: num_(r.savol_soni), vaqt_daqiqa: num_(r.vaqt_daqiqa), otish_foiz: num_(r.otish_foiz) || 75,
+    suhbat_otish_foiz: num_(r.suhbat_otish_foiz) || 75, mezonlar: obMezOut_(r.mezonlar), info: r.info };
+}
+function obProgOut_(r) { return { id: r.id, reja_id: r.reja_id, tur: r.tur, ref: r.ref, holat: r.holat, ball: r.ball === '' || r.ball == null ? null : num_(r.ball), sana: r.sana, qoshimcha: r.qoshimcha }; }
+function obNatOut_(r) {   // `savollar` (tanlangan savollar) brauzerga YUBORILMAYDI
+  var sv = obJson_(r.savollar, []), su = obJson_(r.suhbat, {}), ai = obJson_(r.ai, null);
+  return { id: r.id, reja_id: r.reja_id, kun: num_(r.kun), holat: OB_NAT_HOLAT.indexOf(r.holat) >= 0 ? r.holat : 'yopiq', savol_soni: Array.isArray(sv) ? sv.length : 0,
+    test_ball: r.test_ball === '' ? null : num_(r.test_ball), test_sana: r.test_sana, urinish: num_(r.urinish), suhbat: su && typeof su === 'object' ? su : {},
+    suhbat_foiz: r.suhbat_foiz === '' ? null : num_(r.suhbat_foiz), xulosa: r.xulosa, qaror: OB_QAROR.indexOf(r.qaror) >= 0 ? r.qaror : '', zapis_bor: !!r.zapis_id, zapis_url: r.zapis_url,
+    protokol: r.protokol, ai: ai, baholagan: r.baholagan, baholangan_sana: r.baholangan_sana };
+}
+// HR ro'yxati uchun (sync): qo'shimcha kompaniya qirqimi aObAll_ ichida
+function aObAll2_(user, plan, tpl) {
+  var co = scopeCo_(user);
+  var okTpl = function (id) { return !co || tpl[id]; };
+  return {
+    obKont: rows_('obkont').filter(function (r) { return !co || r.kompaniya === co; }).map(obKontOut_),
+    obKun: rows_('obkun').filter(function (r) { return okTpl(r.shablon_id); }).map(obKunOut_),
+    obNaz: rows_('obnaz').filter(function (r) { return !co || tpl[r.shablon_id] || r.shablon_id === 'kompaniya:' + co || !r.shablon_id; }).map(obNazOut_),
+    obProg: rows_('obprog').filter(function (r) { return !co || plan[r.reja_id]; }).map(obProgOut_),
+    obNat: rows_('obnat').filter(function (r) { return !co || plan[r.reja_id]; }).map(obNatOut_)
+  };
+}
+
+// ----- Xodim sessiyasi va kirish -----
+function obSessPlan_(token) {
+  var raw = cache_().get(token), s = obJson_(raw, null), plan = s && s.plan_id ? obFind_(rows_('obplan'), s.plan_id) : null;
+  if (!plan) fail_('UNAUTH', 'Sessiya tugagan. Qaytadan kiring.');
+  return plan;
+}
+// Havola tokeni (32 hex) YOKI sessiya tokeni (obs_ + 40 hex). Ikkalasida ham reja bo'yicha tezlik chegarasi ishlaydi.
+function obPlanByToken_(token) {
+  token = String(token || '').toLowerCase();
+  var plan = null;
+  if (/^obs_[a-f0-9]{40}$/.test(token)) plan = obSessPlan_(token);
+  else {
+    if (/^[a-f0-9]{32}$/.test(token)) {
+      var rows = rows_('obplan');
+      for (var i = 0; i < rows.length; i++) if (rows[i].token === token) { plan = rows[i]; break; }
+    }
+    if (!plan) { obRate_('obfail', OB_RATE_FAIL, 600); fail_('BAD_LINK', "Havola noto'g'ri yoki eskirgan. HR xodimidan yangi havola so'rang."); }
+  }
+  obRate_('obtok_' + plan.id, OB_RATE_TOKEN, 120);
+  if (plan.holat === 'Xayrlashildi' || obBosqich_(plan) === 'rad') fail_('REVOKED', 'Bu havola endi faol emas.');
+  return plan;
+}
+function obAuth_(req, write) {
+  var plan = obPlanByToken_(req.token);
+  if (write && obBosqich_(plan) === 'qabul') fail_('READONLY', "Onboarding yakunlangan: faqat ko'rish mumkin.");
+  return plan;
+}
+function aObLogin_(u, req) {
+  var key = phoneKey_(req.telefon), pass = String(req.parol || '');
+  if (key.length < 9 || !pass) bad_('Telefon raqami va parolni kiriting.');
+  obRate_('oblogin', 200, 600);
+  var ck = 'obfail_' + key, c = cache_(), f = obJson_(c.get(ck), null) || { n: 0 };
+  if (f.n >= MAX_FAILS) fail_('RATE_LIMIT', "Juda ko'p xato urinish. 15 daqiqadan keyin qayta urinib ko'ring.");
+  var rows = rowsW_('obplan');
+  var mine = rows.filter(function (p) { return phoneKey_(p.telefon) === key && p.parol_hash; }).sort(function (a, b) { return a.yaratilgan < b.yaratilgan ? 1 : a.yaratilgan > b.yaratilgan ? -1 : 0; });
+  var live = mine.filter(function (p) { return obBosqich_(p) !== 'rad' && p.holat !== 'Xayrlashildi'; }), plan = live[0] || null, ok = false;
+  if (plan) ok = hash_(plan.salt, pass) === plan.parol_hash; else hash_('x', pass);   // vaqtni tenglashtirish
+  if (!ok) {
+    var closed = !plan && mine.some(function (p) { return hash_(p.salt, pass) === p.parol_hash; });
+    f.n++; c.put(ck, JSON.stringify(f), FAIL_WINDOW);
+    log_(null, 'obLogin.xato', key);
+    if (closed) fail_('REVOKED', "Bu hisobga kirish yopilgan. Savollaringiz bo'lsa, HR xodimiga murojaat qiling.");
+    fail_('BAD_LOGIN', "Telefon raqami yoki parol noto'g'ri.");
+  }
+  c.remove(ck);
+  var token = 'obs_' + randomHex_(40);
+  c.put(token, JSON.stringify({ plan_id: plan.id }), OB_SESS_TTL);
+  var prev = Date.parse(plan.oxirgi_kirish || '');
+  if (!isFinite(prev) || Date.now() - prev > 600000) { plan.oxirgi_kirish = nowIso_(); obSave_('obplan', plan); }
+  log_(null, 'obLogin', plan.id);
+  return { token: token, plan: { ism: plan.ism, kompaniya: plan.kompaniya, lavozim: plan.lavozim } };
+}
+function aObLogout_(u, req) { var t = String(req.token || ''); if (/^obs_/.test(t)) cache_().remove(t); return true; }
+
+// ----- Progress, kunlar, qulf qoidalari -----
+function obProgMap_(planId) {
+  var m = { orient: false, tasks: {}, tests: {}, kont: {} };
+  rows_('obprog').forEach(function (r) {
+    if (r.reja_id !== planId) return;
+    if (r.tur === 'orientation') m.orient = true;
+    else if (r.tur === 'vazifa') m.tasks[r.ref] = r;
+    else if (r.tur === 'kuntest') m.tests[r.ref] = r;
+    else if (r.tur === 'kont') m.kont[r.ref] = r;
+  });
+  return m;
+}
+// Kunlar: Day N ochiq <=> orientation bajarilgan VA Day 1..N-1 ning hamma vazifalari tik qilingan VA ularning kunlik testi (bo'lsa) topshirilgan.
+function obDays_(plan, pm) {
+  var days = rows_('obkun').filter(function (k) { return k.shablon_id === plan.shablon_id; })
+    .sort(function (a, b) { return num_(a.kun) - num_(b.kun) || num_(a.tartib) - num_(b.tartib); });
+  var prev = pm.orient, tests = rows_('obtest'), out = [];
+  days.forEach(function (k) {
+    var tasks = obVazOut_(k.vazifalar).map(function (v) { v.done = !!pm.tasks[k.id + ':' + v.id]; return v; });
+    var test = k.test_id ? obFind_(tests, k.test_id) : null, testId = test ? test.id : '';
+    var allTasks = tasks.every(function (t) { return t.done; }), testDone = !testId || !!pm.tests[k.id], done = allTasks && testDone, open = !!prev;
+    out.push({ row: k, tasks: tasks, testId: testId, test: test, prog: pm.tests[k.id] || null, allTasks: allTasks, testDone: testDone, done: done, open: open });
+    prev = open && done;
+  });
+  return out;
+}
+function obStateOut_(plan) {
+  var pm = obProgMap_(plan.id), days = obDays_(plan, pm), total = 1, done = pm.orient ? 1 : 0, cur = '';
+  var kunlar = days.map(function (d) {
+    var k = d.row, st = !d.open ? 'qulf' : (d.done ? 'bajarildi' : 'ochiq');
+    total += d.tasks.length + (d.testId ? 1 : 0);
+    done += d.tasks.filter(function (t) { return t.done; }).length + (d.testId && d.testDone ? 1 : 0);
+    if (!cur && st === 'ochiq') cur = k.id;
+    var o = { id: k.id, kun: num_(k.kun), nomi: k.nomi, holat: st, test_bor: !!d.testId };
+    if (st === 'qulf') o.vazifalar = d.tasks.map(function (t) { return { id: t.id, nomi: t.nomi, bajarildi: false }; });
+    else {
+      o.tavsif = k.tavsif;
+      o.vazifalar = d.tasks.map(function (t) { return { id: t.id, nomi: t.nomi, tavsif: t.tavsif, kont_id: t.kont_id, havola: t.havola, bajarildi: t.done }; });
+      if (d.testId) o.test = { nomi: d.test.nomi, savol_soni: obQuestions_(d.test).length, ball: d.prog && d.prog.ball !== '' ? num_(d.prog.ball) : null, topshirilgan: !!d.prog, urinish: d.prog ? num_(obJson_(d.prog.qoshimcha, {}).urinish) : 0, faol: d.allTasks };
+    }
+    return o;
+  });
+  return { orientatsiya: pm.orient, progress: { bajarildi: done, jami: total, foiz: total ? Math.round(done / total * 100) : 0 }, kunlar: kunlar, joriy: cur, korildi: Object.keys(pm.kont) };
+}
+
+// ----- Kontent (texnik qulf) -----
+function obKontLocked_(k, plan, cal) {
+  var od = Math.floor(num_(k.ochilish_kun));
+  return od > 0 && !(cal >= od || plan.texnik_ochiq === 'ha');
+}
+function obKontFor_(plan) {
+  var ord = {}; OB_BOLIM.forEach(function (b, i) { ord[b] = i; });
+  return rows_('obkont').filter(function (k) { return k.faol === 'ha' && k.kompaniya === plan.kompaniya && (!k.shablon_id || k.shablon_id === plan.shablon_id); })
+    .sort(function (a, b) { return (ord[a.bolim] || 0) - (ord[b.bolim] || 0) || num_(a.tartib) - num_(b.tartib); });
+}
+function obKontEmp_(k, plan, cal) {
+  var lock = obKontLocked_(k, plan, cal), o = { id: k.id, bolim: k.bolim, nomi: k.nomi, ochilish_kun: num_(k.ochilish_kun), qulf: lock };
+  if (lock) return o;   // qulfli: matn/video/havola YUBORILMAYDI
+  o.qisqa = k.qisqa; o.matn = k.matn; o.video_url = k.video_url; o.havola = k.havola; o.narx = k.narx; o.davomiylik = k.davomiylik; o.faq = obFaqOut_(k.faq);
+  return o;
+}
+
+// ----- Kompaniya haqida (org modulidan; maoshsiz) -----
+function obAbout_(plan) {
+  var co = plan.kompaniya, bols = rows_('orgbol').filter(function (r) { return orgHasCo_(r, co); });
+  var lavRows = rows_('orglav'), lavs = lavRows.filter(function (r) { return orgHasCo_(r, co) && r.faol === 'ha'; });
+  var emps = null;
+  function names(lavId) {
+    if (emps === null) { try { emps = aEmpList_(); } catch (e) { emps = []; } }
+    return emps.filter(function (e) { return e.lavozim_id === lavId && e.ish_holati !== 'Ishdan ketgan' && (e.companies || []).indexOf(co) >= 0; }).slice(0, 4).map(function (e) { return e.fio; });
+  }
+  var myLav = plan.lavozim ? orgLavResolve_(co, plan.lavozim) : null, myBol = null;
+  if (plan.bolim) myBol = orgBolResolve_(co, plan.bolim);
+  if (!myBol && myLav) myBol = orgFind_(rows_('orgbol'), myLav.bolim_id);
+  var head = null;
+  if (myBol && myBol.rahbar_lavozim_id) {
+    var hl = orgFind_(lavRows, myBol.rahbar_lavozim_id);
+    if (hl) head = { lavozim: hl.nomi, ismlar: names(hl.id) };
+  }
+  var fil = plan.filial ? orgFilialResolve_(plan.filial) : null;
+  return {
+    filiallar: rows_('orgfil').filter(function (f) { return f.faol === 'ha' && orgFilHas_(f, co); }).sort(function (a, b) { return num_(a.tartib) - num_(b.tartib); })
+      .map(function (f) { return { nomi: f.nomi, manzil: f.manzil, turi: ORG_FIL_TURI.indexOf(f.turi) >= 0 ? f.turi : 'filial' }; }),
+    bolimlar: bols.map(function (b) { return { id: b.id, nomi: b.nomi, ota_id: orgBossFor_(rows_('orgbol'), b, co, 'ota_id'), rahbar_lavozim_id: b.rahbar_lavozim_id, yonalish: ORG_YONALISH.indexOf(b.yonalish) >= 0 ? b.yonalish : orgYonalishDefault_(b.nomi), rang: b.rang, tartib: num_(b.tartib) }; }),
+    lavozimlar: lavs.map(function (l) {
+      var o = { id: l.id, bolim_id: l.bolim_id, nomi: l.nomi, bosh_id: orgBossFor_(lavRows, l, co, 'bosh_lavozim_id'), toifa: l.toifa || 'mutaxassis', shtat: num_(l.shtat) };
+      if (o.toifa === 'rahbar') o.ismlar = names(l.id);
+      delete o.shtat; return o;
+    }),
+    mening: { lavozim_id: myLav ? myLav.id : '', bolim_id: myBol ? myBol.id : '', bolim: myBol ? myBol.nomi : (plan.bolim || ''), filial: fil ? fil.nomi : (plan.filial || ''), bolim_rahbari: head }
+  };
+}
+
+// ----- Nazorat -----
+function obNazFor_(plan, kun) { return rows_('obnaz').filter(function (r) { return r.shablon_id === plan.shablon_id && num_(r.kun) === kun; })[0] || null; }
+function obNazPool_(cfg) {   // test_id: bitta yoki vergul bilan bir nechta savollar bazasi -> [{ref:'TS-0002:3', q, options, correct, izoh}]
+  var out = [], tests = rows_('obtest');
+  String(cfg && cfg.test_id || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (id) {
+    var t = obFind_(tests, id); if (!t) return;
+    obQuestions_(t).forEach(function (q, i) { q.ref = id + ':' + i; out.push(q); });
+  });
+  return out;
+}
+function obNatFind_(rows, planId, kun) { for (var i = 0; i < rows.length; i++) if (rows[i].reja_id === planId && num_(rows[i].kun) === kun) return rows[i]; return null; }
+function obNatGet_(planId, kun, holat) {   // yo'q bo'lsa yaratadi (rowsW_ bilan)
+  var rows = rowsW_('obnat'), r = obNatFind_(rows, planId, kun);
+  if (r) return r;
+  return addRow_('obnat', { id: obId_('NT-', obMaxNum_(rows, 'NT-') + 1, 5), reja_id: planId, kun: String(kun), holat: holat || 'yopiq', savollar: '', test_ball: '', test_sana: '', urinish: '0', suhbat: '', suhbat_foiz: '',
+    xulosa: '', qaror: '', zapis_id: '', zapis_url: '', protokol: '', ai: '', baholagan: '', baholangan_sana: '' });
+}
+function obNazEmp_(plan) {
+  var cfgs = rows_('obnaz').filter(function (r) { return r.shablon_id === plan.shablon_id && num_(r.kun) > 0; }).sort(function (a, b) { return num_(a.kun) - num_(b.kun); });
+  var nats = rows_('obnat').filter(function (r) { return r.reja_id === plan.id; }), qabul = obBosqich_(plan) === 'qabul';
+  var info = cfgs.map(function (c) {
+    var n = obNatFind_(nats, plan.id, num_(c.kun)), pool = obNazPool_(c).length, cnt = Math.min(num_(c.savol_soni) || 10, pool);
+    var o = { kun: num_(c.kun), nomi: c.nomi, info: c.info, vaqt_daqiqa: num_(c.vaqt_daqiqa) || 15, savol_soni: cnt, otish_foiz: num_(c.otish_foiz) || 75, suhbat_otish_foiz: num_(c.suhbat_otish_foiz) || 75, holat: n ? n.holat : 'yopiq' };
+    if (qabul && n) { o.test_ball = n.test_ball === '' ? null : num_(n.test_ball); o.suhbat_foiz = n.suhbat_foiz === '' ? null : num_(n.suhbat_foiz); o.qaror = n.qaror; }
+    return o;
+  });
+  return { info: info, ochiq: info.filter(function (x) { return x.holat === 'ochiq' && obNazPool_(obNazFor_(plan, x.kun)).length > 0; }) };
+}
+
+// ----- Xodim amallari -----
+function aObMe_(u, req) {
+  var plan = obAuth_(req, false), cal = obCalDay_(plan), tpl = obFind_(rows_('obtpl'), plan.shablon_id);
+  var st = obStateOut_(plan), hasDays = rows_('obkun').some(function (k) { return k.shablon_id === plan.shablon_id; });
+  var eski = !hasDays && rows_('obtask').some(function (t) { return t.reja_id === plan.id; });
+  var sinov = tpl ? num_(tpl.sinov_kun) : (daysDiff_(normDate_(plan.boshlanish), normDate_(plan.sinov_tugash)) || 30);
+  var out = {
+    today: todayIso_(), kun: cal, eski_rejim: eski,
+    plan: { ism: plan.ism, kompaniya: plan.kompaniya, lavozim: plan.lavozim, bolim: plan.bolim, filial: plan.filial, mentor: plan.mentor, boshlanish: normDate_(plan.boshlanish), sinov_kun: sinov, holat: plan.holat, bosqich: obBosqich_(plan), yozish: obBosqich_(plan) !== 'qabul', texnik_ochiq: plan.texnik_ochiq === 'ha' },
+    kontent: obKontFor_(plan).map(function (k) { return obKontEmp_(k, plan, cal); }),
+    nazorat: obNazEmp_(plan), about: obAbout_(plan)
+  };
+  Object.keys(st).forEach(function (k) { out[k] = st[k]; });
+  return out;
+}
+function aObOrientDone_(u, req) {
+  var plan = obAuth_(req, true), rows = rowsW_('obprog');
+  if (!rows.some(function (r) { return r.reja_id === plan.id && r.tur === 'orientation'; })) { obProgAdd_(plan, 'orientation', ''); log_(null, 'obOrientDone', plan.id); }
+  return obStateOut_(plan);
+}
+function obProgAdd_(plan, tur, ref, extra) {
+  var rows = rowsW_('obprog'), o = { id: obId_('PG-', obMaxNum_(rows, 'PG-') + 1, 5), reja_id: plan.id, tur: tur, ref: ref, holat: 'bajarildi', ball: '', sana: todayIso_(), qoshimcha: '' };
+  if (extra) Object.keys(extra).forEach(function (k) { o[k] = extra[k]; });
+  return addRow_('obprog', o);
+}
+function obProgFind_(rows, planId, tur, ref) { for (var i = 0; i < rows.length; i++) if (rows[i].reja_id === planId && rows[i].tur === tur && rows[i].ref === ref) return rows[i]; return null; }
+function obDayOf_(plan, kunId) {
+  var pm = obProgMap_(plan.id), days = obDays_(plan, pm), d = null;
+  days.forEach(function (x) { if (x.row.id === String(kunId || '')) d = x; });
+  if (!d) fail_('NOT_FOUND', 'Kun topilmadi.');
+  if (!d.open) fail_('LOCKED', "Bu kun hali ochilmagan. Avval oldingi kunlarni yakunlang.");
+  return d;
+}
+function aObTaskTick_(u, req) {
+  var plan = obAuth_(req, true), d = obDayOf_(plan, req.kunId), vid = String(req.vazifaId || '');
+  if (!d.tasks.some(function (t) { return t.id === vid; })) fail_('NOT_FOUND', 'Vazifa topilmadi.');
+  var rows = rowsW_('obprog'), ref = d.row.id + ':' + vid, cur = obProgFind_(rows, plan.id, 'vazifa', ref);
+  if (req.done === false) {
+    if (d.testDone && d.testId) bad_("Bu kunning testi topshirilgan: belgini olib bo'lmaydi.");
+    if (cur) dropRow_('obprog', cur);
+  } else if (!cur) obProgAdd_(plan, 'vazifa', ref);
+  return obStateOut_(plan);
+}
+function aObKontSeen_(u, req) {
+  var plan = obAuth_(req, true), id = String(req.kontId || ''), k = obKontFor_(plan).filter(function (x) { return x.id === id; })[0];
+  if (!k) fail_('NOT_FOUND', 'Material topilmadi.');
+  if (obKontLocked_(k, plan, obCalDay_(plan))) fail_('LOCKED', 'Bu material hali ochilmagan.');
+  if (!obProgFind_(rowsW_('obprog'), plan.id, 'kont', id)) obProgAdd_(plan, 'kont', id);
+  return { ok: true };
+}
+// Kunlik test: o'rganish uchun. Cheksiz urinish, eng yaxshi ball saqlanadi, topshirgach to'g'ri javoblar ko'rsatiladi.
+function aObDayTestStart_(u, req) {
+  var plan = obAuth_(req, false), d = obDayOf_(plan, req.kunId);
+  if (!d.testId) bad_("Bu kunda test yo'q.");
+  if (!d.allTasks) bad_("Testni boshlashdan oldin kunning barcha vazifalarini belgilang.");
+  var qs = obQuestions_(d.test);
+  if (!qs.length) bad_("Testda savollar yo'q.");
+  return { test: { nomi: d.test.nomi, savol_soni: qs.length }, eng_yaxshi: d.prog && d.prog.ball !== '' ? num_(d.prog.ball) : null, savollar: qs.map(function (q) { return { q: q.q, options: q.options }; }) };
+}
+function aObDayTestSubmit_(u, req) {
+  var plan = obAuth_(req, true), d = obDayOf_(plan, req.kunId);
+  if (!d.testId) bad_("Bu kunda test yo'q.");
+  if (!d.allTasks) bad_("Testni topshirishdan oldin kunning barcha vazifalarini belgilang.");
+  var qs = obQuestions_(d.test), ans = Array.isArray(req.answers) ? req.answers : [], right = 0;
+  var det = qs.map(function (q, i) {
+    var a = ans[i], pick = a === null || a === undefined || a === '' ? -1 : Math.floor(Number(a)), ok = pick === q.correct;
+    if (ok) right++;
+    return { q: q.q, options: q.options, correct: q.correct, tanlandi: pick, togri: ok, izoh: q.izoh || '' };
+  });
+  var ball = qs.length ? Math.round(right / qs.length * 100) : 0, rows = rowsW_('obprog'), cur = obProgFind_(rows, plan.id, 'kuntest', d.row.id), n = 1;
+  if (cur) {
+    var meta = obJson_(cur.qoshimcha, {}); n = num_(meta.urinish) + 1;
+    cur.ball = String(Math.max(ball, cur.ball === '' ? 0 : num_(cur.ball))); cur.sana = todayIso_(); cur.qoshimcha = JSON.stringify({ urinish: n, oxirgi: ball });
+    obSave_('obprog', cur);
+  } else obProgAdd_(plan, 'kuntest', d.row.id, { ball: String(ball), qoshimcha: JSON.stringify({ urinish: 1, oxirgi: ball }) });
+  log_(null, 'obDayTestSubmit', plan.id + ' ' + d.row.id + ' ball=' + ball);
+  var best = Math.max(ball, cur && cur.ball !== '' ? num_(cur.ball) : 0);
+  return { ball: ball, togri: right, jami: qs.length, eng_yaxshi: best, urinish: n, tafsilot: det, state: obStateOut_(plan) };
+}
+// Nazorat testi (7/15/30): HR ochgan bo'lsa; bazadan savol_soni ta tasodifiy savol (har xodimga har xil), vaqt chegarasi, 1 urinish, to'g'ri javoblar qaytarilmaydi.
+function obNazActive_(plan, kun) {
+  var cfg = obNazFor_(plan, kun); if (!cfg || kun < 1) fail_('NOT_FOUND', 'Nazorat sozlanmagan.');
+  var nat = obNatFind_(rowsW_('obnat'), plan.id, kun);
+  if (!nat || nat.holat !== 'ochiq') fail_('CLOSED', 'Bu test hozir ochiq emas. HR xodimiga murojaat qiling.');
+  return { cfg: cfg, nat: nat };
+}
+function aObNazTestStart_(u, req) {
+  var plan = obAuth_(req, true), kun = Math.floor(num_(req.kun)), a = obNazActive_(plan, kun), cfg = a.cfg, nat = a.nat;
+  var pool = obNazPool_(cfg); if (!pool.length) bad_("Test bazasi bo'sh. HR xodimiga murojaat qiling.");
+  var cnt = Math.min(num_(cfg.savol_soni) || 10, pool.length), refs = obJson_(nat.savollar, []), chosen = [];
+  if (Array.isArray(refs) && refs.length) pool.forEach(function (q) { if (refs.indexOf(q.ref) >= 0) chosen.push(q); });   // qayta boshlanganda o'sha savollar
+  if (!chosen.length) {
+    var idx = pool.map(function (_, i) { return i; });
+    for (var i = idx.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
+    chosen = idx.slice(0, cnt).map(function (i2) { return pool[i2]; });
+    nat.savollar = JSON.stringify(chosen.map(function (q) { return q.ref; })); obSave_('obnat', nat);
+  } else {   // tanlov saqlangan tartibda
+    chosen.sort(function (a2, b2) { return refs.indexOf(a2.ref) - refs.indexOf(b2.ref); });
+  }
+  var limit = (num_(cfg.vaqt_daqiqa) || 15) * 60000, ck = 'obnt_' + plan.id + '_' + kun, c = cache_(), started = +(c.get(ck) || 0), now = Date.now();
+  if (!started || now - started > limit + 60000) { started = now; c.put(ck, String(started), Math.min(21600, Math.ceil(limit / 1000) + 300)); }
+  return { test: { nomi: cfg.nomi, vaqt_daqiqa: num_(cfg.vaqt_daqiqa) || 15, savol_soni: chosen.length }, qolgan_sek: Math.max(1, Math.round((started + limit - now) / 1000)),
+    savollar: chosen.map(function (q) { return { q: q.q, options: q.options }; }) };   // to'g'ri javob YUBORILMAYDI
+}
+function aObNazTestSubmit_(u, req) {
+  var plan = obAuth_(req, true), kun = Math.floor(num_(req.kun)), a = obNazActive_(plan, kun), cfg = a.cfg, nat = a.nat;
+  var ck = 'obnt_' + plan.id + '_' + kun, c = cache_(), started = +(c.get(ck) || 0);
+  if (!started) bad_("Test boshlanmagan yoki vaqti tugagan. Testni qaytadan boshlang.");
+  var refs = obJson_(nat.savollar, []), pool = obNazPool_(cfg), qs = [];
+  refs.forEach(function (r) { pool.forEach(function (q) { if (q.ref === r) qs.push(q); }); });
+  if (!qs.length) bad_("Test boshlanmagan. Testni qaytadan boshlang.");
+  var late = Date.now() - started > (num_(cfg.vaqt_daqiqa) || 15) * 60000 + 60000, ans = Array.isArray(req.answers) ? req.answers : [], right = 0;
+  if (!late) qs.forEach(function (q, i) { var x = ans[i]; if (x !== null && x !== undefined && x !== '' && Math.floor(Number(x)) === q.correct) right++; });
+  var ball = late ? 0 : Math.round(right / qs.length * 100);
+  nat.test_ball = String(ball); nat.test_sana = nowIso_(); nat.urinish = String(num_(nat.urinish) + 1); nat.holat = 'topshirildi';
+  obSave_('obnat', nat); c.remove(ck);
+  log_(null, 'obNazTestSubmit', plan.id + ' kun' + kun + ' ball=' + ball + (late ? ' (kech)' : ''));
+  return { topshirildi: true, kech: late };   // ball va to'g'ri javoblar xodimga qaytarilmaydi: natija HR kartasida
+}
+
+
+// ----- HR amallari: rejalar, nazorat, parol, izoh -----
+function obBaseCheckUrl_(u, msg) { u = str_(u, 500); if (u && !isHttp_(u)) bad_(msg || "Havola http:// yoki https:// bilan boshlanishi kerak."); return u; }
+function aObSetPassword_(user, req) {
+  var p = obPlanFind_(req.id);
+  if (phoneKey_(p.telefon).length < 9) bad_("Avval xodimning telefon raqamini kiriting (+998 …).");
+  var pass = obSetPass_(p); obSave_('obplan', p);
+  log_(user, 'obSetPassword', p.id);   // parol jurnalga yozilmaydi
+  return { parol: pass, plan: obPlanOut_(p) };
+}
+function obNatEnsureOpen_(planId, kun) {   // topshirilmagan bo'lsa ochiq qiladi (yo'q bo'lsa yaratadi)
+  var n = obNatGet_(planId, kun, 'ochiq');
+  if (n.holat === 'yopiq') { n.holat = 'ochiq'; obSave_('obnat', n); }
+  return n;
+}
+function aObMove_(user, req) {
+  var p = obPlanFind_(req.id), b = String(req.bosqich || '');
+  if (OB_BOSQICH.indexOf(b) < 0) bad_("Bosqich noto'g'ri.");
+  var cur = obBosqich_(p);
+  p.bosqich = b;
+  if (b === 'qabul') p.holat = 'Yakunlandi';
+  else if (b === 'rad') p.holat = 'Xayrlashildi';
+  else if (p.holat === 'Yakunlandi' || p.holat === 'Xayrlashildi') p.holat = 'Jarayonda';
+  obSave_('obplan', p);
+  var kunMap = { kun7: 7, kun15: 15, kun30: 30 }, nat = null;
+  if (kunMap[b]) nat = obNatEnsureOpen_(p.id, kunMap[b]);
+  log_(user, 'obMove', p.id + ' ' + cur + ' -> ' + b);
+  return { plan: obPlanOut_(p), nat: nat ? obNatOut_(nat) : null };
+}
+function aObNazOpen_(user, req) {   // testni ochish / qayta ochish (urinishni nolga tushiradi, yangi tasodifiy savollar)
+  var p = obPlanFind_(req.reja_id), kun = Math.floor(num_(req.kun));
+  if (kun < 1 || kun > 365) bad_("Kun noto'g'ri.");
+  var n = obNatGet_(p.id, kun, 'ochiq');
+  n.holat = 'ochiq'; n.urinish = '0'; n.savollar = ''; n.test_ball = ''; n.test_sana = '';
+  obSave_('obnat', n); cache_().remove('obnt_' + p.id + '_' + kun);
+  log_(user, 'obNazOpen', p.id + ' kun' + kun);
+  return obNatOut_(n);
+}
+function aObNazGrade_(user, req) {
+  var p = obPlanFind_(req.reja_id), kun = Math.floor(num_(req.kun)), cfg = obNazFor_(p, kun);
+  if (!cfg || kun < 1) bad_("Bu kun uchun nazorat sozlanmagan (Onboarding bazasi > Nazorat).");
+  var mez = obMezOut_(cfg.mezonlar), su = {}, input = req.suhbat && typeof req.suhbat === 'object' ? req.suhbat : {}, sum = 0, any = false;
+  mez.forEach(function (m) {
+    var v = input[m.id];
+    if (v === undefined || v === null || v === '') return;
+    v = Math.floor(Number(v)); if (!(v >= 0 && v <= 3)) bad_("Ball 0 dan 3 gacha bo'lishi kerak.");
+    su[m.id] = v; sum += v; any = true;
+  });
+  var qaror = String(req.qaror || ''); if (qaror && OB_QAROR.indexOf(qaror) < 0) bad_("Qaror noto'g'ri.");
+  var n = obNatGet_(p.id, kun, 'yopiq');
+  n.suhbat = any ? JSON.stringify(su) : ''; n.suhbat_foiz = any && mez.length ? String(Math.round(sum / (3 * mez.length) * 1000) / 10) : '';
+  n.xulosa = txt_(req.xulosa, 3000); n.qaror = qaror;
+  if (qaror && n.holat !== 'ochiq') n.holat = 'baholandi';
+  n.baholagan = user.login; n.baholangan_sana = nowIso_();
+  obSave_('obnat', n);
+  log_(user, 'obNazGrade', p.id + ' kun' + kun + (qaror ? ' ' + qaror : ''));
+  return obNatOut_(n);
+}
+function aObTexnikOpen_(user, req) {
+  var p = obPlanFind_(req.id);
+  p.texnik_ochiq = req.ochiq ? 'ha' : ''; obSave_('obplan', p);
+  log_(user, 'obTexnikOpen', p.id + ' ' + (req.ochiq ? 'ochildi' : 'yopildi'));
+  return obPlanOut_(p);
+}
+// Izoh: ob.edit yoki ob.izoh. Kompaniyaga biriktirilgan hisob faqat o'z kompaniyasi rejasiga yoza oladi (doPost: scopeWrite istisnosi).
+function obScopeCheck_(user, p) { var co = scopeCo_(user); if (co && p.kompaniya !== co) fail_('FORBIDDEN', "Bu reja boshqa kompaniyaga tegishli."); }
+function aObNote_(user, req) {
+  var p = obPlanFind_(req.reja_id); obScopeCheck_(user, p);
+  var matn = txt_(req.matn, 2000); if (!matn) bad_('Izoh matnini yozing.');
+  var fbs = rowsW_('obfb');
+  var made = addRow_('obfb', { id: obId_('OF-', obMaxNum_(fbs, 'OF-') + 1, 4), reja_id: p.id, turi: 'izoh', muallif: user.ism || user.login, sana: nowIso_(), ball: '', matn: matn });
+  log_(user, 'obNote', p.id);
+  return obFbOut_(made);
+}
+
+// ----- Onboarding bazasi (ob.baza) -----
+function obCoOk_(v) { v = String(v || ''); if (COMPANIES.indexOf(v) < 0) bad_('Kompaniyani tanlang.'); return v; }
+function obFaqClean_(arr) {
+  if (!Array.isArray(arr)) return [];
+  if (arr.length > 20) bad_("FAQ savollari 20 tadan oshmasin.");
+  return arr.map(function (x) { return { q: str_(x && x.q, 300), a: txt_(x && x.a, 2000) }; }).filter(function (x) { return x.q || x.a; });
+}
+function aObKontSave_(user, req) {
+  var d = req.item || req, rows = rowsW_('obkont'), cur = null;
+  var co = obCoOk_(d.kompaniya), bolim = String(d.bolim || ''); if (OB_BOLIM.indexOf(bolim) < 0) bad_("Bo'lim noto'g'ri.");
+  var nomi = str_(d.nomi, 200); if (nomi.length < 2) bad_('Material nomini kiriting.');
+  var sid = str_(d.shablon_id, 20);
+  if (sid) { var t = obFind_(rows_('obtpl'), sid); if (!t || t.kompaniya !== co) bad_("Shablon tanlangan kompaniyaga tegishli emas."); }
+  var od = Math.floor(num_(d.ochilish_kun)); if (od < 0 || od > 365) bad_("Ochilish kuni 0 dan 365 gacha bo'lishi kerak.");
+  var f = { kompaniya: co, shablon_id: sid, bolim: bolim, nomi: nomi, qisqa: str_(d.qisqa, 400), matn: txt_(d.matn, 20000), video_url: obBaseCheckUrl_(d.video_url, "Video havolasi http:// yoki https:// bilan boshlanishi kerak."),
+    havola: obBaseCheckUrl_(d.havola), narx: str_(d.narx, 120), davomiylik: str_(d.davomiylik, 120), faq: JSON.stringify(obFaqClean_(d.faq)), ochilish_kun: String(od), faol: d.faol === false ? '' : 'ha',
+    yangilangan: nowIso_(), yangilagan: user.login };
+  if (f.faq.length + f.matn.length > 45000) bad_('Matn juda uzun. Qisqartiring.');
+  if (d.id) {
+    cur = obFind_(rows, d.id); if (!cur) fail_('NOT_FOUND', 'Material topilmadi.');
+    for (var k in f) cur[k] = f[k];
+    if (d.tartib !== undefined && d.tartib !== null && d.tartib !== '') cur.tartib = String(Math.floor(num_(d.tartib)));
+    obSave_('obkont', cur);
+  } else {
+    var mx = 0; rows.forEach(function (x) { if (x.kompaniya === co && x.bolim === bolim && num_(x.tartib) > mx) mx = num_(x.tartib); });
+    f.id = obId_('KN-', obMaxNum_(rows, 'KN-') + 1, 4); f.tartib = String(d.tartib ? Math.floor(num_(d.tartib)) : mx + 1);
+    cur = addRow_('obkont', f);
+  }
+  log_(user, 'obKontSave', cur.id + ' ' + nomi);
+  return obKontOut_(cur);
+}
+function aObKontDelete_(user, req) {
+  var cur = obFind_(rowsW_('obkont'), req.id); if (!cur) fail_('NOT_FOUND', 'Material topilmadi.');
+  dropRow_('obkont', cur);
+  log_(user, 'obKontDelete', cur.id + ' ' + cur.nomi);
+  return true;
+}
+function obVazClean_(arr) {
+  if (!Array.isArray(arr)) return [];
+  if (arr.length > 30) bad_("Bir kunda 30 tadan ko'p vazifa bo'lmasin.");
+  var kont = rows_('obkont'), used = {}, mx = 0;
+  arr.forEach(function (v) { var m = /^v(\d+)$/.exec(String(v && v.id || '')); if (m && +m[1] > mx) mx = +m[1]; });
+  return arr.map(function (v, i) {
+    var nomi = str_(v && v.nomi, 300); if (nomi.length < 2) bad_((i + 1) + '-vazifa nomini kiriting.');
+    var id = String(v && v.id || ''); if (!/^v\d+$/.test(id) || used[id]) id = 'v' + (++mx); used[id] = true;
+    var kid = str_(v && v.kont_id, 20); if (kid && !obFind_(kont, kid)) kid = '';
+    return { id: id, nomi: nomi, tavsif: txt_(v && v.tavsif, 1000), kont_id: kid, havola: obBaseCheckUrl_(v && v.havola) };
+  });
+}
+function aObKunSave_(user, req) {
+  var d = req.item || req, rows = rowsW_('obkun'), cur = null, tpl = obFind_(rows_('obtpl'), d.shablon_id);
+  if (!tpl) bad_('Shablonni tanlang.');
+  var kun = Math.floor(num_(d.kun)); if (kun < 1 || kun > 60) bad_("Kun 1 dan 60 gacha bo'lishi kerak.");
+  var nomi = str_(d.nomi, 200); if (nomi.length < 2) bad_('Kun nomini kiriting.');
+  var testId = str_(d.test_id, 20); if (testId && !obFind_(rows_('obtest'), testId)) bad_('Test topilmadi.');
+  if (rows.some(function (x) { return x.shablon_id === tpl.id && num_(x.kun) === kun && x.id !== d.id; })) bad_(kun + '-kun bu shablonda allaqachon bor.');
+  var vaz = JSON.stringify(obVazClean_(d.vazifalar)); if (vaz.length > 40000) bad_('Vazifalar juda uzun.');
+  var f = { shablon_id: tpl.id, kun: String(kun), nomi: nomi, tavsif: txt_(d.tavsif, 2000), vazifalar: vaz, test_id: testId, tartib: String(kun) };
+  if (d.id) {
+    cur = obFind_(rows, d.id); if (!cur) fail_('NOT_FOUND', 'Kun topilmadi.');
+    for (var k in f) cur[k] = f[k];
+    obSave_('obkun', cur);
+  } else { f.id = obId_('KU-', obMaxNum_(rows, 'KU-') + 1, 4); cur = addRow_('obkun', f); }
+  log_(user, 'obKunSave', cur.id + ' ' + tpl.id + ' kun' + kun);
+  return obKunOut_(cur);
+}
+function aObKunDelete_(user, req) {
+  var cur = obFind_(rowsW_('obkun'), req.id); if (!cur) fail_('NOT_FOUND', 'Kun topilmadi.');
+  dropRow_('obkun', cur);
+  log_(user, 'obKunDelete', cur.id);
+  return true;
+}
+function obMezClean_(arr) {
+  if (!Array.isArray(arr)) return [];
+  if (arr.length > 20) bad_("Mezonlar 20 tadan oshmasin.");
+  var used = {}, mx = 0;
+  arr.forEach(function (m) { var x = /^m(\d+)$/.exec(String(m && m.id || '')); if (x && +x[1] > mx) mx = +x[1]; });
+  return arr.map(function (m, i) {
+    var t = str_(m && m.mezon, 200); if (t.length < 2) bad_((i + 1) + '-mezon nomini kiriting.');
+    var id = String(m && m.id || ''); if (!/^m\d+$/.test(id) || used[id]) id = 'm' + (++mx); used[id] = true;
+    return { id: id, mezon: t, savollar: txt_(m && m.savollar, 1000) };
+  });
+}
+function aObNazSave_(user, req) {
+  var d = req.item || req, rows = rowsW_('obnaz'), cur = null, sid = str_(d.shablon_id, 30), kun = Math.floor(num_(d.kun));
+  var isCall = /^kompaniya:(savod|avto)$/.test(sid);
+  if (!isCall && !obFind_(rows_('obtpl'), sid)) bad_('Shablonni tanlang.');
+  if (isCall ? kun !== 0 : (kun < 1 || kun > 90)) bad_(isCall ? "Qo'ng'iroq chek-listi uchun kun 0 bo'lishi kerak." : "Kun 1 dan 90 gacha bo'lishi kerak.");
+  var nomi = str_(d.nomi, 200); if (nomi.length < 2) bad_('Nomini kiriting.');
+  if (rows.some(function (x) { return x.shablon_id === sid && num_(x.kun) === kun && x.id !== d.id; })) bad_(isCall ? "Bu kompaniya uchun qo'ng'iroq chek-listi allaqachon bor." : kun + '-kun nazorati allaqachon bor.');
+  var tests = [];
+  String(d.test_id || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (id) { if (!obFind_(rows_('obtest'), id)) bad_('Test bazasi topilmadi: ' + id); if (tests.indexOf(id) < 0) tests.push(id); });
+  if (!isCall && !tests.length) bad_("Test bazasini tanlang.");
+  var sc = Math.floor(num_(d.savol_soni)) || 10, vq = Math.floor(num_(d.vaqt_daqiqa)) || 15, of = Math.round(num_(d.otish_foiz)) || 75, sf = Math.round(num_(d.suhbat_otish_foiz)) || 75;
+  if (sc < 1 || sc > 100) bad_("Savollar soni 1 dan 100 gacha bo'lishi kerak.");
+  if (vq < 1 || vq > 180) bad_("Vaqt 1 dan 180 daqiqagacha bo'lishi kerak.");
+  if (of < 1 || of > 100 || sf < 1 || sf > 100) bad_("O'tish foizi 1 dan 100 gacha bo'lishi kerak.");
+  var f = { shablon_id: sid, kun: String(kun), nomi: nomi, test_id: tests.join(','), savol_soni: String(sc), vaqt_daqiqa: String(vq), otish_foiz: String(of), suhbat_otish_foiz: String(sf), mezonlar: JSON.stringify(obMezClean_(d.mezonlar)), info: txt_(d.info, 3000) };
+  if (f.mezonlar.length > 40000) bad_('Mezonlar juda uzun.');
+  if (d.id) { cur = obFind_(rows, d.id); if (!cur) fail_('NOT_FOUND', 'Nazorat sozlamasi topilmadi.'); for (var k in f) cur[k] = f[k]; obSave_('obnaz', cur); }
+  else { f.id = obId_('NZ-', obMaxNum_(rows, 'NZ-') + 1, 4); cur = addRow_('obnaz', f); }
+  log_(user, 'obNazSave', cur.id + ' ' + sid + ' kun' + kun);
+  return obNazOut_(cur);
+}
+function aObNazDelete_(user, req) {
+  var cur = obFind_(rowsW_('obnaz'), req.id); if (!cur) fail_('NOT_FOUND', 'Nazorat sozlamasi topilmadi.');
+  dropRow_('obnaz', cur);
+  log_(user, 'obNazDelete', cur.id);
+  return true;
+}
+
+// ----- Audio (zapis) va AI -----
+function obAudioFolder_() {
+  var p = props_(), id = p.getProperty('OB_AUDIO_FOLDER_ID');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* papka o'chirilgan: yangisi yaratiladi */ } }
+  var f = DriveApp.createFolder('HR Group — Onboarding zapislar');
+  p.setProperty('OB_AUDIO_FOLDER_ID', f.getId());
+  return f;
+}
+function obDriveUrl_(id) { return 'https://drive.google.com/file/d/' + id + '/view'; }
+function aObAudioUpload_(user, req) {
+  var p = obPlanFind_(req.reja_id), turi = String(req.turi || ''), kun = Math.floor(num_(req.kun));
+  if (turi !== 'suhbat' && turi !== 'qongiroq') bad_("Zapis turi noto'g'ri.");
+  if (turi === 'suhbat') { if (!can_(user, 'ob.edit') || scopeCo_(user)) fail_('FORBIDDEN', "Suhbat zapisini yuklash uchun ruxsatingiz yo'q."); if (kun < 1) bad_("Nazorat kunini tanlang."); }
+  else obScopeCheck_(user, p);
+  var mime = String(req.mime || '').split(';')[0].trim().toLowerCase();
+  if (!/^audio\/[a-z0-9.+-]+$/.test(mime) && mime !== 'video/webm' && mime !== 'video/mp4') bad_("Faqat audio fayl yuklash mumkin.");
+  var b64 = String(req.b64 || ''); if (b64.length < 100) bad_('Audio bo\'sh.');
+  var bytes = Utilities.base64Decode(b64);
+  if (bytes.length > OB_AUDIO_MAX) bad_("Fayl juda katta (22 MB gacha).");
+  var ext = { 'audio/webm': 'webm', 'video/webm': 'webm', 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'video/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/m4a': 'm4a', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/ogg': 'ogg', 'audio/aac': 'aac' }[mime] || 'audio';
+  var fname = p.id + '_' + (turi === 'suhbat' ? 'kun' + kun : 'qongiroq') + '_' + todayIso_() + '_' + randomHex_(4) + '.' + ext;
+  var file = obAudioFolder_().createFile(Utilities.newBlob(bytes, mime, fname));   // fayl shaxsiy (sharing o'rnatilmaydi)
+  var url = obDriveUrl_(file.getId());
+  if (turi === 'suhbat') {
+    var n = obNatGet_(p.id, kun, 'yopiq');
+    n.zapis_id = file.getId(); n.zapis_url = url; obSave_('obnat', n);
+    log_(user, 'obAudioUpload', p.id + ' kun' + kun + ' ' + file.getId());
+    return { nat: obNatOut_(n) };
+  }
+  var fbs = rowsW_('obfb'), meta = { zapis_id: file.getId(), url: url, nomi: str_(req.nomi, 120) || fname, ai: null };
+  var made = addRow_('obfb', { id: obId_('OF-', obMaxNum_(fbs, 'OF-') + 1, 4), reja_id: p.id, turi: 'qongiroq', muallif: user.ism || user.login, sana: nowIso_(), ball: '', matn: JSON.stringify(meta) });
+  log_(user, 'obAudioUpload', p.id + ' qongiroq ' + file.getId());
+  return { fb: obFbOut_(made) };
+}
+function obGeminiJson_(prompt, fileId) {
+  var key = props_().getProperty('GEMINI_API_KEY');
+  if (!key) fail_('NO_AI', "AI ulanmagan: Script Properties'ga GEMINI_API_KEY qo'shing.");
+  var model = props_().getProperty('GEMINI_MODEL') || 'gemini-2.5-flash';
+  var file; try { file = DriveApp.getFileById(fileId); } catch (e) { fail_('NOT_FOUND', "Zapis fayli Drive'da topilmadi."); }
+  if (file.getSize() > OB_AI_MAX) fail_('TOO_BIG', "Fayl juda katta: AI tahlili uchun 18 MB gacha bo'lishi kerak.");
+  var blob = file.getBlob(), mime = String(blob.getContentType() || 'audio/webm').split(';')[0];
+  var body = { contents: [{ parts: [{ inline_data: { mime_type: mime, data: Utilities.base64Encode(blob.getBytes()) } }, { text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } };
+  var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent',
+    { method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, payload: JSON.stringify(body), muteHttpExceptions: true });   // kalit URL da emas (jurnallarda ko'rinmasin)
+  var code = res.getResponseCode(), txt = res.getContentText();
+  if (code !== 200) { try { console.error('Gemini ' + code + ': ' + txt.slice(0, 300)); } catch (e) { } fail_('AI_ERROR', 'AI xatosi (' + code + '). Keyinroq urinib ko\'ring.'); }
+  var j = obJson_(txt, null), t = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].text;
+  if (!t) fail_('AI_ERROR', "AI javobi bo'sh keldi. Qayta urinib ko'ring.");
+  var out = obJson_(String(t).replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/, ''), null);
+  if (!out || typeof out !== 'object') fail_('AI_ERROR', "AI javobini o'qib bo'lmadi. Qayta urinib ko'ring.");
+  return { out: out, model: model };
+}
+function obAiScale_() { return "Ball shkalasi: 0 — hech nima; 1 — biroz bor, lekin chalkash; 2 — yaxshi/o'rtacha; 3 — tushunarli, zo'r."; }
+function obAiClean_(out, mezonlar) {
+  var ids = {}; mezonlar.forEach(function (m) { ids[m.id] = true; });
+  var baholar = (Array.isArray(out.baholar) ? out.baholar : []).map(function (b) {
+    var id = String(b && (b.mezon_id || b.id) || ''), ball = Math.floor(Number(b && b.ball));
+    if (!ids[id] || !(ball >= 0 && ball <= 3)) return null;
+    return { mezon_id: id, ball: ball, izoh: txt_(b.izoh, 600) };
+  }).filter(Boolean);
+  return { protokol: txt_(out.protokol, 8000), baholar: baholar, xulosa: txt_(out.xulosa, 2000) };
+}
+function obWithLock_(fn) {   // AI chaqiruvi qulfsiz; faqat yozish qisqa qulf ostida
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { var r = fn(); flush_(true); return r; } finally { try { lock.releaseLock(); } catch (x) { } }
+}
+function aObAiAnalyze_(user, req) {
+  if (req.fb_id) {   // mijoz qo'ng'irog'i
+    var fb = obFind_(rows_('obfb'), req.fb_id); if (!fb || fb.turi !== 'qongiroq') fail_('NOT_FOUND', "Qo'ng'iroq yozuvi topilmadi.");
+    var p1 = obFind_(rows_('obplan'), fb.reja_id); if (!p1) fail_('NOT_FOUND', 'Onboarding rejasi topilmadi.');
+    obScopeCheck_(user, p1);
+    var cfg1 = rows_('obnaz').filter(function (r) { return r.shablon_id === 'kompaniya:' + p1.kompaniya && num_(r.kun) === 0; })[0];
+    var mez1 = cfg1 ? obMezOut_(cfg1.mezonlar) : []; if (!mez1.length) bad_("Qo'ng'iroq chek-listi sozlanmagan (Onboarding bazasi > Qo'ng'iroq chek-listi).");
+    var meta = obJson_(fb.matn, null); if (!meta || !meta.zapis_id) bad_('Zapis topilmadi.');
+    var pr1 = "Siz savdo bo'yicha murabbiysiz. Quyidagi audio — yangi xodimning mijoz bilan qo'ng'irog'i (o'zbek yoki rus tilida). Vazifa: qo'ng'iroqni chek-list bo'yicha tahlil qiling va xodimga foydali fidbek bering.\n" + obAiScale_() + "\nChek-list mezonlari:\n" +
+      mez1.map(function (m) { return '- ' + m.id + ': ' + m.mezon + (m.savollar ? ' (' + m.savollar + ')' : ''); }).join('\n') +
+      "\nFaqat JSON qaytaring: {\"protokol\": \"qo'ng'iroq qisqa mazmuni (o'zbekcha, bandlar bilan)\", \"baholar\": [{\"mezon_id\": \"...\", \"ball\": 0-3, \"izoh\": \"qisqa izoh\"}], \"xulosa\": \"nimani yaxshilash kerak (2-4 gap)\"}. Audioda bo'lmagan narsani to'qimang.";
+    var r1 = obGeminiJson_(pr1, meta.zapis_id), clean1 = obAiClean_(r1.out, mez1);
+    clean1.model = r1.model; clean1.sana = nowIso_();
+    return obWithLock_(function () {
+      var f2 = obFind_(rowsFresh_('obfb'), fb.id); if (!f2) fail_('NOT_FOUND', "Qo'ng'iroq yozuvi topilmadi.");
+      var m2 = obJson_(f2.matn, null) || meta; m2.ai = clean1; f2.matn = JSON.stringify(m2); obSave_('obfb', f2);
+      log_(user, 'obAiAnalyze', f2.id + ' qongiroq');
+      return { fb: obFbOut_(f2) };
+    });
+  }
+  if (!can_(user, 'ob.edit') || scopeCo_(user)) fail_('FORBIDDEN', "Ruxsatingiz yo'q.");
+  var p = obFind_(rows_('obplan'), req.reja_id); if (!p) fail_('NOT_FOUND', 'Onboarding rejasi topilmadi.');
+  var kun = Math.floor(num_(req.kun)), cfg = obNazFor_(p, kun), n = obNatFind_(rows_('obnat'), p.id, kun);
+  if (!cfg || !n || !n.zapis_id) bad_("Avval suhbat zapisini yuklang.");
+  var mez = obMezOut_(cfg.mezonlar); if (!mez.length) bad_("Suhbat mezonlari sozlanmagan.");
+  var pr = "Siz HR mutaxassisisiz. Quyidagi audio — yangi xodim bilan " + kun + "-kun nazorat suhbati (o'zbek yoki rus tilida). Vazifa: 1) suhbat protokolini yozing (kim nima dedi, asosiy fikrlar, o'zbekcha, qisqa bandlar); 2) har bir mezon bo'yicha 0–3 ball va qisqa izoh taklif qiling; 3) umumiy xulosa yozing.\n" +
+    obAiScale_() + "\nMezonlar:\n" + mez.map(function (m) { return '- ' + m.id + ': ' + m.mezon + (m.savollar ? ' (savollar: ' + m.savollar + ')' : ''); }).join('\n') +
+    "\nFaqat JSON qaytaring: {\"protokol\": \"...\", \"baholar\": [{\"mezon_id\": \"...\", \"ball\": 0-3, \"izoh\": \"...\"}], \"xulosa\": \"...\"}. Audioda bo'lmagan narsani to'qimang; mezon haqida gap bo'lmasa, past ball va shuni izohda yozing.";
+  var r = obGeminiJson_(pr, n.zapis_id), clean = obAiClean_(r.out, mez);
+  clean.model = r.model; clean.sana = nowIso_();
+  return obWithLock_(function () {
+    var n2 = obFind_(rowsFresh_('obnat'), n.id); if (!n2) fail_('NOT_FOUND', 'Nazorat yozuvi topilmadi.');
+    n2.protokol = clean.protokol; n2.ai = JSON.stringify(clean); obSave_('obnat', n2);   // HR bahosi avtomatik o'zgarmaydi: «AI bahosini qo'llash» tugmasi UI da
+    log_(user, 'obAiAnalyze', p.id + ' kun' + kun);
+    return obNatOut_(n2);
+  });
 }
 
 // ---------- Onboarding: jadvallarni yaratish va boshlang'ich ma'lumot ----------
@@ -2292,6 +2992,257 @@ function setupOnboarding() {
   Logger.log('Onboarding tayyor. ' + JSON.stringify(report));
   if (!seeded) Logger.log("Shablonlar/testlar jadvallari bo'sh emas edi, boshlang'ich ma'lumot qayta yozilmadi.");
   return report;
+}
+
+// ---------- Onboarding 2.0: boshlang'ich ma'lumot (Avto Akbar; Savod uchun faqat Orientation) ----------
+// ctx: { tpl: 'TP-0001' (Avto Akbar sotuv/operator shabloni), test: { yoriqnoma: 'TS-0001', mahsulot: 'TS-0002' } (mavjud testlar), stamp }.
+// Hammasi «⚠️ Tekshiring» — ROP/TL tasdiqlaydi. Demo uchun js/ob2-seed.js ni `node apps-script/make-ob2-seed.js` yaratadi (shu funksiyadan).
+function ob2SeedData_(ctx) {
+  ctx = ctx || {};
+  var TPL = ctx.tpl || 'TP-0001', TY = (ctx.test && ctx.test.yoriqnoma) || 'TS-0001', TM = (ctx.test && ctx.test.mahsulot) || 'TS-0002', stamp = ctx.stamp || '';
+  var qn = 0;
+  function Q(q, right, wrong, izoh) {   // to'g'ri javob o'rni savol raqamiga qarab aylanadi
+    var pos = qn++ % (wrong.length + 1), opts = wrong.slice();
+    opts.splice(pos, 0, right);
+    var o = { q: q, options: opts, correct: pos };
+    if (izoh) o.izoh = izoh;
+    return o;
+  }
+  function test(id, nomi, pass, mins, qs) { return { id: id, nomi: nomi, otish_bali: String(pass), vaqt_daqiqa: String(mins), max_urinish: '99', savollar: JSON.stringify(qs) }; }
+  var tests = [
+    test('TS-0101', 'Produktlar savollari bazasi (nazorat 7/15-kun)', 75, 15, [
+      Q("B toifa kursi qancha davom etadi?", '2 oy 20 kun', ['1 oy', '2 oy 10 kun', '4 oy']),
+      Q("B-C toifa kursining narxi qancha?", "9 400 000 so'm", ["7 400 000 so'm", "4 400 000 so'm", "3 500 000 so'm"]),
+      Q("B-C kursida to'lov qanday?", "50% oldindan, 50% 1 oy ichida", ["100% oldindan", "Har oy teng bo'lib", "Kurs oxirida"]),
+      Q("C toifa vojdeniyasiz qancha turadi?", "3 400 000 so'm", ["4 400 000 so'm", "2 800 000 so'm", "1 500 000 so'm"]),
+      Q("C toifada mijozga birinchi qaysi variant taklif qilinadi?", "Vojdeniyali variant", ["Vojdeniyasiz variant", "Faqat Express", "Chegirmali variant"]),
+      Q("A toifa (mototsikl) chegirmadan keyin qancha turadi?", "2 800 000 so'm", ["3 500 000 so'm", "1 500 000 so'm", "3 400 000 so'm"]),
+      Q("A toifada nazariya qanday o'tiladi?", "Onlayn", ["Avtodromda", "Faqat shaharda", "Nazariya yo'q"]),
+      Q("Express kurs necha kun davom etadi?", "7–10 kun", ["1 oy", "2 kun", "3 oy"]),
+      Q("Express kurs qachon boshlanadi?", "Kamida 5 o'quvchi yig'ilganda", ["Har kuni", "Kamida 2 o'quvchi bo'lganda", "Faqat shanba kuni"]),
+      Q("Express amaliy (avtodrom): 1 soatlik dars narxi qancha?", "250 000 so'm", ["100 000 so'm", "150 000 so'm", "300 000 so'm"]),
+      Q("Avtomat kursida kamida necha soat olinadi?", "2 soat", ["1 soat", "3 soat", "5 soat"]),
+      Q("Avtomat: Tesla bilan 1 soat qancha turadi?", "400 000 so'm", ["130 000 so'm", "150 000 so'm", "250 000 so'm"]),
+      Q("Avtomat kursi uchun qaysi hujjat nusxasi kerak?", "Pasport nusxasi (ishonchnoma)", ["Diplom nusxasi", "Tibbiy ma'lumotnoma", "Hech narsa kerak emas"]),
+      Q("«Qimmat» deb e'tiroz qilgan mijozga B toifada qanday imkoniyat aytiladi?", "Ichki imtihondan o'ta olmasa, bepul qo'shimcha vojdeniya", ["Narx 50% arzonlashadi", "Kurs bepul bo'ladi", "To'lov bir yilga cho'ziladi"])
+    ]),
+    test('TS-0102', "2-kun testi: B va B-C toifa", 70, 10, [
+      Q("B toifa narxi qancha?", "7 400 000 so'm", ["5 000 000 so'm", "9 400 000 so'm", "3 400 000 so'm"], "B toifa kursi: 7 400 000 so'm."),
+      Q("B toifada 20 ta vojdeniya qanday taqsimlanadi?", "10 tasi shaharda, 10 tasi avtodromda", ["Hammasi shaharda", "5 tasi shaharda, 15 tasi avtodromda", "Hammasi avtodromda"], "20 tadan 10 tasi shaharda, 10 tasi avtodromda."),
+      Q("B-C kursi qancha davom etadi?", "5,5–6 oy", ["1 oy", "2 oy 20 kun", "1 yil"], "B-C: 5,5–6 oy."),
+      Q("B-C kursida C toifa vojdeniyalari qayerda o'tadi?", "10 tasi avtodromda", ["Hammasi shaharda", "5 tasi shaharda", "Vojdeniya yo'q"], "B-C: B toifa 5 shahar + 5 avtodrom, C toifa 10 avtodrom."),
+      Q("«Qimmat» desa, Express kurs bonusi qachon aytiladi?", "Faqat mijoz «qimmat» desa", ["Suhbat boshida", "Hech qachon", "Narxdan oldin"], "Bonus (Express kurs bepul) boshida aytilmaydi.")
+    ]),
+    test('TS-0103', "3-kun testi: C va A toifa", 70, 10, [
+      Q("C toifa 10 ta vojdeniya bilan qancha turadi?", "4 400 000 so'm", ["3 400 000 so'm", "2 800 000 so'm", "7 400 000 so'm"], "Kurs + 10 vojdeniya: 4 400 000 so'm."),
+      Q("C toifa kursi qancha davom etadi?", "2 oy 10 kun", ["1 oy", "2 oy 20 kun", "6 oy"], "C toifa: 2 oy 10 kun."),
+      Q("A toifaga qancha chegirma bor?", "20%", ["5%", "50%", "Chegirma yo'q"], "3 500 000 so'm o'rniga 2 800 000 so'm (20% chegirma)."),
+      Q("A toifada 10 ta vojdeniya qayerda o'tadi?", "Avtodromda", ["Shaharda", "Onlayn", "Vojdeniya yo'q"], "A toifa: nazariya onlayn, 10 vojdeniya avtodromda."),
+      Q("Faqat nazariya kerak bo'lgan mototsikl mijoziga nima taklif qilinadi?", "Express kurs — 1 500 000 so'm", ["B-C kursi", "Avtomat kursi", "Hech narsa"], "Nazariyaga alohida: Express kurs 1 500 000 so'm.")
+    ]),
+    test('TS-0104', "4-kun testi: Express va Express amaliy", 70, 10, [
+      Q("Express kurs narxi qancha?", "1 500 000 so'm", ["250 000 so'm", "3 400 000 so'm", "7 400 000 so'm"], "Express kurs: 1 500 000 so'm."),
+      Q("Express kursda bonus nima?", "1 soatlik vojdeniya va sinov darsi bepul", ["Kurs bepul", "50% chegirma", "Bonus yo'q"], "Bonus: 1 vojdeniya (1 soat) va sinov darsi bepul."),
+      Q("Express darslari qancha vaqtdan o'tadi?", "2 soatdan", ["30 daqiqadan", "5 soatdan", "1 soatdan"], "Darslar 2 soatdan, 7–10 kun."),
+      Q("Express amaliy: 1 aylana qancha turadi?", "100 000 so'm", ["250 000 so'm", "150 000 so'm", "300 000 so'm"], "1 aylana — 100 000 so'm."),
+      Q("Express amaliy: 1 ta imtihon sinovi qancha turadi?", "150 000 so'm", ["100 000 so'm", "300 000 so'm", "1 500 000 so'm"], "1 imtihon sinovi — 150 000 so'm."),
+      Q("Express amaliy: 5 darslik paket qancha turadi?", "1 500 000 so'm", ["250 000 so'm", "750 000 so'm", "300 000 so'm"], "5 darslik paket — 1 500 000 so'm.")
+    ]),
+    test('TS-0105', "5-kun testi: Avtomat", 70, 10, [
+      Q("Avtomat: Spark bilan 1 soat qancha turadi?", "130 000 so'm", ["150 000 so'm", "250 000 so'm", "400 000 so'm"], "Spark — 130 000 so'm."),
+      Q("Avtomat: Gentra bilan 1 soat qancha turadi?", "150 000 so'm", ["130 000 so'm", "250 000 so'm", "400 000 so'm"], "Gentra/Cobalt/Tracker/Onix/Kia Sonet — 150 000 so'm."),
+      Q("Avtomat: Malibu bilan 1 soat qancha turadi?", "250 000 so'm", ["150 000 so'm", "130 000 so'm", "400 000 so'm"], "Malibu/BYD Champion — 250 000 so'm."),
+      Q("Avtomat kursida eng kamida necha soat olinadi?", "2 soat", ["1 soat", "4 soat", "10 soat"], "Kamida 2 soat."),
+      Q("Avtomat kursi kimlar uchun?", "Prava borlar uchun", ["Hamma uchun, pravasiz ham", "Faqat yangi boshlovchilar uchun", "Faqat mototsikl egalari uchun"], "Avtomat — prava borlar uchun; shahar ichida yashashi va pasport nusxasi kerak.")
+    ]),
+    test('TS-0106', "6-kun testi: Telegram orqali ishlash", 70, 10, [
+      Q("Mijozning Telegram'i qachon topiladi?", "Suhbat oxirida, telefon qo'yilmasdan", ["Qo'ng'iroqdan keyin", "Mijoz o'zi yozganda", "Ertasi kuni"], "Telegram suhbat oxirida, telefon qo'yilmasdan topiladi."),
+      Q("Telegram'ni qanday topasiz?", "Raqam orqali mijozni qidiraman", ["Mijozdan ismini so'rayman", "Guruhdan qidiraman", "Telegram'da ishlamayman"], "Raqam orqali mijoz qidiriladi."),
+      Q("Telegram orqali mijozga nima yuboriladi?", "SMS havola", ["Narx ro'yxati faylini", "Shartnoma", "Hech narsa"], "Mijozga SMS havola yuboriladi."),
+      Q("«Bog'lanib bo'lmadi» lidlari bilan kim bilan birga ishlaysiz?", "TL yonida", ["Yolg'iz", "Direktor bilan", "Mijoz bilan"], "Cheklangan liniya: bog'lanib bo'lmadi lidlari TL yonida ishlanadi.")
+    ]),
+    test('TS-0107', "Bitrix24 va texnik savollar bazasi (nazorat 30-kun) — ⚠️ HR to'ldiradi", 75, 15, [
+      Q("Bitrix minimumi nimalarni o'z ichiga oladi?", "Lid kartasi, «Bog'lanib bo'lmadi», Дело va izoh", ["Faqat telefon raqami", "Faqat narx ro'yxati", "Faqat hisobot"]),
+      Q("Texnik materiallar bo'limi qaysi kundan ochiladi?", "15-kundan", ["1-kundan", "7-kundan", "30-kundan"]),
+      Q("Quyidagilardan qaysi biri Texnik bo'limga kiradi?", "Telefoniya va DND", ["B toifa narxi", "Avtomat narxlari", "Express bonusi"]),
+      Q("Telegram orqali ishlashda qaysi tartib to'g'ri?", "Raqam orqali mijoz qidiriladi, so'ng SMS havola yuboriladi", ["Mijozdan Telegram'ini so'raymiz va kutamiz", "Telegram'da mijozga narx yozamiz", "Telegram ishlatilmaydi"])
+    ])
+  ];
+
+  function kont(id, co, bolim, nomi, qisqa, matn, o) {
+    o = o || {};
+    return { id: id, kompaniya: co, shablon_id: '', bolim: bolim, nomi: nomi, qisqa: qisqa, matn: matn, video_url: o.video || '', havola: o.havola || '', narx: o.narx || '', davomiylik: o.dav || '',
+      faq: JSON.stringify(o.faq || []), ochilish_kun: String(o.ochilish || 0), tartib: String(o.tartib || 1), faol: 'ha', yangilangan: stamp, yangilagan: 'seed' };
+  }
+  function faq(arr) { return arr.map(function (x) { return { q: x[0], a: x[1] }; }); }
+  var PLAT = "**Platforma qanday ishlaydi**\n- Kunlar ketma-ket ochiladi: Orientation → 1-kun → 2-kun → …\n- Har kunda «Bugun siz quyidagilarni o'rganishingiz kerak» ro'yxati bor. Vazifani bajargach, belgi (tik) qo'ying.\n- Kun oxirida qisqa test bor. U yiqitish uchun emas, o'rganish uchun: topshirgach to'g'ri javoblar ko'rsatiladi, istagancha qayta urinishingiz mumkin.\n- Oldingi kunning hamma vazifasi belgilanib, testi topshirilmaguncha keyingi kun ochilmaydi. Tez o'rgansangiz, bir kunda bir nechta kunni ochishingiz mumkin.\n- 7, 15 va 30-kunlarda nazorat bo'ladi: test va suhbat. O'tish mezoni — 75%.";
+  var kontent = [
+    kont('KN-0001', 'avto', 'orientation', 'Platformadan foydalanish', 'Platforma qoidalari: kunlar, vazifalar, testlar va nazorat', PLAT + "\n- Texnik materiallar (masalan, Bitrix24) 15-kundan ochiladi.\n\nTayyor bo'lsangiz, «Tanishdim» tugmasini bosing.", { tartib: 1 }),
+    kont('KN-0002', 'avto', 'orientation', 'Direktordan tabrik', 'Direktorning xush kelibsiz videosi', "Direktorning tabrik videosi shu yerda bo'ladi.\n⚠️ HR videoni qo'shadi (havola Onboarding bazasida kiritiladi).", { tartib: 2 }),
+    kont('KN-0003', 'savod', 'orientation', 'Platformadan foydalanish', 'Platforma qoidalari: kunlar, vazifalar, testlar va nazorat', PLAT + "\n\nTayyor bo'lsangiz, «Tanishdim» tugmasini bosing.", { tartib: 1 }),
+    kont('KN-0004', 'avto', 'kompaniya', 'Kuchli takliflar', "Avto Akbar mijoz uchun nimasi bilan kuchli", "**Avto Akbar'ning kuchli tomonlari**\n- O'zbekistondagi eng katta avtodrom: 2 gektar, imtihon poligoniga o'xshash.\n- O'z platformasi (ilovasi) bor birinchi avtomaktab.\n- O'zbek va rus tillarida o'qitiladi.\n- Yashirin to'lovlar yo'q.\n- 50 dan ortiq o'qituvchi va 100 dan ortiq instruktor (15–20 yillik tajriba).\n- Erkak yoki ayol instruktorni tanlash mumkin.", { tartib: 1 }),
+    kont('KN-0005', 'avto', 'kompaniya', "Ta'sis sanasi va rahbarlar", "Kompaniya tarixi va rahbariyat", "⚠️ HR to'ldiradi: ta'sis sanasi, qisqa tarix va rahbarlar.\n\nFiliallar, manzillar va tashkiliy tuzilma «Tashkiliy tuzilma» modulidan avtomatik olinadi.", { tartib: 2 }),
+    kont('KN-0006', 'avto', 'produkt', 'B toifa (yengil avtomobil)', "7 400 000 so'm · 2 oy 20 kun",
+      "**Kurs tavsifi**\n- Yengil avtomobil (B toifa).\n- Haftada 2 marta, 2 soatdan.\n- 1-oy — nazariya, 2-oydan amaliyot ham qo'shiladi.\n- 20 ta vojdeniya: 10 tasi shaharda, 10 tasi avtodromda.\n\n**Narx ichiga kiradi**\n- nazariya\n- 20 ta vojdeniya\n- avtodrom to'lovi\n- benzin\n\n**Mijoz «qimmat» desa**\n- Ichki imtihondan o'ta olmasa, bepul qo'shimcha vojdeniya beriladi.\n- Bonus: Express kurs bepul. Buni boshida aytmang — faqat mijoz «qimmat» desa ayting.",
+      { narx: "7 400 000 so'm", dav: '2 oy 20 kun', tartib: 1, faq: faq([
+        ['Narxga nimalar kiradi?', "Nazariya, 20 ta vojdeniya, avtodrom to'lovi va benzin."],
+        ['Kurs qancha davom etadi va qanday jadvalda?', "2 oy 20 kun; haftada 2 marta 2 soatdan. 1-oy nazariya, 2-oydan amaliyot ham o'tiladi."],
+        ['Vojdeniya qanday taqsimlanadi?', '20 tadan 10 tasi shaharda, 10 tasi avtodromda.'],
+        ["Mijoz «qimmat» desa nima deyman?", "Ichki imtihondan o'ta olmasa, bepul qo'shimcha vojdeniya berilishini ayting. Bonus sifatida Express kurs bepul ekanini ham shu paytda ayting (boshida aytilmaydi)."]]) }),
+    kont('KN-0007', 'avto', 'produkt', 'B-C toifa', "9 400 000 so'm · 5,5–6 oy",
+      "**Kurs tavsifi**\n- B va C toifalari bir vaqtda o'qitiladi va bir vaqtda olinadi.\n- 20 ta vojdeniya: B toifa — 5 tasi shaharda, 5 tasi avtodromda; C toifa — 10 tasi avtodromda.\n\n**To'lov**\n- 50% oldindan, qolgan 50% 1 oy ichida.",
+      { narx: "9 400 000 so'm", dav: '5,5–6 oy', tartib: 2, faq: faq([
+        ["To'lov qanday amalga oshiriladi?", "50% oldindan, qolgan 50% 1 oy ichida."],
+        ['Vojdeniya qanday taqsimlanadi?', 'B toifa: 5 tasi shaharda, 5 tasi avtodromda. C toifa: 10 tasi avtodromda (jami 20 ta).'],
+        ['Kurs qancha davom etadi?', '5,5–6 oy.'],
+        ['Natija nima?', 'B va C toifalari bir vaqtda olinadi.']]) }),
+    kont('KN-0008', 'avto', 'produkt', 'C toifa', "4 400 000 so'm (10 vojdeniya bilan) · 2 oy 10 kun",
+      "**Variantlar**\n- Kurs + 10 ta vojdeniya — 4 400 000 so'm.\n- Vojdeniyasiz — 3 400 000 so'm.\n- Davomiyligi: 2 oy 10 kun.\n\n**Muhim**\n- Avval vojdeniyali variantni taklif qiling.",
+      { narx: "4 400 000 so'm (10 ta vojdeniya bilan) · 3 400 000 so'm (vojdeniyasiz)", dav: '2 oy 10 kun', tartib: 3, faq: faq([
+        ['Qaysi variantni birinchi taklif qilaman?', "Avval vojdeniyali variantni (4 400 000 so'm)."],
+        ['Narxlar qanday?', "Kurs + 10 vojdeniya — 4 400 000 so'm; vojdeniyasiz — 3 400 000 so'm."],
+        ['Kurs qancha davom etadi?', '2 oy 10 kun.']]) }),
+    kont('KN-0009', 'avto', 'produkt', 'A toifa (mototsikl)', "2 800 000 so'm (20% chegirma) · 1 oy",
+      "**Kurs tavsifi**\n- Narx: 3 500 000 so'm → 2 800 000 so'm (20% chegirma).\n- Davomiyligi: 1 oy.\n- Nazariya onlayn o'tiladi.\n- 10 ta vojdeniya avtodromda.\n\n**Faqat nazariya kerak bo'lsa**\n- Alohida Express kurs — 1 500 000 so'm.",
+      { narx: "2 800 000 so'm (3 500 000 so'm dan, 20% chegirma)", dav: '1 oy', tartib: 4, faq: faq([
+        ['Chegirma bormi?', "Ha: 3 500 000 so'm o'rniga 2 800 000 so'm (20%)."],
+        ['Nazariya qanday o\'tiladi?', 'Onlayn.'],
+        ['Vojdeniya qayerda?', '10 ta vojdeniya avtodromda.'],
+        ['Faqat nazariya kerak bo\'lsa?', "Alohida Express kurs — 1 500 000 so'm."]]) }),
+    kont('KN-0010', 'avto', 'produkt', 'Express kurs', "1 500 000 so'm · 7–10 kun",
+      "**Kurs tavsifi**\n- Nazariy imtihonga jadal tayyorlov.\n- 7–10 kun, darslar 2 soatdan.\n- Bonus: 1 ta vojdeniya (1 soat) va sinov darsi bepul.\n- Kamida 5 o'quvchi yig'ilganda boshlanadi.",
+      { narx: "1 500 000 so'm", dav: '7–10 kun', tartib: 5, faq: faq([
+        ['Qachon boshlanadi?', "Kamida 5 o'quvchi yig'ilganda."],
+        ['Bonus nima?', '1 ta vojdeniya (1 soat) va sinov darsi bepul.'],
+        ['Necha kun davom etadi?', '7–10 kun, darslar 2 soatdan.']]) }),
+    kont('KN-0011', 'avto', 'produkt', 'Express amaliy (Avtodrom)', "1 500 000 so'm dan · amaliy tayyorlov",
+      "**Narxlar**\n- Imtihondan o'tgunicha tayyorlov — 1 500 000 so'm.\n- 5 darslik paket — 1 500 000 so'm.\n- 1 soat — 250 000 so'm.\n- 45 daqiqa + imtihon sinovi — 300 000 so'm.\n- 1 ta imtihon sinovi — 150 000 so'm.\n- 1 aylana — 100 000 so'm.",
+      { narx: "1 500 000 so'm dan", dav: "Imtihondan o'tgunicha", tartib: 6, faq: faq([
+        ["Imtihondan o'tgunicha tayyorlov qancha?", "1 500 000 so'm."],
+        ['5 darslik paket qancha?', "1 500 000 so'm."],
+        ['Bitta dars va imtihon sinovi narxlari?', "1 soat — 250 000 so'm; 45 daqiqa + imtihon sinovi — 300 000 so'm; 1 imtihon sinovi — 150 000 so'm; 1 aylana — 100 000 so'm."]]) }),
+    kont('KN-0012', 'avto', 'produkt', 'Avtomat (prava borlar uchun)', "1 soat: 130 000 – 400 000 so'm",
+      "**1 soatlik narxlar (mashinaga qarab)**\n- Spark — 130 000 so'm.\n- Gentra, Cobalt, Tracker, Onix, Kia Sonet — 150 000 so'm.\n- Malibu, BYD Champion — 250 000 so'm.\n- Tesla — 400 000 so'm.\n\n**Shartlar**\n- Kamida 2 soat.\n- Shahar ichida yashashi kerak.\n- Pasport nusxasi (ishonchnoma) kerak.",
+      { narx: "130 000 – 400 000 so'm / 1 soat", dav: 'Kamida 2 soat', tartib: 7, faq: faq([
+        ['Kimlar uchun?', 'Prava borlar uchun.'],
+        ['Narx qancha?', "Spark — 130 000; Gentra/Cobalt/Tracker/Onix/Kia Sonet — 150 000; Malibu/BYD Champion — 250 000; Tesla — 400 000 so'm (1 soat)."],
+        ['Qanday shartlar bor?', 'Kamida 2 soat; shahar ichida yashashi kerak; pasport nusxasi (ishonchnoma) kerak.']]) }),
+    kont('KN-0013', 'avto', 'skript', 'Sotuv videolari (YouTube, unlisted)', "Sotuv suhbati namunalari", "⚠️ HR qo'shadi: YouTube (unlisted) havolalari Onboarding bazasida kiritiladi.", { tartib: 1 }),
+    kont('KN-0014', 'avto', 'skript', 'Telegram orqali ishlash', "Telegram qo'ng'iroq oxirida topiladi", "**Tartib**\n- Mijozning Telegram'i suhbat oxirida, telefon qo'yilmasdan topiladi.\n- Raqam orqali mijoz qidiriladi.\n- Mijozga SMS havola yuboriladi.", { tartib: 2 }),
+    kont('KN-0015', 'avto', 'texnik', 'Bitrix24: voronkalar va stadiyalar', "Voronkalar va stadiyalar", "Mavzu: Bitrix24 voronkalari va stadiyalari.\n⚠️ Matn va video havolasi HR/ROP tomonidan qo'shiladi.", { ochilish: 15, tartib: 1 }),
+    kont('KN-0016', 'avto', 'texnik', '«Дела» bilan ishlash va kunlik majburiy ishlar', "Дела va kunlik majburiy ishlar", "Mavzu: «Дела» bilan ishlash va kunlik majburiy ishlar.\n⚠️ Matn va video havolasi HR/ROP tomonidan qo'shiladi.", { ochilish: 15, tartib: 2 }),
+    kont('KN-0017', 'avto', 'texnik', 'Telefoniya va DND', 'Telefoniya va DND', "Mavzu: telefoniya (PBX) va DND.\n⚠️ Matn va video havolasi HR/ROP tomonidan qo'shiladi.", { ochilish: 15, tartib: 3 })
+  ];
+
+  // Kunlar (Sotuvchi operator, 30 kun). Vazifa: [nomi, kont_id|'bolim:...', tavsif]
+  var kun = [], vn;
+  function day(n, nomi, tavsif, tasks, testId) {
+    vn = 0;
+    kun.push({ id: 'KU-' + (n < 10 ? '000' : '00') + n, shablon_id: TPL, kun: String(n), nomi: nomi, tavsif: tavsif || '',
+      vazifalar: JSON.stringify(tasks.map(function (t) { return { id: 'v' + (++vn), nomi: t[0], tavsif: t[2] || '', kont_id: t[1] || '', havola: '' }; })), test_id: testId || '', tartib: String(n) });
+  }
+  day(1, 'Tanishuv', "⚠️ Tekshiring: kunlik reja ROP/TL tomonidan tasdiqlanadi.", [
+    ["«Kompaniya haqida» bo'limini o'qing", 'bolim:kompaniya'], ['ROP/TL va buddy bilan tanishing', '', 'Yuzma-yuz tanishuv.'],
+    ["7 ta produkt haqida umumiy tushuncha oling", 'bolim:produkt'], ['Ish vaqti, tanaffus va davomat tartibini bilib oling']], TM);
+  day(2, 'B toifa va B-C chuqur', '', [
+    ['B toifa kartasini o\'qing', 'KN-0006'], ['B-C toifa kartasini o\'qing', 'KN-0007'], ["Mentor yonida yarim kun suhbatlarni tinglang"], ['10 ta zapis tinglang']], 'TS-0102');
+  day(3, 'C va A toifa', '', [
+    ["C toifa kartasini o'qing", 'KN-0008'], ["A toifa kartasini o'qing", 'KN-0009'], ["O'z skriptingizni yozing", '', 'Uy vazifasi.'], ['TL bilan 15 daqiqalik savol-javob']], 'TS-0103');
+  day(4, 'Express va Express amaliy', '', [
+    ['Express kurs kartasini o\'qing', 'KN-0010'], ['Express amaliy (Avtodrom) kartasini o\'qing', 'KN-0011'], ["E'tirozlar: «qimmat», «uzoq», «boshqasida arzon»", '', "Har bir e'tiroz uchun javobingizni yozib chiqing."]], 'TS-0104');
+  day(5, 'Avtomat va Bitrix minimumi', '', [
+    ['Avtomat kartasini o\'qing', 'KN-0012'], ['«Narxini ayt» holati: rol o\'yini #1', '', 'TL bilan.'], ["Bitrix minimumi: lid kartasi, «Bog'lanib bo'lmadi», Дело, izoh"]], 'TS-0105');
+  day(6, 'Telegram orqali ishlash', '', [
+    ['Telegram orqali ishlash tartibini o\'qing', 'KN-0014'], ["Cheklangan liniya: «bog'lanib bo'lmadi» lidlari bilan ishlang", '', 'TL yonida.']], 'TS-0106');
+  day(7, 'Takrorlash', '', [
+    ["Barcha produktlar FAQ'ini takrorlang", 'bolim:produkt'], ['«Narxini ayt» holati: rol o\'yini #2'], ['7-kun nazoratiga tayyorgarlik', '', 'Test va HR bilan suhbat bo\'ladi (mezon — 75%).']], TM);
+  var rep = [['B toifa', 'KN-0006'], ['B-C toifa', 'KN-0007'], ['C toifa', 'KN-0008'], ['A toifa', 'KN-0009'], ['Express kurs', 'KN-0010'], ['Express amaliy (Avtodrom)', 'KN-0011'], ['Avtomat', 'KN-0012']];
+  for (var d = 8; d <= 14; d++) day(d, 'Amaliyot: ' + rep[d - 8][0], '', [
+    ['Target lidlar bilan ishlang'], ['2–3 ta qo\'ng\'iroq tahlilini ko\'ring', '', 'TL bilan birga.'], ['Mahsulotni takrorlang: ' + rep[d - 8][0], rep[d - 8][1]]]);
+  day(15, 'Produktlar bo\'yicha takrorlash', '', [
+    ['Barcha produkt bo\'yicha takrorlash', 'bolim:produkt'], ['Sotuv videolarini ko\'ring', 'bolim:skript'], ['15-kun nazoratiga tayyorgarlik', '', 'Test va HR bilan suhbat bo\'ladi (mezon — 75%).']], TM);
+  var tex = [
+    [16, 'Bitrix24: voronkalar', [['Bitrix24 voronkalarini o\'rganing', 'KN-0015']]], [17, 'Bitrix24: stadiyalar', [['Stadiyalar va ularning ma\'nosini o\'rganing', 'KN-0015']]],
+    [18, '«Дела» bilan ishlash', [['«Дела» va kunlik majburiy ishlarni o\'rganing', 'KN-0016']]], [19, '«Дела»: amaliyot', [['«Дела» bilan amaliyot qiling', 'KN-0016', 'TL yonida.']]],
+    [20, '«Ответственный» qoidalari', [['«Ответственный» qoidalarini o\'rganing', 'KN-0015']]], [21, 'Dublikatlar', [['Dublikatlar bilan ishlashni o\'rganing', 'KN-0015']]],
+    [22, 'Muvaffaqiyatsiz yopilish sabablari', [['Muvaffaqiyatsiz yopilish sabablarini o\'rganing', 'KN-0015']]], [23, 'Takrorlash: voronka, stadiya, Дела', [['Voronka, stadiya va «Дела»ni takrorlang', 'KN-0015']]],
+    [24, 'Telefoniya (PBX)', [['Telefoniya (PBX) asoslarini o\'rganing', 'KN-0017']]], [25, 'DND qoidalari', [['DND qoidalarini o\'rganing', 'KN-0017']]],
+    [26, "Kiruvchi qo'ng'iroqlar: 1-bosqich", [["Kiruvchi qo'ng'iroqlarga bosqichma-bosqich o'tish: 1-bosqich", 'KN-0017']]], [27, "Kiruvchi qo'ng'iroqlar: 2-bosqich", [["Kiruvchi qo'ng'iroqlarga bosqichma-bosqich o'tish: 2-bosqich", 'KN-0017']]],
+    [28, "Kiruvchi qo'ng'iroqlar: 3-bosqich", [["Kiruvchi qo'ng'iroqlarga bosqichma-bosqich o'tish: 3-bosqich (mustaqil)", 'KN-0017']]], [29, 'Texnik qismni takrorlash', [['Barcha texnik mavzularni takrorlang', 'bolim:texnik']]]
+  ];
+  tex.forEach(function (t) { day(t[0], t[1], t[0] === 16 ? "⚠️ Tekshiring: texnik mavzular taqsimoti ROP/TL tomonidan tasdiqlanadi." : '', t[2].concat([['Amaliyot: o\'rganganingizni TL yonida sinab ko\'ring']])); });
+  day(30, 'Yakuniy takrorlash', '', [['Yakuniy takrorlash: yo\'riqnoma va Bitrix24'], ['30-kun nazoratiga tayyorgarlik', '', 'Test va HR bilan suhbat bo\'ladi (mezon — 75%).']], TY);
+
+  function mz(arr) { return JSON.stringify(arr.map(function (x, i) { return { id: 'm' + (i + 1), mezon: x[0], savollar: x[1] || '' }; })); }
+  var M7 = [['Produktlarni bilish', "B toifa nechi oy, qancha turadi, narxga nimalar kiradi? B-C va C dan farqi nima?"], ['Narx va shartlarni to\'g\'ri aytish', "Express amaliy va Avtomat narxlarini ayting. A toifada chegirma qancha?"],
+    ["E'tirozlarga javob", "Mijoz «qimmat» desa nima deysiz? «Uzoq» va «boshqasida arzon» bo'lsa-chi?"], ['Muloqot va ohang', "«Narxini ayt» holatini rol o'yinida ko'rsating."], ['Intizom', 'Kechikish, davomat, kunlik vazifalar.']];
+  var M15 = M7.concat([["Qo'ng'iroqni kelishuv bilan yakunlash", "Qo'ng'iroq oxirida mijozni filialga taklif qilish."], ['Bitrix minimumi', "Lid kartasi, «Bog'lanib bo'lmadi», Дело va izohni to'g'ri kiritish."]]);
+  var M30 = [['Bitrix (voronka, Дела)', "Voronka va stadiyalar, «Дела» bilan ishlash."], ['Mustaqil ishlash', 'Kunlik vazifalarni mustaqil bajarish.'], ["Kiruvchi qo'ng'iroqlar", "Kiruvchi qo'ng'iroqlarni mustaqil qabul qilish."], ['Intizom', 'Kechikish, davomat, kunlik vazifalar.'], ['Jamoaga moslashish', 'Jamoa va TL bilan ishlash.']];
+  function info(k, extra) { return k + "-kunda nazorat bo'ladi: (1) test — bazadan tasodifiy savollar, vaqt chegarasi, 1 urinish; to'g'ri javoblar ko'rsatilmaydi; (2) HR bilan suhbat. O'tish mezoni: test ham, suhbat ham kamida 75%. " + (extra || '') + "HR siz bilan gaplashgach testni ochadi — bosh sahifada «Test» bo'limi paydo bo'ladi."; }
+  var naz = [
+    { id: 'NZ-0001', shablon_id: TPL, kun: '7', nomi: '7-kun nazorati', test_id: TM + ',TS-0101', savol_soni: '10', vaqt_daqiqa: '15', otish_foiz: '75', suhbat_otish_foiz: '75', mezonlar: mz(M7), info: info(7, "Mavzu: 1–7-kunlarda o'rgangan produktlar va sotuv. ") },
+    { id: 'NZ-0002', shablon_id: TPL, kun: '15', nomi: '15-kun nazorati', test_id: TM + ',TS-0101', savol_soni: '15', vaqt_daqiqa: '20', otish_foiz: '75', suhbat_otish_foiz: '75', mezonlar: mz(M15), info: info(15, "Mavzu: barcha produktlar va sotuv. ") },
+    { id: 'NZ-0003', shablon_id: TPL, kun: '30', nomi: '30-kun nazorati', test_id: TY + ',TS-0107', savol_soni: '15', vaqt_daqiqa: '20', otish_foiz: '75', suhbat_otish_foiz: '75', mezonlar: mz(M30), info: info(30, "Mavzu: yo'riqnoma va Bitrix24. ") },
+    { id: 'NZ-0004', shablon_id: 'kompaniya:avto', kun: '0', nomi: "Qo'ng'iroq chek-listi", test_id: '', savol_soni: '10', vaqt_daqiqa: '15', otish_foiz: '75', suhbat_otish_foiz: '75', info: '',
+      mezonlar: mz([['Salomlashish va tanishtirish'], ["Ehtiyojni aniqlash", "Toifa, yosh, filial, vaqt."], ["Produkt bo'yicha to'g'ri ma'lumot"], ["E'tirozga javob"], ["Kelishuv bilan yakunlash", "Filialga taklif."], ['Telegram olish'], ['Bitrixga kiritish', 'Izoh, Дело.'], ['Ohang va odob']]) }
+  ];
+  return { tests: tests, kont: kontent, kun: kun, naz: naz };
+}
+
+// Muharrirdan, bir marta: Onboarding 2.0 varaqlarini yaratadi (obplan ga yangi ustunlar OXIRIGA qo'shiladi), boshlang'ich kontentni yozadi
+// (faqat yo'q id lar qo'shiladi: mavjudiga tegilmaydi), Huquqlar varag'idagi HR profiliga ob.baza va ob.izoh ni qo'shadi. Qayta ishga tushirish xavfsiz.
+function obFindSeedTpl_() {
+  var tpls = rowsFresh_('obtpl'), best = null;
+  tpls.forEach(function (t) {
+    if (t.kompaniya !== 'avto') return;
+    var n = orgNorm_(t.lavozim);
+    if (!best || (/operator/.test(n) && !/operator/.test(orgNorm_(best.lavozim))) || (!/operator|sotuv/.test(orgNorm_(best.lavozim)) && /sotuv/.test(n))) best = t;
+  });
+  return best;
+}
+function ob2Patch_() {
+  var patched = [], user = { login: 'setupOnboarding2' };
+  rowsFresh_('huquq').slice().forEach(function (r) {
+    if (r.profil !== 'hr') return;
+    var have = String(r.ruxsatlar || '').split(',').map(function (x) { return x.trim(); });
+    if (have.indexOf('ob.baza') >= 0 || have.indexOf('ob.izoh') >= 0) return;
+    huquqPut_(user, 'hr', r.nomi || BUILTIN_LABELS.hr, permParse_(have.concat(['ob.baza', 'ob.izoh']).join(',')), r.tizim === '1');
+    patched.push('hr');
+  });
+  if (patched.length) { flush_(true); bumpUver_(); }
+  return patched;
+}
+function setupOnboarding2() {
+  MEMO = {};
+  var ss = platform_(), rep = { varaqlar: [], qoshildi: {}, ogohlantirish: [] };
+  ['obplan'].concat(OB_TABLES2).forEach(function (k) {   // obplan: heal yangi ustunlarni oxiriga qo'shadi; yangi jadvallar yaratiladi
+    var def = TABLES[k], sh = ss.getSheetByName(def.name);
+    if (!sh) sh = ss.insertSheet(def.name);
+    if (String(sh.getRange(1, 1).getValue()) !== def.cols[0]) writeHeader_(sh, def);
+    tbl_(k); rep.varaqlar.push(def.name);
+  });
+  var tpl = obFindSeedTpl_(), tests = rowsFresh_('obtest');
+  function tid(nomi) { var x = tests.filter(function (t) { return orgNorm_(t.nomi) === orgNorm_(nomi); })[0]; return x ? x.id : ''; }
+  var ctx = { tpl: tpl ? tpl.id : '', test: { yoriqnoma: tid("Avto Akbar yo'riqnoma testi") || 'TS-0001', mahsulot: tid('Avto Akbar mahsulot testi') || 'TS-0002' }, stamp: nowIso_() };
+  if (!tpl) rep.ogohlantirish.push("Avto Akbar sotuv/operator shabloni topilmadi: kunlar va nazorat sozlamalari yozilmadi (avval shablon yarating, so'ng qayta ishga tushiring).");
+  var d = ob2SeedData_(ctx);
+  [['obtest', d.tests], ['obkont', d.kont], ['obkun', tpl ? d.kun : []], ['obnaz', d.naz.filter(function (n) { return tpl || /^kompaniya:/.test(n.shablon_id); })]].forEach(function (x) {
+    var have = {}; rowsFresh_(x[0]).forEach(function (r) { have[r.id] = true; });
+    var add = x[1].filter(function (r) { return !have[r.id]; });
+    if (add.length) addRows_(x[0], add);
+    rep.qoshildi[x[0]] = add.length;
+  });
+  flush_(true);
+  rep.huquq_patch = ob2Patch_();
+  Logger.log('Onboarding 2.0 tayyor. ' + JSON.stringify(rep));
+  return rep;
+}
+// Muharrirdan, bir marta (deploydan keyin): DriveApp va UrlFetchApp uchun OAuth ruxsatini so'raydi.
+function authorizeOnboarding2() {
+  DriveApp.getRootFolder();
+  UrlFetchApp.fetch('https://www.google.com');
+  Logger.log('Ruxsat berildi: Drive va UrlFetch.');
+  return true;
 }
 
 // ---------- Shartnoma ishlari ----------
@@ -3406,6 +4357,7 @@ function setup() {
   obSeed_();   // Onboarding shablonlari va testlari (faqat bo'sh bo'lsa)
   loyihaSeed_();   // Shartnoma ishlari ro'yxati (faqat bo'sh bo'lsa)
   orgSeed_();   // Tashkiliy tuzilma: taxminiy boshlang'ich tuzilma (faqat bo'sh bo'lsa)
+  try { setupOnboarding2(); } catch (e) { Logger.log('setupOnboarding2: ' + e); }   // Onboarding 2.0 kontenti (faqat yo'q yozuvlar)
   var first = ss.getSheetByName('Sheet1') || ss.getSheetByName('Лист1') || ss.getSheetByName('Sheet 1');
   if (first && ss.getSheets().length > 1) { try { ss.deleteSheet(first); } catch (e) {} }
 
