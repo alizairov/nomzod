@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var HRG = window.HRG;
-  var OB_NAMES = ['obTemplates', 'obTplTasks', 'obPlans', 'obTasks', 'obTests', 'obFeedback'];   // Onboarding (faqat admin/hr uchun serverdan keladi)
+  var OB_NAMES = ['obTemplates', 'obTplTasks', 'obPlans', 'obTasks', 'obTests', 'obFeedback', 'obKont', 'obKun', 'obNaz', 'obProg', 'obNat'];   // Onboarding (faqat admin/hr uchun serverdan keladi)
   var LY_NAMES = ['loyiha', 'loyihaSet'];   // Shartnoma ishlari (faqat admin/hr uchun serverdan keladi)
   var ORG_NAMES = ['orgFil', 'orgBol', 'orgLav', 'orgYor', 'orgTpl', 'orgNom', 'orgUse', 'orgCfg', 'orgFilShtat', 'orgFilFakt'];   // Tashkiliy tuzilma: filiallar, bo'limlar, lavozimlar, yo'riqnomalar, onboarding shablon nomlari, tuzilmada yo'q lavozimlar, filial ishlatilishi (orgUse: {id, lav, emp, cand, vak}), sozlamalar (orgCfg: {id, v}),
   // Filial shtati: limitlar (orgFilShtat: {kompaniya, filial_id, lavozim_id, limit}) va fakt (orgFilFakt: {kompaniya, filial_id ('' = filiali aniqlanmagan), fakt, other, lav:{lavozim_id: n}}) (server: out.org)

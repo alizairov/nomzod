@@ -1054,3 +1054,58 @@ table.fx{width:100%;border-collapse:collapse;font-size:.85rem}
 .fx-btn{margin-top:8px}
 @media (max-width:700px){.dz-row{grid-template-columns:1fr 80px}.dz-bar{grid-column:1/3;grid-row:2}.dz-w{grid-column:1/3}}
 .pdf-root .fx-more{display:table-row}
+
+/* ---------- Onboarding 2.0: kanban, karta bo'limlari, baza ---------- */
+.ob-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:12px 0}
+.ob-tabs-page{margin-top:6px}
+.ob-tab{border:0;background:transparent;padding:9px 11px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px;border-radius:8px 8px 0 0}
+.ob-tab:hover{color:var(--ink);background:#F3F6F4}
+.ob-tab.on{color:var(--accent-d);border-bottom-color:var(--accent)}
+.ob-tab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ob-sub-tabs{margin:0 0 8px;border-bottom:0}
+.ob-pane{min-width:0}
+.ob-bar.sm{height:6px;margin:2px 0}
+.ob-kc.late{background:#FFF8F7;border-color:#F2B8B0}
+.kc-warn{font-size:.78rem;font-weight:700;color:#9B1C12;background:#FDECEA;padding:3px 8px;border-radius:6px}
+.ob-mini{margin-bottom:12px}
+.ob-days{display:flex;flex-direction:column;gap:6px}
+.ob-day{border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+.ob-day summary{display:grid;grid-template-columns:70px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:9px 14px;cursor:pointer;list-style:none}
+.ob-day summary::-webkit-details-marker{display:none}
+.ob-day.done{background:#F3FBF6;border-color:#BFE6CC}
+.ob-day.lock{background:#F7F8F7;color:var(--muted)}
+.ob-day.part{border-color:var(--accent)}
+.ob-dt{display:flex;gap:8px;padding:6px 14px 6px 84px;border-top:1px dashed var(--line);font-size:.88rem}
+.ob-dt i{font-style:normal;color:var(--muted);width:14px}
+.ob-dt.done i{color:var(--ok)}
+.ob-naz{margin-bottom:14px}
+.ob-naz-test{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}
+.ob-zapis{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.ob-rec{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ob-mez{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:10px}
+.ob-mz{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 12px;border-top:1px solid var(--line);background:#fff}
+.ob-mz:first-child{border-top:0}
+.ob-mz-t{min-width:0;flex:1}
+.ob-score{display:flex;gap:4px}
+.ob-sc{width:34px;height:34px;border-radius:8px;border:1px solid var(--line);background:#fff;font:inherit;font-weight:700;cursor:pointer}
+.ob-sc:disabled{cursor:default;opacity:.7}
+.ob-sc.on{color:#fff;border-color:transparent}
+.ob-sc.s0.on{background:#C0392B}.ob-sc.s1.on{background:#E3A12F}.ob-sc.s2.on{background:#4F7FD9}.ob-sc.s3.on{background:#1F9D55}
+.badge.s0{background:#FDECEA;color:#9B1C12}.badge.s1{background:#FFF3DC;color:#8A5A00}.badge.s2{background:#E4EEFC;color:#1D4C9B}.badge.s3{background:#DDF3E5;color:#14683A}
+.ob-ai{background:#F6F8FF;border:1px solid #D6E0F7;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.ob-ai-l{display:flex;flex-direction:column;gap:6px}
+.ob-ai-r{display:flex;gap:10px;align-items:flex-start}
+.ob-prot summary{cursor:pointer;font-weight:600}
+.ob-prot pre,.ob-share{white-space:pre-wrap;font:inherit;background:#F6F8F7;border-radius:10px;padding:10px 12px;margin-top:6px;overflow-wrap:anywhere}
+.ob-call{margin-top:10px}
+.ob-pass{font-size:1.5rem;letter-spacing:.2em}
+.ob-baza-bar{align-items:flex-end;flex-wrap:wrap;gap:8px}
+.ob-checks{display:flex;flex-direction:column;gap:4px;max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.ob-vaz{display:flex;flex-direction:column;gap:8px}
+.ob-vaz-r{display:flex;gap:8px;align-items:flex-start}
+.ob-vaz-in{display:flex;flex-direction:column;gap:6px;flex:1;min-width:0}
+.ob-vaz-ac{display:flex;gap:4px}
+.ob-faq{display:flex;flex-direction:column;gap:8px}
+.ob-faq-r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:8px;align-items:start}
+.modal.wide{max-width:780px;width:calc(100vw - 24px)}
+@media (max-width:700px){.ob-day summary{grid-template-columns:56px minmax(0,1fr)}.ob-day summary>span:nth-child(n+3){grid-column:2}.ob-dt{padding-left:30px}.ob-faq-r{grid-template-columns:1fr}.ob-mz{flex-direction:column;align-items:flex-start}}

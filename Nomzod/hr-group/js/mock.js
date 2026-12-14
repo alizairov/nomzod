@@ -197,7 +197,7 @@
     });
     st.seq.task = TK.length;
     st.log.push({ vaqt: isoT(0), login: 'ali', action: 'login', tafsilot: '' }, { vaqt: isoT(1), login: 'hr', action: 'candidates.move', tafsilot: 'N-0004: Saralash -> Telefon suhbat' }, { vaqt: isoT(2), login: 'rekruter', action: 'candidates.save', tafsilot: 'N-0020 (yangi)' });
-    st.ob = obBuild(T);
+    st.ob = obBuild2(obBuild(T), T); obDemoPlans(st.ob, T);
     st.ly = lyBuild(T);
     st.org = null;   // Tashkiliy tuzilma: demo xodimlar va onboarding shablonlari tayyor bo'lgach (orgBuild) quriladi
     st.huquq = initHuquq();
@@ -525,6 +525,8 @@
     'tasks.list': 'task.view', 'tasks.save': 'task.edit', 'tasks.move': 'task.edit', 'tasks.delete': 'task.edit',
     'users.list': 'sys.settings', 'users.add': 'sys.settings', 'users.resetPassword': 'sys.settings', 'users.update': 'sys.settings', 'journal.list': 'sys.journal',
     'huquq.get': 'sys.huquq', 'huquq.save': 'sys.huquq', 'huquq.reset': 'sys.huquq', 'huquq.addProfile': 'sys.huquq', 'huquq.renameProfile': 'sys.huquq', 'huquq.deleteProfile': 'sys.huquq',
+    obMove: 'ob.edit', obSetPassword: 'ob.edit', obNazOpen: 'ob.edit', obNazGrade: 'ob.edit', obTexnikOpen: 'ob.edit', obNote: ['ob.edit', 'ob.izoh'], obAudioUpload: ['ob.edit', 'ob.izoh'], obAiAnalyze: ['ob.edit', 'ob.izoh'],
+    obKontSave: 'ob.baza', obKontDelete: 'ob.baza', obKunSave: 'ob.baza', obKunDelete: 'ob.baza', obNazSave: 'ob.baza', obNazDelete: 'ob.baza',
     obCreatePlan: 'ob.edit', obUpdateTask: 'ob.edit', obAddFeedback: 'ob.edit', obSetPlanStatus: 'ob.edit', obRegenerateToken: 'ob.edit', obDeletePlan: 'ob.delete', obSaveTemplate: 'ob.edit', obDeleteTemplate: 'ob.edit', obSaveTemplateTask: 'ob.edit', obDeleteTemplateTask: 'ob.edit', obSaveTest: 'ob.edit', obDeleteTest: 'ob.edit',
     loyihaSave: 'ly.edit', loyihaToggle: 'ly.edit', loyihaDelete: 'ly.edit', loyihaSettings: 'ly.edit',
     orgSaveFilial: 'org.edit', orgDeleteFilial: 'org.edit', orgReorderFilial: 'org.edit', orgFilialCheck: 'org.edit', orgSaveBolim: 'org.edit', orgDeleteBolim: 'org.edit', orgSaveLavozim: 'org.edit', orgDeleteLavozim: 'org.edit', orgMove: 'org.edit', orgMapName: 'org.edit', orgSetFilLimit: 'org.edit',
@@ -555,8 +557,8 @@
     var cnt = {}; S.users.forEach(function (u) { if (u.faol) cnt[u.rol] = (cnt[u.rol] || 0) + 1; });
     return { profiles: profiles().map(function (p) { return { key: p.key, label: p.label, builtin: p.builtin, perms: p.perms.slice(), count: cnt[p.key] || 0 }; }), groups: PG.groups, deps: PG.deps };
   }
-  var WRITE = /^(candidates\.(save|move|addNote|archive|delete)|vacancies\.update|employees\.updateStatus|tasks\.(save|move|delete)|users\.(add|resetPassword|update)|huquq\.(save|reset|addProfile|renameProfile|deleteProfile)|ob(Create|Update|Add|Set|Regenerate|Delete|Save)\w*|loyiha\w+|org(Save|Delete|Reorder|Move|Approve|FilialCheck|MapName|SetFilLimit)\w*)$/;
-  var PUB = { orgPublic: 1, obEmployeeView: 1, obEmployeeDone: 1, obTestStart: 1, obTestSubmit: 1, obEmployeeSurvey: 1 };   // xodim sahifasi: login yo'q, faqat havola tokeni
+  var WRITE = /^(candidates\.(save|move|addNote|archive|delete)|vacancies\.update|employees\.updateStatus|tasks\.(save|move|delete)|users\.(add|resetPassword|update)|huquq\.(save|reset|addProfile|renameProfile|deleteProfile)|ob(Create|Update|Add|Set|Regenerate|Delete|Save|Move|NazOpen|NazGrade|TexnikOpen|KontSave|KontDelete|KunSave|KunDelete|NazSave|NazDelete)\w*|loyiha\w+|org(Save|Delete|Reorder|Move|Approve|FilialCheck|MapName|SetFilLimit)\w*)$/;
+  var PUB = { orgPublic: 1, obEmployeeView: 1, obEmployeeDone: 1, obTestStart: 1, obTestSubmit: 1, obEmployeeSurvey: 1, obLogin: 1, obLogout: 1, obMe: 1, obOrientDone: 1, obTaskTick: 1, obKontSeen: 1, obDayTestStart: 1, obDayTestSubmit: 1, obNazTestStart: 1, obNazTestSubmit: 1 };   // xodim sahifasi: login yo'q, faqat havola tokeni
   var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
   var nowIso = function () { return new Date().toISOString(); };
   var pubU = function (u) { return { login: u.login, ism: u.ism, rol: u.rol, kompaniya: cof(u), faol: u.faol, yaratilgan: u.yaratilgan, oxirgi_kirish: u.oxirgi_kirish }; };
@@ -662,7 +664,7 @@
       if (can(u, ['emp.view', 'stat.emp'])) o.employees = H['employees.list'](u);
       if (can(u, 'stat.enps')) o.enps = enpsView(u);
       if (can(u, 'rahbar')) o.rahbar = H['rahbar.get'](u);
-      if (can(u, 'ob.view')) { var ob = obScoped(cof(u)); o.obTemplates = clone(ob.tpls); o.obTplTasks = clone(ob.tpltasks); o.obPlans = clone(ob.plans); o.obTasks = clone(ob.tasks); o.obTests = clone(ob.tests); o.obFeedback = clone(ob.fb); }
+      if (can(u, 'ob.view')) { var ob = obScoped(cof(u)); o.obTemplates = clone(ob.tpls); o.obTplTasks = clone(ob.tpltasks); var full = can(u, 'ob.edit'); o.obPlans = ob.plans.map(function (x) { return obPlanOut2(x, !full); }); o.obTasks = clone(ob.tasks); o.obTests = clone(ob.tests); o.obFeedback = clone(ob.fb); obScoped2(cof(u), o); o.obKont = clone(o.obKont); o.obKun = clone(o.obKun); o.obNaz = clone(o.obNaz); o.obProg = clone(o.obProg); o.obNat = clone(o.obNat).map(obNatOut); }
       if (can(u, 'ly.view') && !cof(u)) { o.loyiha = clone(S.ly.items); o.loyihaSet = [{ key: 'boshlanish', qiymat: S.ly.boshlanish }]; }
       if (can(u, 'org.view')) o.org = orgAll(u);
       return o;
@@ -940,11 +942,12 @@
     ob.plans.forEach(function (p) { if (p.kompaniya === co) plan[p.id] = true; });
     var tt = ob.tpltasks.filter(function (t) { return tpl[t.shablon_id]; });
     tt.forEach(function (t) { if (t.test_id) test[t.test_id] = true; });
+    (ob.kun || []).concat(ob.naz || []).forEach(function (k) { if (tpl[k.shablon_id]) String(k.test_id || '').split(',').forEach(function (id) { if (id.trim()) test[id.trim()] = true; }); });
     return { tpls: ob.tpls.filter(function (t) { return tpl[t.id]; }), tpltasks: tt, plans: ob.plans.filter(function (p) { return plan[p.id]; }), tasks: ob.tasks.filter(function (t) { return plan[t.reja_id]; }),
       tests: ob.tests.filter(function (t) { return test[t.id]; }), fb: ob.fb.filter(function (f) { return plan[f.reja_id]; }) };
   }
   function obPlanBy(token) {
-    var p = S.ob.plans.filter(function (x) { return x.token === token; })[0];
+    var p = /^obs_/.test(token || '') ? obSess(token) : S.ob.plans.filter(function (x) { return x.token === token; })[0];
     if (!p) fail('BAD_LINK', "Havola noto'g'ri yoki eskirgan. HR xodimidan yangi havola so'rang.");
     if (p.holat === 'Xayrlashildi') fail('REVOKED', 'Bu havola endi faol emas.');
     return p;
@@ -1492,6 +1495,361 @@
       return co ? all[co] : { kompaniyalar: all, filiallar: orgPubFils('').map(function (f) { return { nomi: f.nomi, turi: f.turi, kompaniyalar: f.kompaniyalar }; }) };
     }
   });
+
+
+  /* ---------- Onboarding 2.0 (demo): serverdagi Onboarding 2.0 bo'limining nusxasi ---------- */
+  var OB2_BOS = ['jarayonda', 'kun7', 'kun15', 'kun30', 'qabul', 'rad'];
+  function obBos(p) { if (OB2_BOS.indexOf(p.bosqich) >= 0) return p.bosqich; return p.holat === 'Yakunlandi' ? 'qabul' : (p.holat === 'Xayrlashildi' ? 'rad' : 'jarayonda'); }
+  function obPhoneKey(s) { return String(s || '').replace(/\D/g, '').slice(-9); }
+  function obCal(p) { var d = HRG.dayDiff(p.boshlanish, HRG.today()); return d == null ? 0 : d + 1; }
+  function obJ(s, def) { try { var v = JSON.parse(s); return v == null ? def : v; } catch (e) { return def; } }
+  function obNewPass() { var s = ''; for (var i = 0; i < 6; i++) s += Math.floor(Math.random() * 10); return s; }
+  function obId(prefix, arr, w) { var m = 0; arr.forEach(function (x) { var n = +String(x.id).replace(prefix, ''); if (n > m) m = n; }); return prefix + String(m + 1).padStart(w, '0'); }
+  function obBuild2(ob, T) {
+    var sd = window.HRG_OB2_SEED || { tests: [], kont: [], kun: [], naz: [] }, stamp = new Date().toISOString();
+    sd.tests.forEach(function (t) { if (!obFind(ob.tests, t.id)) ob.tests.push({ id: t.id, nomi: t.nomi, otish_bali: +t.otish_bali, vaqt_daqiqa: +t.vaqt_daqiqa, max_urinish: +t.max_urinish, savollar: JSON.parse(t.savollar) }); });
+    ob.seq.test = Math.max(ob.seq.test, ob.tests.length + 100);
+    ob.kont = sd.kont.map(function (k) { return { id: k.id, kompaniya: k.kompaniya, shablon_id: k.shablon_id, bolim: k.bolim, nomi: k.nomi, qisqa: k.qisqa, matn: k.matn, video_url: k.video_url, havola: k.havola, narx: k.narx, davomiylik: k.davomiylik,
+      faq: JSON.parse(k.faq || '[]'), ochilish_kun: +k.ochilish_kun, tartib: +k.tartib, faol: k.faol === 'ha', yangilangan: stamp, yangilagan: 'seed' }; });
+    ob.kun = sd.kun.map(function (k) { return { id: k.id, shablon_id: k.shablon_id, kun: +k.kun, nomi: k.nomi, tavsif: k.tavsif, vazifalar: JSON.parse(k.vazifalar || '[]'), test_id: k.test_id, tartib: +k.tartib }; });
+    ob.naz = sd.naz.map(function (k) { return { id: k.id, shablon_id: k.shablon_id, kun: +k.kun, nomi: k.nomi, test_id: k.test_id, savol_soni: +k.savol_soni, vaqt_daqiqa: +k.vaqt_daqiqa, otish_foiz: +k.otish_foiz, suhbat_otish_foiz: +k.suhbat_otish_foiz, mezonlar: JSON.parse(k.mezonlar || '[]'), info: k.info }; });
+    ob.prog = []; ob.nat = []; ob.sess = {}; ob.fails = {}; ob.nt = {};
+    ob.plans.forEach(function (p) {
+      var def = { 'Sotuv menejeri': ['Sotuv bo\'limi', 'Chilonzor filiali'], 'Instruktor': ["O'quv bo'limi", 'Avtodrom'], "Arab tili o'qituvchisi": ["O'quv bo'limi", 'Yunusobod filiali'] }[p.lavozim] || ['Ma\'muriyat', 'Bosh ofis'];
+      p.bolim = def[0]; p.filial = def[1]; p.bosqich = obBos(p); p.texnik_ochiq = false; p.oxirgi_kirish = ''; p.parol = '';
+    });
+    return ob;
+  }
+  function obPlanOut2(p, noTok) {
+    var o = clone(p); delete o.parol; o.bosqich = obBos(p); o.parol_bor = !!p.parol; if (noTok) o.token = ''; return o;
+  }
+  function obPlanActive(phone, exceptId) {
+    var k = obPhoneKey(phone); if (!k) return [];
+    return S.ob.plans.filter(function (p) { return p.id !== exceptId && obPhoneKey(p.telefon) === k && ['qabul', 'rad'].indexOf(obBos(p)) < 0 && p.holat !== 'Xayrlashildi'; });
+  }
+  function obSess(token) { var id = S.ob.sess[token]; return id ? obFind(S.ob.plans, id) : null; }
+  function obAuth(token, write) {
+    var p = null;
+    if (/^obs_/.test(token || '')) { p = obSess(token); if (!p) fail('UNAUTH', 'Sessiya tugagan. Qaytadan kiring.'); }
+    else { p = S.ob.plans.filter(function (x) { return x.token === token; })[0]; if (!p) fail('BAD_LINK', "Havola noto'g'ri yoki eskirgan. HR xodimidan yangi havola so'rang."); }
+    if (p.holat === 'Xayrlashildi' || obBos(p) === 'rad') fail('REVOKED', 'Bu havola endi faol emas.');
+    if (write && obBos(p) === 'qabul') fail('READONLY', "Onboarding yakunlangan: faqat ko'rish mumkin.");
+    return p;
+  }
+  function obPm(p) {
+    var pm = { orient: false, tasks: {}, tests: {}, kont: {} };
+    S.ob.prog.forEach(function (r) {
+      if (r.reja_id !== p.id) return;
+      if (r.tur === 'orientation') pm.orient = true; else if (r.tur === 'vazifa') pm.tasks[r.ref] = true; else if (r.tur === 'kuntest') pm.tests[r.ref] = r; else if (r.tur === 'kont') pm.kont[r.ref] = true;
+    });
+    return pm;
+  }
+  function obProgAdd(p, tur, ref, extra) { var r = Object.assign({ id: obId('PG-', S.ob.prog, 5), reja_id: p.id, tur: tur, ref: ref, holat: 'bajarildi', ball: null, sana: HRG.today(), qoshimcha: '' }, extra || {}); S.ob.prog.push(r); return r; }
+  function obDays2(p, pm) {
+    var prev = pm.orient, out = [];
+    S.ob.kun.filter(function (k) { return k.shablon_id === p.shablon_id; }).sort(function (a, b) { return a.kun - b.kun || a.tartib - b.tartib; }).forEach(function (k) {
+      var tasks = k.vazifalar.map(function (v) { return Object.assign({}, v, { done: !!pm.tasks[k.id + ':' + v.id] }); });
+      var test = k.test_id ? obFind(S.ob.tests, k.test_id) : null, all = tasks.every(function (t) { return t.done; }), tdone = !test || !!pm.tests[k.id], done = all && tdone, open = !!prev;
+      out.push({ row: k, tasks: tasks, test: test, prog: pm.tests[k.id] || null, allTasks: all, done: done, open: open }); prev = open && done;
+    });
+    return out;
+  }
+  function obState(p) {
+    var pm = obPm(p), days = obDays2(p, pm), total = 1, done = pm.orient ? 1 : 0, cur = '';
+    var kunlar = days.map(function (d) {
+      var k = d.row, st = !d.open ? 'qulf' : (d.done ? 'bajarildi' : 'ochiq');
+      total += d.tasks.length + (d.test ? 1 : 0); done += d.tasks.filter(function (t) { return t.done; }).length + (d.test && d.prog ? 1 : 0);
+      if (!cur && st === 'ochiq') cur = k.id;
+      var o = { id: k.id, kun: k.kun, nomi: k.nomi, holat: st, test_bor: !!d.test };
+      if (st === 'qulf') o.vazifalar = d.tasks.map(function (t) { return { id: t.id, nomi: t.nomi, bajarildi: false }; });
+      else {
+        o.tavsif = k.tavsif; o.vazifalar = d.tasks.map(function (t) { return { id: t.id, nomi: t.nomi, tavsif: t.tavsif, kont_id: t.kont_id, havola: t.havola, bajarildi: t.done }; });
+        if (d.test) o.test = { nomi: d.test.nomi, savol_soni: d.test.savollar.length, ball: d.prog ? d.prog.ball : null, topshirilgan: !!d.prog, urinish: d.prog ? obJ(d.prog.qoshimcha, {}).urinish || 0 : 0, faol: d.allTasks };
+      }
+      return o;
+    });
+    return { orientatsiya: pm.orient, progress: { bajarildi: done, jami: total, foiz: total ? Math.round(done / total * 100) : 0 }, kunlar: kunlar, joriy: cur, korildi: Object.keys(pm.kont) };
+  }
+  function obKontLocked(k, p) { return k.ochilish_kun > 0 && !(obCal(p) >= k.ochilish_kun || p.texnik_ochiq); }
+  function obKontFor(p) { return S.ob.kont.filter(function (k) { return k.faol && k.kompaniya === p.kompaniya && (!k.shablon_id || k.shablon_id === p.shablon_id); }).sort(function (a, b) { return a.tartib - b.tartib; }); }
+  function obKontEmp(k, p) {
+    var lock = obKontLocked(k, p), o = { id: k.id, bolim: k.bolim, nomi: k.nomi, ochilish_kun: k.ochilish_kun, qulf: lock };
+    if (lock) return o;
+    o.qisqa = k.qisqa; o.matn = k.matn; o.video_url = k.video_url; o.havola = k.havola; o.narx = k.narx; o.davomiylik = k.davomiylik; o.faq = clone(k.faq); return o;
+  }
+  function obNazFor(p, kun) { return S.ob.naz.filter(function (r) { return r.shablon_id === p.shablon_id && r.kun === kun; })[0] || null; }
+  function obPool(cfg) {
+    var out = [];
+    String(cfg && cfg.test_id || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (id) { var t = obFind(S.ob.tests, id); if (t) t.savollar.forEach(function (q, i) { out.push(Object.assign({ ref: id + ':' + i }, q)); }); });
+    return out;
+  }
+  function obNatOf(p, kun) { return S.ob.nat.filter(function (n) { return n.reja_id === p.id && n.kun === kun; })[0] || null; }
+  function obNatGet(p, kun, holat) {
+    var n = obNatOf(p, kun); if (n) return n;
+    n = { id: obId('NT-', S.ob.nat, 5), reja_id: p.id, kun: kun, holat: holat || 'yopiq', savollar: [], test_ball: null, test_sana: '', urinish: 0, suhbat: {}, suhbat_foiz: null, xulosa: '', qaror: '', zapis_bor: false, zapis_url: '', protokol: '', ai: null, baholagan: '', baholangan_sana: '' };
+    S.ob.nat.push(n); return n;
+  }
+  function obNatOut(n) { var o = clone(n); o.savol_soni = (n.savollar || []).length; delete o.savollar; delete o.zapis_id; return o; }
+  function obNazEmp(p) {
+    var qabul = obBos(p) === 'qabul', info = S.ob.naz.filter(function (r) { return r.shablon_id === p.shablon_id && r.kun > 0; }).sort(function (a, b) { return a.kun - b.kun; }).map(function (c) {
+      var n = obNatOf(p, c.kun), o = { kun: c.kun, nomi: c.nomi, info: c.info, vaqt_daqiqa: c.vaqt_daqiqa, savol_soni: Math.min(c.savol_soni, obPool(c).length), otish_foiz: c.otish_foiz, suhbat_otish_foiz: c.suhbat_otish_foiz, holat: n ? n.holat : 'yopiq' };
+      if (qabul && n) { o.test_ball = n.test_ball; o.suhbat_foiz = n.suhbat_foiz; o.qaror = n.qaror; }
+      return o;
+    });
+    return { info: info, ochiq: info.filter(function (x) { return x.holat === 'ochiq' && obPool(obNazFor(p, x.kun)).length > 0; }) };
+  }
+  function obAbout(p) {
+    var co = p.kompaniya, org = S.org;
+    var fil = org.fil.filter(function (f) { return f.faol !== false && (f.kompaniyalar || []).indexOf(co) >= 0; }).map(function (f) { return { nomi: f.nomi, manzil: f.manzil || '', turi: f.turi || 'filial' }; });
+    var bols = org.bol.filter(function (b) { return orgHasCo(b, co); }), lavs = org.lav.filter(function (l) { return orgHasCo(l, co) && l.faol; });
+    var myLav = lavs.filter(function (l) { return String(l.nomi).toLowerCase() === String(p.lavozim).toLowerCase(); })[0], myBol = bols.filter(function (b) { return String(b.nomi).toLowerCase() === String(p.bolim).toLowerCase(); })[0] || (myLav && bols.filter(function (b) { return b.id === myLav.bolim_id; })[0]);
+    var head = null; if (myBol && myBol.rahbar_lavozim_id) { var hl = org.lav.filter(function (l) { return l.id === myBol.rahbar_lavozim_id; })[0]; if (hl) head = { lavozim: hl.nomi, ismlar: [] }; }
+    return { filiallar: fil, bolimlar: bols.map(function (b) { return { id: b.id, nomi: b.nomi, ota_id: b.ota_id || '', rahbar_lavozim_id: b.rahbar_lavozim_id || '', yonalish: b.yonalish || '', rang: b.rang || '', tartib: b.tartib || 0 }; }),
+      lavozimlar: lavs.map(function (l) { return { id: l.id, bolim_id: l.bolim_id, nomi: l.nomi, bosh_id: l.bosh_lavozim_id || '', toifa: l.toifa || 'mutaxassis' }; }),
+      mening: { lavozim_id: myLav ? myLav.id : '', bolim_id: myBol ? myBol.id : '', bolim: myBol ? myBol.nomi : p.bolim, filial: p.filial, bolim_rahbari: head } };
+  }
+  function obDayOf(p, kunId) {
+    var pm = obPm(p), d = obDays2(p, pm).filter(function (x) { return x.row.id === kunId; })[0];
+    if (!d) fail('NOT_FOUND', 'Kun topilmadi.'); if (!d.open) fail('LOCKED', 'Bu kun hali ochilmagan.'); return d;
+  }
+  // HR rejasi/yozuvlari uchun kompaniya qirqimi (serverdagi aObAll2_)
+  function obScoped2(co, res) {
+    var ob = S.ob;
+    if (!co) { res.obKont = ob.kont; res.obKun = ob.kun; res.obNaz = ob.naz; res.obProg = ob.prog; res.obNat = ob.nat; return res; }
+    var tpl = {}, plan = {}; ob.tpls.forEach(function (t) { if (t.kompaniya === co) tpl[t.id] = true; }); ob.plans.forEach(function (p) { if (p.kompaniya === co) plan[p.id] = true; });
+    res.obKont = ob.kont.filter(function (k) { return k.kompaniya === co; }); res.obKun = ob.kun.filter(function (k) { return tpl[k.shablon_id]; });
+    res.obNaz = ob.naz.filter(function (k) { return tpl[k.shablon_id] || k.shablon_id === 'kompaniya:' + co; }); res.obProg = ob.prog.filter(function (r) { return plan[r.reja_id]; }); res.obNat = ob.nat.filter(function (r) { return plan[r.reja_id]; });
+    return res;
+  }
+  // Demo ma'lumot: kanbanning har bir ustunida namuna (Sardor — xodim sahifasi demosi: xodim/?t=demo, telefon 90 111 22 33, parol 123456)
+  function obDemoPlans(ob, T) {
+    var tp = ob.tpls.filter(function (t) { return t.id === 'TP-0001'; })[0]; if (!tp) return;
+    var pn = function () { return 'PG-' + String(ob.prog.length + 1).padStart(5, '0'); };
+    function prog(p, tur, ref, extra) { ob.prog.push(Object.assign({ id: pn(), reja_id: p.id, tur: tur, ref: ref, holat: 'bajarildi', ball: null, sana: T, qoshimcha: '' }, extra || {})); }
+    function days(p, upto, partial) {   // 1..upto kun to'liq (vazifalar + test); partial: keyingi kunda nechta vazifa
+      prog(p, 'orientation', '');
+      ob.kun.filter(function (k) { return k.shablon_id === tp.id; }).sort(function (a, b) { return a.kun - b.kun; }).forEach(function (k) {
+        var full = k.kun <= upto, part = k.kun === upto + 1 ? partial : 0;
+        k.vazifalar.forEach(function (v, i) { if (full || i < part) prog(p, 'vazifa', k.id + ':' + v.id); });
+        if (full && k.test_id) prog(p, 'kuntest', k.id, { ball: 70 + (k.kun * 7) % 30, qoshimcha: JSON.stringify({ urinish: 1 + k.kun % 2, oxirgi: 80 }) });
+      });
+      ['KN-0006', 'KN-0007', 'KN-0004'].forEach(function (id) { prog(p, 'kont', id); });
+    }
+    function mk(ism, tel, ago, pass, bos, token) {
+      var r = obCreate(ob, { ism: ism, telefon: tel, kompaniya: 'avto', shablon_id: tp.id, mentor: 'Jasur Aliyev', boshlanish: HRG.addDays(T, -ago) }, 'hr', token);
+      Object.assign(r.plan, { bolim: 'Sotuv bo\'limi', filial: 'Chilonzor filiali', parol: pass, bosqich: bos, texnik_ochiq: false, oxirgi_kirish: '' }); return r.plan;
+    }
+    function nat(p, kun, o) { var n = Object.assign({ id: 'NT-' + String(ob.nat.length + 1).padStart(5, '0'), reja_id: p.id, kun: kun, holat: 'yopiq', savollar: [], test_ball: null, test_sana: '', urinish: 0, suhbat: {}, suhbat_foiz: null, xulosa: '', qaror: '', zapis_bor: false, zapis_url: '', protokol: '', ai: null, baholagan: '', baholangan_sana: '' }, o); ob.nat.push(n); return n; }
+    function mz(kun, v) { var o = {}, c = ob.naz.filter(function (n) { return n.shablon_id === tp.id && n.kun === kun; })[0]; if (c) c.mezonlar.forEach(function (m, i) { o[m.id] = v[i % v.length]; }); return o; }
+    var sardor = ob.plans.filter(function (p) { return p.token === 'demo'; })[0];
+    if (sardor) { sardor.parol = '123456'; sardor.bosqich = 'jarayonda'; days(sardor, 3, 2); }
+    var a = mk('Otabek Rustamov', '+998 90 777 88 99', 10, '777889', 'jarayonda', 'demo-otabek'); days(a, 6, 1);
+    var b = mk('Dilnoza Hasanova', '+998 91 444 55 66', 8, '445566', 'kun7', 'demo-dilnoza'); days(b, 7, 0);
+    nat(b, 7, { holat: 'topshirildi', test_ball: 80, test_sana: HRG.addDays(T, -1) + 'T10:30:00', urinish: 1, savollar: ['TS-0002:0'] });
+    var c = mk('Jamshid Ortiqov', '+998 93 555 66 77', 16, '555667', 'kun15', 'demo-jamshid'); days(c, 14, 3); c.texnik_ochiq = true;
+    nat(c, 7, { holat: 'baholandi', test_ball: 85, test_sana: HRG.addDays(T, -9) + 'T11:00:00', urinish: 1, suhbat: mz(7, [2, 3, 2, 2, 3]), suhbat_foiz: 80, xulosa: "Produktlarni yaxshi biladi, e'tirozlarda biroz ikkilanadi.", qaror: 'otdi', zapis_bor: true, zapis_url: 'https://drive.google.com/file/d/demo/view', baholagan: 'hr', baholangan_sana: HRG.addDays(T, -9) + 'T12:00:00',
+      protokol: 'HR: Salom, Jamshid. B toifa kursi haqida gapirib bering.\nJamshid: B toifa 2 oy 20 kun, 7 400 000 so\'m, 20 ta vojdeniya.\nHR: «Qimmat» desa nima deysiz?\nJamshid: Ichki imtihondan o\'ta olmasa, bepul qo\'shimcha vojdeniya borligini aytaman.' });
+    nat(c, 15, { holat: 'ochiq' });
+    var d = mk('Nilufar Saidova', '+998 97 666 77 88', 31, '666778', 'kun30', 'demo-nilufar'); days(d, 28, 1); d.texnik_ochiq = true;
+    nat(d, 7, { holat: 'baholandi', test_ball: 90, urinish: 1, suhbat: mz(7, [3, 3, 2, 3, 3]), suhbat_foiz: 93.3, xulosa: "A'lo.", qaror: 'otdi', baholagan: 'hr', baholangan_sana: HRG.addDays(T, -24) + 'T12:00:00' });
+    nat(d, 15, { holat: 'baholandi', test_ball: 73, urinish: 1, suhbat: mz(15, [2, 2, 1, 2, 2, 2, 2]), suhbat_foiz: 66.7, xulosa: "Bitrix minimumi bo'yicha qo'shimcha mashq kerak.", qaror: 'imkoniyat', baholagan: 'hr', baholangan_sana: HRG.addDays(T, -16) + 'T12:00:00' });
+    nat(d, 30, { holat: 'topshirildi', test_ball: 78, test_sana: HRG.addDays(T, -1) + 'T15:20:00', urinish: 1, savollar: ['TS-0001:0'], zapis_bor: true, zapis_url: 'https://drive.google.com/file/d/demo/view' });
+    ob.fb.push({ id: 'OF-0100', reja_id: c.id, turi: 'izoh', muallif: 'HR mutaxassisi', sana: HRG.addDays(T, -3), ball: 0, matn: "Texnik bo'limni oldindan ochdik: Bitrix24 bo'yicha tez o'rganyapti." },
+      { id: 'OF-0101', reja_id: c.id, turi: 'qongiroq', muallif: 'HR mutaxassisi', sana: HRG.addDays(T, -2) + 'T14:00:00', ball: 0, matn: JSON.stringify({ zapis_id: 'demo', url: 'https://drive.google.com/file/d/demo/view', nomi: 'qongiroq-1.webm',
+        ai: { protokol: 'Mijoz: B toifa necha pul?\nJamshid: 7 400 000 so\'m, 2 oy 20 kun.\nMijoz: Qimmat ekan.\nJamshid: Ichki imtihondan o\'ta olmasangiz, bepul qo\'shimcha vojdeniya beramiz.', baholar: [{ mezon_id: 'm1', ball: 3, izoh: 'Salomlashdi va tanishtirdi.' }, { mezon_id: 'm2', ball: 1, izoh: "Ehtiyojni aniqlamadi (yosh, filial so'ralmadi)." }, { mezon_id: 'm3', ball: 3, izoh: "Narx va shartlar to'g'ri." }, { mezon_id: 'm4', ball: 2, izoh: "E'tirozga javob berdi." }], xulosa: "Produkt bo'yicha yaxshi, lekin ehtiyojni aniqlash va filialga taklif yetishmaydi.", tavsiya: "Ehtiyojni aniqlash savollarini mashq qiling.", model: 'demo', sana: HRG.addDays(T, -2) } }) });
+    ob.fb.push({ id: 'OF-0102', reja_id: a.id, turi: 'izoh', muallif: 'Mentor', sana: HRG.addDays(T, -1), ball: 0, matn: "Nazoratga ko'chirish vaqti keldi." });
+    ob.seq.fb = Math.max(ob.seq.fb, 200);
+    ob.plans.forEach(function (p) { p.bosqich = obBos(p); });
+  }
+  function obStartKey(p, kun) { return p.id + '_' + kun; }
+  function obWithPlan(u, p, scoped) {
+    var pl = obFind(S.ob.plans, p.reja_id || p.id); if (!pl) fail('NOT_FOUND', 'Onboarding rejasi topilmadi.');
+    if (scoped && cof(u) && pl.kompaniya !== cof(u)) fail('FORBIDDEN', 'Bu reja boshqa kompaniyaga tegishli.');
+    return pl;
+  }
+  function obMezClean(arr) {
+    var seen = {}, n = 0; return (Array.isArray(arr) ? arr : []).map(function (m) {
+      var mezon = String(m && m.mezon || '').trim(); if (!mezon) return null;
+      var id = String(m.id || '').trim(); if (!/^m\d+$/.test(id) || seen[id]) { do { id = 'm' + (++n); } while (seen[id]); } seen[id] = true;
+      return { id: id, mezon: mezon.slice(0, 200), savollar: String(m.savollar || '').trim().slice(0, 500) };
+    }).filter(Boolean);
+  }
+  Object.assign(H, {
+    /* ----- xodim kabineti ----- */
+    obLogin: function (u, p) {
+      var key = obPhoneKey(p.telefon), pass = String(p.parol || ''); if (key.length < 9 || !pass) fail('BAD_REQUEST', 'Telefon raqami va parolni kiriting.');
+      var f = S.ob.fails[key] || 0; if (f >= 5) fail('RATE_LIMIT', "Juda ko'p urinish. 15 daqiqadan keyin qayta urinib ko'ring.");
+      var pl = S.ob.plans.filter(function (x) { return obPhoneKey(x.telefon) === key && x.parol; }).sort(function (a, b) { return a.id < b.id ? 1 : -1; })[0];
+      if (!pl || pl.parol !== pass) { S.ob.fails[key] = f + 1; fail('BAD_LOGIN', "Telefon raqami yoki parol noto'g'ri."); }
+      S.ob.fails[key] = 0; pl.oxirgi_kirish = nowIso();
+      var tok = 'obs_'; for (var i = 0; i < 40; i++) tok += 'abcdef0123456789'[Math.floor(Math.random() * 16)]; S.ob.sess[tok] = pl.id;
+      return { token: tok, plan: { ism: pl.ism, kompaniya: pl.kompaniya, lavozim: pl.lavozim } };
+    },
+    obLogout: function (u, p) { delete S.ob.sess[p.token]; return true; },
+    obMe: function (u, p) {
+      var pl = obAuth(p.token, false), hasDays = S.ob.kun.some(function (k) { return k.shablon_id === pl.shablon_id; }), tp = obFind(S.ob.tpls, pl.shablon_id);
+      var o = { today: HRG.today(), kun: obCal(pl), eski_rejim: !hasDays && S.ob.tasks.some(function (t) { return t.reja_id === pl.id; }),
+        plan: { ism: pl.ism, kompaniya: pl.kompaniya, lavozim: pl.lavozim, bolim: pl.bolim, filial: pl.filial, mentor: pl.mentor, boshlanish: pl.boshlanish, sinov_kun: tp ? tp.sinov_kun : 30, holat: pl.holat, bosqich: obBos(pl), yozish: obBos(pl) !== 'qabul', texnik_ochiq: !!pl.texnik_ochiq },
+        kontent: obKontFor(pl).map(function (k) { return obKontEmp(k, pl); }), nazorat: obNazEmp(pl), about: obAbout(pl) };
+      return Object.assign(o, obState(pl));
+    },
+    obOrientDone: function (u, p) { var pl = obAuth(p.token, true); if (!obPm(pl).orient) obProgAdd(pl, 'orientation', ''); return obState(pl); },
+    obTaskTick: function (u, p) {
+      var pl = obAuth(p.token, true), d = obDayOf(pl, String(p.kunId || '')), v = d.tasks.filter(function (t) { return t.id === p.vazifaId; })[0]; if (!v) fail('NOT_FOUND', 'Vazifa topilmadi.');
+      var ref = d.row.id + ':' + v.id, at = S.ob.prog.filter(function (r) { return r.reja_id === pl.id && r.tur === 'vazifa' && r.ref === ref; })[0];
+      if (p.done && !at) obProgAdd(pl, 'vazifa', ref); else if (!p.done && at) S.ob.prog.splice(S.ob.prog.indexOf(at), 1);
+      return obState(pl);
+    },
+    obKontSeen: function (u, p) {
+      var pl = obAuth(p.token, true), k = obKontFor(pl).filter(function (x) { return x.id === p.kontId; })[0]; if (!k) fail('NOT_FOUND', 'Material topilmadi.');
+      if (obKontLocked(k, pl)) fail('LOCKED', 'Bu material hali ochilmagan.');
+      if (!obPm(pl).kont[k.id]) obProgAdd(pl, 'kont', k.id); return { ok: true };
+    },
+    obDayTestStart: function (u, p) {
+      var pl = obAuth(p.token, false), d = obDayOf(pl, String(p.kunId || '')); if (!d.test) fail('BAD_REQUEST', "Bu kunda test yo'q.");
+      if (!d.allTasks) fail('BAD_REQUEST', 'Testni boshlashdan oldin kunning barcha vazifalarini belgilang.');
+      return { test: { nomi: d.test.nomi, savol_soni: d.test.savollar.length }, eng_yaxshi: d.prog ? d.prog.ball : null, savollar: d.test.savollar.map(function (q) { return { q: q.q, options: q.options.slice() }; }) };
+    },
+    obDayTestSubmit: function (u, p) {
+      var pl = obAuth(p.token, true), d = obDayOf(pl, String(p.kunId || '')); if (!d.test) fail('BAD_REQUEST', "Bu kunda test yo'q.");
+      if (!d.allTasks) fail('BAD_REQUEST', 'Testni topshirishdan oldin kunning barcha vazifalarini belgilang.');
+      var ans = Array.isArray(p.answers) ? p.answers : [], right = 0;
+      var det = d.test.savollar.map(function (q, i) { var a = ans[i], pick = a == null || a === '' ? -1 : Math.floor(+a), ok = pick === q.correct; if (ok) right++; return { q: q.q, options: q.options.slice(), correct: q.correct, tanlandi: pick, togri: ok, izoh: q.izoh || '' }; });
+      var ball = Math.round(right / det.length * 100), cur = d.prog, n = 1;
+      if (cur) { n = (obJ(cur.qoshimcha, {}).urinish || 0) + 1; cur.ball = Math.max(ball, cur.ball || 0); cur.sana = HRG.today(); cur.qoshimcha = JSON.stringify({ urinish: n, oxirgi: ball }); }
+      else obProgAdd(pl, 'kuntest', d.row.id, { ball: ball, qoshimcha: JSON.stringify({ urinish: 1, oxirgi: ball }) });
+      return { ball: ball, togri: right, jami: det.length, eng_yaxshi: Math.max(ball, cur && cur.ball || 0), urinish: n, tafsilot: det, state: obState(pl) };
+    },
+    obNazTestStart: function (u, p) {
+      var pl = obAuth(p.token, true), kun = Math.floor(+p.kun), cfg = obNazFor(pl, kun), nat = cfg && obNatOf(pl, kun);
+      if (!cfg) fail('NOT_FOUND', 'Nazorat sozlanmagan.'); if (!nat || nat.holat !== 'ochiq') fail('CLOSED', 'Bu test hozir ochiq emas. HR xodimiga murojaat qiling.');
+      var pool = obPool(cfg); if (!pool.length) fail('BAD_REQUEST', "Test bazasi bo'sh. HR xodimiga murojaat qiling.");
+      var chosen = pool.filter(function (q) { return nat.savollar.indexOf(q.ref) >= 0; });
+      if (!chosen.length) { chosen = pool.slice().sort(function () { return Math.random() - .5; }).slice(0, Math.min(cfg.savol_soni || 10, pool.length)); nat.savollar = chosen.map(function (q) { return q.ref; }); }
+      var k = obStartKey(pl, kun), now = Date.now(), lim = (cfg.vaqt_daqiqa || 15) * 60000, st = S.ob.nt[k];
+      if (!st || now - st > lim + 60000) { st = now; S.ob.nt[k] = st; }
+      return { test: { nomi: cfg.nomi, vaqt_daqiqa: cfg.vaqt_daqiqa || 15, savol_soni: chosen.length }, qolgan_sek: Math.max(1, Math.round((st + lim - now) / 1000)), savollar: chosen.map(function (q) { return { q: q.q, options: q.options.slice() }; }) };
+    },
+    obNazTestSubmit: function (u, p) {
+      var pl = obAuth(p.token, true), kun = Math.floor(+p.kun), cfg = obNazFor(pl, kun), nat = cfg && obNatOf(pl, kun);
+      if (!cfg) fail('NOT_FOUND', 'Nazorat sozlanmagan.'); if (!nat || nat.holat !== 'ochiq') fail('CLOSED', 'Bu test hozir ochiq emas. HR xodimiga murojaat qiling.');
+      var k = obStartKey(pl, kun), st = S.ob.nt[k]; if (!st) fail('BAD_REQUEST', 'Test boshlanmagan yoki vaqti tugagan. Testni qaytadan boshlang.');
+      var pool = obPool(cfg), qs = nat.savollar.map(function (r) { return pool.filter(function (q) { return q.ref === r; })[0]; }).filter(Boolean); if (!qs.length) fail('BAD_REQUEST', 'Test boshlanmagan. Testni qaytadan boshlang.');
+      var late = Date.now() - st > (cfg.vaqt_daqiqa || 15) * 60000 + 60000, ans = Array.isArray(p.answers) ? p.answers : [], right = 0;
+      if (!late) qs.forEach(function (q, i) { if (ans[i] != null && ans[i] !== '' && Math.floor(+ans[i]) === q.correct) right++; });
+      nat.test_ball = late ? 0 : Math.round(right / qs.length * 100); nat.test_sana = nowIso(); nat.urinish++; nat.holat = 'topshirildi'; delete S.ob.nt[k];
+      return { topshirildi: true, kech: late };
+    },
+    /* ----- HR: kanban, nazorat, izohlar ----- */
+    obMove: function (u, p) {
+      var pl = obWithPlan(u, p), b = String(p.bosqich || ''); if (OB2_BOS.indexOf(b) < 0) fail('BAD_REQUEST', "Bosqich noto'g'ri.");
+      pl.bosqich = b; if (b === 'qabul') pl.holat = 'Yakunlandi'; else if (b === 'rad') pl.holat = 'Xayrlashildi'; else if (pl.holat === 'Yakunlandi' || pl.holat === 'Xayrlashildi') pl.holat = 'Jarayonda';
+      var res = { plan: obPlanOut2(pl) }, kun = { kun7: 7, kun15: 15, kun30: 30 }[b];
+      if (kun) { var n = obNatGet(pl, kun, 'ochiq'); if (n.holat === 'yopiq') n.holat = 'ochiq'; res.nat = obNatOut(n); }
+      logA(u, 'obMove', pl.id + ' -> ' + b); return res;
+    },
+    obSetPassword: function (u, p) { var pl = obWithPlan(u, p); pl.parol = obNewPass(); S.ob.fails[obPhoneKey(pl.telefon)] = 0; logA(u, 'obSetPassword', pl.id); return { plan: obPlanOut2(pl), parol: pl.parol }; },
+    obNazOpen: function (u, p) {
+      var pl = obWithPlan(u, p), kun = Math.floor(+p.kun); if (!(kun >= 1 && kun <= 365)) fail('BAD_REQUEST', "Kun noto'g'ri.");
+      var n = obNatGet(pl, kun, 'ochiq'); n.holat = 'ochiq'; n.urinish = 0; n.savollar = []; n.test_ball = null; n.test_sana = ''; delete S.ob.nt[obStartKey(pl, kun)]; return obNatOut(n);
+    },
+    obNazGrade: function (u, p) {
+      var pl = obWithPlan(u, p), kun = Math.floor(+p.kun), cfg = obNazFor(pl, kun); if (!cfg || kun < 1) fail('BAD_REQUEST', "Bu kun uchun nazorat sozlanmagan (Onboarding bazasi > Nazorat).");
+      var inp = p.suhbat && typeof p.suhbat === 'object' ? p.suhbat : {}, su = {}, sum = 0, any = false;
+      cfg.mezonlar.forEach(function (m) { var v = inp[m.id]; if (v === undefined || v === null || v === '') return; v = Math.floor(+v); if (!(v >= 0 && v <= 3)) fail('BAD_REQUEST', "Ball 0 dan 3 gacha bo'lishi kerak."); su[m.id] = v; sum += v; any = true; });
+      var qaror = String(p.qaror || ''); if (qaror && ['otdi', 'otmadi', 'imkoniyat'].indexOf(qaror) < 0) fail('BAD_REQUEST', "Qaror noto'g'ri.");
+      var n = obNatGet(pl, kun, 'yopiq'); n.suhbat = any ? su : {}; n.suhbat_foiz = any && cfg.mezonlar.length ? Math.round(sum / (3 * cfg.mezonlar.length) * 1000) / 10 : null;
+      n.xulosa = String(p.xulosa || '').trim().slice(0, 3000); n.qaror = qaror; if (qaror && n.holat !== 'ochiq') n.holat = 'baholandi'; n.baholagan = u.login; n.baholangan_sana = nowIso();
+      logA(u, 'obNazGrade', pl.id + ' kun' + kun); return obNatOut(n);
+    },
+    obTexnikOpen: function (u, p) { var pl = obWithPlan(u, p); pl.texnik_ochiq = !!p.ochiq; return obPlanOut2(pl); },
+    obNote: function (u, p) {
+      var pl = obWithPlan(u, p, true), matn = String(p.matn || '').trim().slice(0, 2000); if (!matn) fail('BAD_REQUEST', 'Izoh matnini yozing.');
+      var f = { id: 'OF-' + String(++S.ob.seq.fb).padStart(4, '0'), reja_id: pl.id, turi: 'izoh', muallif: u.ism || u.login, sana: nowIso(), ball: 0, matn: matn }; S.ob.fb.push(f); return clone(f);
+    },
+    obAudioUpload: function (u, p) {
+      var pl = obWithPlan(u, p, true), turi = String(p.turi || ''), kun = Math.floor(+p.kun);
+      if (turi !== 'suhbat' && turi !== 'qongiroq') fail('BAD_REQUEST', "Zapis turi noto'g'ri.");
+      if (turi === 'suhbat') { if (!can(u, 'ob.edit') || cof(u)) fail('FORBIDDEN', "Suhbat zapisini yuklash uchun ruxsatingiz yo'q."); if (kun < 1) fail('BAD_REQUEST', 'Nazorat kunini tanlang.'); }
+      if (String(p.b64 || '').length < 100) fail('BAD_REQUEST', "Audio bo'sh.");
+      if (turi === 'suhbat') { var n = obNatGet(pl, kun, 'yopiq'); n.zapis_bor = true; n.zapis_url = 'https://drive.google.com/file/d/demo/view'; n.zapis_id = 'demo'; return { nat: obNatOut(n) }; }
+      var f = { id: 'OF-' + String(++S.ob.seq.fb).padStart(4, '0'), reja_id: pl.id, turi: 'qongiroq', muallif: u.ism || u.login, sana: nowIso(), ball: 0, matn: JSON.stringify({ zapis_id: 'demo', url: 'https://drive.google.com/file/d/demo/view', nomi: String(p.nomi || 'zapis').slice(0, 120), ai: null }) };
+      S.ob.fb.push(f); return { fb: clone(f) };
+    },
+    obAiAnalyze: function (u, p) {
+      var pl = obWithPlan(u, p, true), mezonlar, fb = null, nat = null;
+      if (p.fb_id) { fb = obFind(S.ob.fb, p.fb_id); if (!fb || fb.reja_id !== pl.id || fb.turi !== 'qongiroq') fail('NOT_FOUND', 'Qo\'ng\'iroq topilmadi.'); mezonlar = (S.ob.naz.filter(function (n) { return n.kun === 0 && n.shablon_id === 'kompaniya:' + pl.kompaniya; })[0] || { mezonlar: [] }).mezonlar; }
+      else { var kun = Math.floor(+p.kun); nat = obNatOf(pl, kun); if (!nat || !nat.zapis_bor) fail('BAD_REQUEST', 'Avval suhbat zapisini yuklang.'); mezonlar = (obNazFor(pl, kun) || { mezonlar: [] }).mezonlar; }
+      var sc = [3, 2, 3, 1, 2, 3, 2, 3], res = { protokol: 'HR: Assalomu alaykum. B toifa bo\'yicha savolingiz bormi?\nXodim: Ha, narxi qancha?\nHR: 7 400 000 so\'m, 2 oy 20 kun.', baholar: mezonlar.map(function (m, i) { return { mezon_id: m.id, ball: sc[i % sc.length], izoh: 'Demo: AI shu mezon bo\'yicha qisqa izoh yozadi.' }; }),
+        xulosa: "Demo natija: umumiy yaxshi, ehtiyojni aniqlash va yakunlashda mashq kerak.", tavsiya: nat ? 'otdi' : 'Savollar berishni mashq qiling.', model: 'demo', sana: HRG.today() };
+      if (nat) { nat.protokol = res.protokol; nat.ai = res; return { nat: obNatOut(nat) }; }
+      var meta = obJ(fb.matn, {}); meta.ai = res; fb.matn = JSON.stringify(meta); return { fb: clone(fb) };
+    },
+    /* ----- Onboarding bazasi ----- */
+    obKontSave: function (u, p) {
+      var it = p.item || {}, nomi = String(it.nomi || '').trim(); if (nomi.length < 2) fail('BAD_REQUEST', 'Nomini kiriting.');
+      if (['orientation', 'kompaniya', 'produkt', 'skript', 'texnik'].indexOf(it.bolim) < 0) fail('BAD_REQUEST', "Bo'limni tanlang."); if (['savod', 'avto'].indexOf(it.kompaniya) < 0) fail('BAD_REQUEST', 'Kompaniyani tanlang.');
+      var f = { kompaniya: it.kompaniya, shablon_id: String(it.shablon_id || ''), bolim: it.bolim, nomi: nomi.slice(0, 160), qisqa: String(it.qisqa || '').trim().slice(0, 300), matn: String(it.matn || '').trim().slice(0, 20000), video_url: String(it.video_url || '').trim(), havola: String(it.havola || '').trim(),
+        narx: String(it.narx || '').trim().slice(0, 120), davomiylik: String(it.davomiylik || '').trim().slice(0, 120), faq: (Array.isArray(it.faq) ? it.faq : []).map(function (x) { return { q: String(x.q || '').trim(), a: String(x.a || '').trim() }; }).filter(function (x) { return x.q || x.a; }),
+        ochilish_kun: Math.max(0, Math.floor(+it.ochilish_kun || 0)), tartib: Math.floor(+it.tartib || 1), faol: it.faol !== false, yangilangan: nowIso(), yangilagan: u.login }, r;
+      if (it.id) { r = obFind(S.ob.kont, it.id); if (!r) fail('NOT_FOUND', 'Kontent topilmadi.'); Object.assign(r, f); } else { r = Object.assign({ id: obId('KN-', S.ob.kont, 4) }, f); S.ob.kont.push(r); }
+      return clone(r);
+    },
+    obKontDelete: function (u, p) { var r = obFind(S.ob.kont, p.id); if (!r) fail('NOT_FOUND', 'Kontent topilmadi.'); S.ob.kont = S.ob.kont.filter(function (x) { return x !== r; }); return true; },
+    obKunSave: function (u, p) {
+      var it = p.item || {}, tp = obFind(S.ob.tpls, it.shablon_id); if (!tp) fail('BAD_REQUEST', 'Shablonni tanlang.'); var kun = Math.floor(+it.kun); if (!(kun >= 1 && kun <= 365)) fail('BAD_REQUEST', "Kun raqami 1 dan 365 gacha bo'lsin.");
+      var nomi = String(it.nomi || '').trim(); if (!nomi) fail('BAD_REQUEST', 'Kun nomini kiriting.'); var n = 0, seen = {};
+      var vaz = (Array.isArray(it.vazifalar) ? it.vazifalar : []).map(function (v) { var nm = String(v.nomi || '').trim(); if (!nm) return null; var id = String(v.id || ''); if (!/^v\d+$/.test(id) || seen[id]) { do { id = 'v' + (++n); } while (seen[id]); } seen[id] = true; return { id: id, nomi: nm.slice(0, 200), tavsif: String(v.tavsif || '').trim().slice(0, 500), kont_id: String(v.kont_id || ''), havola: String(v.havola || '').trim() }; }).filter(Boolean);
+      if (S.ob.kun.some(function (k) { return k.shablon_id === tp.id && k.kun === kun && k.id !== it.id; })) fail('BAD_REQUEST', 'Bu kun allaqachon bor.');
+      var f = { shablon_id: tp.id, kun: kun, nomi: nomi.slice(0, 160), tavsif: String(it.tavsif || '').trim().slice(0, 1000), vazifalar: vaz, test_id: String(it.test_id || ''), tartib: kun }, r;
+      if (f.test_id && !obFind(S.ob.tests, f.test_id)) fail('BAD_REQUEST', 'Test topilmadi.');
+      if (it.id) { r = obFind(S.ob.kun, it.id); if (!r) fail('NOT_FOUND', 'Kun topilmadi.'); Object.assign(r, f); } else { r = Object.assign({ id: obId('KU-', S.ob.kun, 4) }, f); S.ob.kun.push(r); }
+      return clone(r);
+    },
+    obKunDelete: function (u, p) { var r = obFind(S.ob.kun, p.id); if (!r) fail('NOT_FOUND', 'Kun topilmadi.'); S.ob.kun = S.ob.kun.filter(function (x) { return x !== r; }); S.ob.prog = S.ob.prog.filter(function (x) { return !(x.ref === r.id || String(x.ref).indexOf(r.id + ':') === 0); }); return true; },
+    obNazSave: function (u, p) {
+      var it = p.item || {}, sid = String(it.shablon_id || ''), call = /^kompaniya:(savod|avto)$/.test(sid); if (!call && !obFind(S.ob.tpls, sid)) fail('BAD_REQUEST', 'Shablonni tanlang.');
+      var kun = call ? 0 : Math.floor(+it.kun); if (!call && !(kun >= 1 && kun <= 90)) fail('BAD_REQUEST', "Kun noto'g'ri.");
+      var f = { shablon_id: sid, kun: kun, nomi: String(it.nomi || '').trim().slice(0, 160) || (call ? "Qo'ng'iroq chek-listi" : kun + '-kun nazorati'), test_id: String(it.test_id || ''), savol_soni: Math.max(1, Math.floor(+it.savol_soni || 10)), vaqt_daqiqa: Math.max(1, Math.floor(+it.vaqt_daqiqa || 15)),
+        otish_foiz: Math.min(100, Math.max(1, Math.floor(+it.otish_foiz || 75))), suhbat_otish_foiz: Math.min(100, Math.max(1, Math.floor(+it.suhbat_otish_foiz || 75))), mezonlar: obMezClean(it.mezonlar), info: String(it.info || '').trim().slice(0, 2000) }, r;
+      if (S.ob.naz.some(function (k) { return k.shablon_id === sid && k.kun === kun && k.id !== it.id; })) fail('BAD_REQUEST', 'Bu kun uchun nazorat allaqachon bor.');
+      if (it.id) { r = obFind(S.ob.naz, it.id); if (!r) fail('NOT_FOUND', 'Nazorat topilmadi.'); Object.assign(r, f); } else { r = Object.assign({ id: obId('NZ-', S.ob.naz, 4) }, f); S.ob.naz.push(r); }
+      return clone(r);
+    },
+    obNazDelete: function (u, p) { var r = obFind(S.ob.naz, p.id); if (!r) fail('NOT_FOUND', 'Nazorat topilmadi.'); S.ob.naz = S.ob.naz.filter(function (x) { return x !== r; }); return true; }
+  });
+  // Eski amallarni yangi maydonlar bilan boyitish (serverdagi o'zgarishlarning nusxasi)
+  (function () {
+    var oCreate = H.obCreatePlan, oStatus = H.obSetPlanStatus, oDel = H.obDeletePlan, oTest = H.obSaveTest, oTpl = H.obDeleteTest;
+    H.obCreatePlan = function (u, p) {
+      var key = obPhoneKey(p.telefon); if (key.length < 9) fail('BAD_REQUEST', 'Telefon raqamini kiriting (kamida 9 raqam): xodim shu raqam bilan kiradi.');
+      var bolim = String(p.bolim || '').trim(), filial = String(p.filial || '').trim(); if (!bolim) fail('BAD_REQUEST', "Bo'limni kiriting."); if (!filial) fail('BAD_REQUEST', 'Filialni kiriting.');
+      if (obPlanActive(p.telefon, '').length) fail('BAD_REQUEST', "Bu telefon raqami bilan jarayondagi onboarding bor.");
+      var hasDays = S.ob.kun.some(function (k) { return k.shablon_id === p.shablon_id; });
+      if (hasDays && !S.ob.tpltasks.some(function (x) { return x.shablon_id === p.shablon_id; })) S.ob.tpltasks.push({ id: '__tmp', shablon_id: p.shablon_id, bosqich: 0, tartib: 0, nomi: '', tavsif: '', masul: 'HR', kun: 0, yopilish: 'belgi', material_url: '', test_id: '' });
+      var r; try { r = oCreate(u, p); } finally { S.ob.tpltasks = S.ob.tpltasks.filter(function (x) { return x.id !== '__tmp'; }); }
+      var pl = obFind(S.ob.plans, r.plan.id); r.tasks = r.tasks.filter(function (t) { return t.nomi; }); S.ob.tasks = S.ob.tasks.filter(function (t) { return t.nomi || t.reja_id !== pl.id; });
+      Object.assign(pl, { bolim: bolim, filial: filial, bosqich: 'jarayonda', texnik_ochiq: false, oxirgi_kirish: '', parol: obNewPass() });
+      return { plan: obPlanOut2(pl), tasks: r.tasks, parol: pl.parol };
+    };
+    H.obSetPlanStatus = function (u, p) {
+      var r = oStatus(u, p), pl = obFind(S.ob.plans, p.id);
+      if (p.holat === 'Yakunlandi') pl.bosqich = 'qabul'; else if (p.holat === 'Xayrlashildi') pl.bosqich = 'rad'; else if (['qabul', 'rad'].indexOf(obBos(pl)) >= 0) pl.bosqich = 'jarayonda';
+      return obPlanOut2(pl);
+    };
+    H.obRegenerateToken = (function (o) { return function (u, p) { o(u, p); return obPlanOut2(obFind(S.ob.plans, p.id)); }; })(H.obRegenerateToken);
+    H.obDeletePlan = function (u, p) { var r = oDel(u, p); S.ob.prog = S.ob.prog.filter(function (x) { return x.reja_id !== p.id; }); S.ob.nat = S.ob.nat.filter(function (x) { return x.reja_id !== p.id; }); return r; };
+    H.obSaveTest = function (u, p) {
+      var r = oTest(u, p), t = obFind(S.ob.tests, r.id);
+      (Array.isArray(p.savollar) ? p.savollar : []).forEach(function (q, i) { if (t.savollar[i] && q && q.izoh) t.savollar[i].izoh = String(q.izoh).trim().slice(0, 400); else if (t.savollar[i]) delete t.savollar[i].izoh; });
+      return clone(t);
+    };
+    H.obDeleteTest = function (u, p) {
+      var used = function (x) { return String(x.test_id || '').split(',').map(function (s) { return s.trim(); }).indexOf(p.id) >= 0; };
+      if (S.ob.kun.some(used) || S.ob.naz.some(used)) fail('BAD_REQUEST', 'Bu test kunlik reja yoki nazoratda ishlatilmoqda. Avval ularda almashtiring.');
+      return oTpl(u, p);
+    };
+  })();
 
   // Apps Script kechikishini taqlid qiladi (~1.5 s). ?lat=NNN bilan o'zgartiriladi (testlar uchun).
   var latM = /[?&]lat=(\d+)/.exec(location.search), LAT = latM ? +latM[1] : (window.HRG_MOCK_LAT || 1500);
