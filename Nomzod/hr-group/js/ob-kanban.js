@@ -27,7 +27,7 @@
   }
   function card(p) {
     var late = OBX.overdue(p), st = OBX.dayState(p), pct = st.has ? st.pct : OBX.stats(p).pct, cal = OBX.calDay(p);
-    var el = h('article', { class: 'kc ob-kc' + (late ? ' late' : ''), 'aria-label': p.ism },
+    var el = h('article', { class: 'k-card ob-kc' + (late ? ' late' : ''), 'aria-label': p.ism },
       h('div', { class: 'kc-top' }, h('b', { class: 'kc-name', text: p.ism }), HRG.coDot(p.kompaniya)),
       h('div', { class: 'kc-pos', text: p.lavozim }),
       h('div', { class: 'kc-meta muted', text: [p.bolim, p.filial].filter(Boolean).join(' · ') || '—' }),

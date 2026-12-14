@@ -353,6 +353,7 @@
         ov.appendChild(h('div', { class: 'xd-test-top' }, h('h2', { text: 'Natija' }), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Yopish', onclick: function () { ov.close(); route(); } }, '×')));
         var body = h('div', { class: 'xd-test-in' }, h('div', { class: 'xd-card xd-result', role: 'status' }, h('div', { class: 'xd-score ' + (res.ball >= 70 ? 'ok' : 'no'), text: res.ball + '%' }), h('h2', { text: res.togri + ' / ' + res.jami + " to'g'ri" }),
           h('p', { text: 'Eng yaxshi natija: ' + res.eng_yaxshi + '% · urinish: ' + res.urinish }), h('div', { class: 'row-gap', style: { 'justify-content': 'center' } }, HRG.btn('Qayta urinish', '', function () { ov.close(); dayTest(k); }), HRG.btn('Yopish', 'primary', function () { ov.close(); route(); }))));
+        if (!res.tafsilot.length) body.appendChild(h('div', { class: 'xd-card' }, h('p', { text: "Bu test savollari nazorat testida ham uchraydi, shuning uchun to'g'ri javoblar ko'rsatilmaydi. Mavzularni yana bir bor takrorlang." })));
         res.tafsilot.forEach(function (t, i) {
           body.appendChild(h('div', { class: 'xd-card xd-rev ' + (t.togri ? 'ok' : 'no') }, h('p', { class: 'xd-q', text: (i + 1) + '. ' + t.q }), h('div', { class: 'xd-opts' }, t.options.map(function (o, j) {
             var cls = j === t.correct ? ' right' : (j === t.tanlandi ? ' wrong' : ''); return h('div', { class: 'xd-opt rev' + cls }, h('i', { text: j === t.correct ? '✓' : (j === t.tanlandi ? '×' : '') }), h('span', { text: o })); })),

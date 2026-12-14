@@ -2608,6 +2608,10 @@ function aObDayTestStart_(u, req) {
   if (!qs.length) bad_("Testda savollar yo'q.");
   return { test: { nomi: d.test.nomi, savol_soni: qs.length }, eng_yaxshi: d.prog && d.prog.ball !== '' ? num_(d.prog.ball) : null, savollar: qs.map(function (q) { return { q: q.q, options: q.options }; }) };
 }
+function obTestInNaz_(testId) {
+  testId = String(testId || ''); if (!testId) return false;
+  return rows_('obnaz').some(function (r) { return String(r.test_id || '').split(',').map(function (x) { return x.trim(); }).indexOf(testId) >= 0; });
+}
 function aObDayTestSubmit_(u, req) {
   var plan = obAuth_(req, true), d = obDayOf_(plan, req.kunId);
   if (!d.testId) bad_("Bu kunda test yo'q.");
@@ -2618,6 +2622,8 @@ function aObDayTestSubmit_(u, req) {
     if (ok) right++;
     return { q: q.q, options: q.options, correct: q.correct, tanlandi: pick, togri: ok, izoh: q.izoh || '' };
   });
+  // Shu test nazorat (7/15/30) savollar bazasida ham bo'lsa, to'g'ri javoblar va savol bo'yicha natija xodimga OCHILMAYDI (faqat umumiy ball).
+  if (obTestInNaz_(d.testId)) det = [];
   var ball = qs.length ? Math.round(right / qs.length * 100) : 0, rows = rowsW_('obprog'), cur = obProgFind_(rows, plan.id, 'kuntest', d.row.id), n = 1;
   if (cur) {
     var meta = obJson_(cur.qoshimcha, {}); n = num_(meta.urinish) + 1;
