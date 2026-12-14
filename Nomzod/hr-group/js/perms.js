@@ -24,7 +24,9 @@
   { key: 'onboarding', label: 'Onboarding', icon: 'flag', items: [
     { key: 'ob.view', label: "Onboarding — ko'rish", desc: "Yangi xodimlarning moslashuv rejalari va natijalari" },
     { key: 'ob.edit', label: 'Onboarding rejalar/shablonlar/testlarni tahrirlash', desc: "Reja boshlash, topshiriq belgilash, fikr, qaror, shablon va testlar" },
-    { key: 'ob.delete', label: "Onboarding rejasini o'chirish", desc: "Rejani topshiriqlari va fikrlari bilan o'chirish" }] },
+    { key: 'ob.delete', label: "Onboarding rejasini o'chirish", desc: "Rejani topshiriqlari va fikrlari bilan o'chirish" },
+    { key: 'ob.izoh', label: 'Onboarding — kuzatish va izoh yozish', desc: "Izoh, qo'ng'iroq zapisi va AI tahlili (kompaniyaga biriktirilgan hisob ham o'z kompaniyasida)" },
+    { key: 'ob.baza', label: 'Onboarding bazasini tahrirlash', desc: "Kontent (produktlar, skriptlar), kunlik reja, nazorat sozlamalari va qo'ng'iroq chek-listi" }] },
   { key: 'shartnoma', label: 'Shartnoma ishlari', icon: 'clipcheck', items: [
     { key: 'ly.view', label: "Shartnoma ishlari — ko'rish", desc: "Kelishilgan ishlar ro'yxati va bajarilish holati" },
     { key: 'ly.edit', label: 'Belgilash va tahrirlash', desc: "Bajarildi belgisi, ish qo'shish, tahrirlash va o'chirish" }] },
@@ -47,13 +49,13 @@
   var DEPS = {
   'kanban.edit': 'kanban.view', 'kanban.delete': 'kanban.view', 'vak.edit': 'vak.view',
   'task.all': 'task.view', 'task.edit': 'task.view', 'emp.edit': 'emp.view', 'emp.export': 'emp.view',
-  'ob.edit': 'ob.view', 'ob.delete': 'ob.view', 'ly.edit': 'ly.view',
+  'ob.edit': 'ob.view', 'ob.delete': 'ob.view', 'ob.izoh': 'ob.view', 'ob.baza': 'ob.view', 'ly.edit': 'ly.view',
   'org.edit': 'org.view', 'org.doc': 'org.view', 'org.salary': 'org.view'
 };
 // Standart ruxsatlar = huquqlar moduli kiritilishidan oldingi rollar xatti-harakati bilan bir xil
   var DEFAULTS = {
   hr: ['bosh', 'kanban.view', 'kanban.edit', 'kanban.delete', 'vak.view', 'vak.edit', 'task.view', 'task.all', 'task.edit', 'emp.view', 'emp.edit', 'emp.export',
-    'ob.view', 'ob.edit', 'ly.view', 'ly.edit', 'org.view', 'org.edit', 'org.doc', 'org.salary', 'stat.emp', 'stat.rek', 'stat.enps', 'pdf'],
+    'ob.view', 'ob.edit', 'ob.baza', 'ob.izoh', 'ly.view', 'ly.edit', 'org.view', 'org.edit', 'org.doc', 'org.salary', 'stat.emp', 'stat.rek', 'stat.enps', 'pdf'],
   rekruter: ['bosh', 'kanban.view', 'kanban.edit', 'vak.view', 'vak.edit', 'task.view', 'task.edit', 'org.view', 'stat.rek', 'pdf'],
   founder: ['rahbar', 'stat.emp', 'stat.rek', 'stat.enps', 'pdf'],
   ceo: ['rahbar', 'stat.emp', 'stat.rek', 'stat.enps', 'pdf']
