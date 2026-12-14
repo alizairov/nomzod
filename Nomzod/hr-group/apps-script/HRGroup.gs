@@ -3005,18 +3005,45 @@ function setupOnboarding() {
 // Hammasi «⚠️ Tekshiring» — ROP/TL tasdiqlaydi. Demo uchun js/ob2-seed.js ni `node apps-script/make-ob2-seed.js` yaratadi (shu funksiyadan).
 function ob2SeedData_(ctx) {
   ctx = ctx || {};
-  var TPL = ctx.tpl || 'TP-0001', TY = (ctx.test && ctx.test.yoriqnoma) || 'TS-0001', TM = (ctx.test && ctx.test.mahsulot) || 'TS-0002', stamp = ctx.stamp || '';
-  var qn = 0;
-  function Q(q, right, wrong, izoh) {   // to'g'ri javob o'rni savol raqamiga qarab aylanadi
-    var pos = qn++ % (wrong.length + 1), opts = wrong.slice();
+  var TPL = ctx.tpl || 'TP-0001', stamp = ctx.stamp || '';
+  // Metodika (2026-12-14): har kuni 1 ta yangi mavzu; 1-kun faqat tanishuv (narx yo'q); produktlar spiral tartibda
+  // (7-kunda ~50%: B, B-C, C + saralash va «qimmat»; 15-kunda 100%); kunlik test 3–5 savol: yangi mavzu + 1 ta oldingi
+  // kundan takrorlash; 7/14/15/29/30-kunlar — aralash takrorlash. 16–30-kunlar texnik (Bitrix24, Дела, telefoniya).
+  // Faktlar faqat Avto Akbar Notion materiallaridan. ⚠️ ROP/TL tasdiqlaydi.
+  function hpos(s, n) { var x = 7; for (var i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) % 100003; return x % n; }
+  function Q(q, right, wrong, izoh) {   // to'g'ri javob o'rni savol matniga qarab "tasodifiy", lekin barqaror
+    var pos = hpos(q, wrong.length + 1), opts = wrong.slice();
     opts.splice(pos, 0, right);
     var o = { q: q, options: opts, correct: pos };
     if (izoh) o.izoh = izoh;
     return o;
   }
-  function test(id, nomi, pass, mins, qs) { return { id: id, nomi: nomi, otish_bali: String(pass), vaqt_daqiqa: String(mins), max_urinish: '99', savollar: JSON.stringify(qs) }; }
+  function test(id, nomi, pass, mins, qs, maxU) { return { id: id, nomi: nomi, otish_bali: String(pass), vaqt_daqiqa: String(mins), max_urinish: String(maxU || 99), savollar: JSON.stringify(qs) }; }
+
+  // ---------- Takrorlanadigan savollar (bir nechta testda ishlatiladi) ----------
+  var R = {
+    aMoto: Q("Mototsikl haydashni o'rganmoqchi bo'lgan mijozga qaysi kurs mos?", 'A toifa', ['B toifa', 'C toifa', 'Avtomat'], "A toifa — mototsikl."),
+    bNarx: Q("B toifa kursining narxi qancha?", "7 400 000 so'm", ["1 500 000 so'm", "9 400 000 so'm", "3 400 000 so'm"], "B toifa — 7 400 000 so'm."),
+    bMuddat: Q("B toifa kursi qancha davom etadi?", '2 oy 20 kun', ['7–10 kun', '1 yil', '1 oy'], "B toifa — 2 oy 20 kun."),
+    bVoj: Q("B toifada 20 ta vojdeniya qanday taqsimlanadi?", "10 tasi shaharda, 10 tasi avtodromda", ["Hammasi shaharda", "Hammasi avtodromda", "5 tasi shaharda, 15 tasi avtodromda"], "10 tasi shahar ichida (real yo'lda), 10 tasi avtodromda."),
+    filtr: Q("Saralash (filtr) savollari bilan mijozdan nimani aniqlaymiz?", "Toifa, yosh, manzil (filial) va qulay vaqt", ["Faqat ismini", "Oylik daromadini", "Qaysi avtomaktabda o'qiganini"], "Saralash: toifa, yosh, manzil (qaysi filialga kela oladi) va qulay vaqt."),
+    cBirinchi: Q("C toifada mijozga avval qaysi variant taklif qilinadi?", "Vojdeniyali variant (4 400 000 so'm)", ["Vojdeniyasiz variant (3 400 000 so'm)", "Faqat Express kurs", "Avtomat kursi"], "Avval vojdeniyali variant: o'quvchi avtodrom imtihoniga to'liq tayyor bo'ladi."),
+    bcTolov: Q("B-C kursida to'lov qanday?", "50% oldindan, qolgan 50% 1 oy ichida", ["100% oldindan", "Kurs oxirida to'liq", "Har hafta teng bo'lib"], "B-C: 50% oldindan, 50% — 1 oy ichida."),
+    qimmat: Q("B toifada mijoz «qimmat» desa, qaysi imkoniyatni aytasiz?", "Ichki imtihondan o'ta olmasa, bepul qo'shimcha vojdeniya beriladi", ["Narx yarmiga tushadi", "Kurs bepul bo'ladi", "To'lov bir yilga bo'linadi"], "O'ta olguncha avtodromda bepul qo'shimcha vojdeniya — kuchli dalil."),
+    aNarx: Q("A toifa (mototsikl) hozir qancha turadi?", "2 800 000 so'm (20% chegirma bilan)", ["3 500 000 so'm", "7 400 000 so'm", "1 500 000 so'm"], "3 500 000 so'm o'rniga 2 800 000 so'm."),
+    exBesh: Q("Express kurs qachon boshlanadi?", "Kamida 5 o'quvchi yig'ilganda", ["Har kuni", "1 kishi bo'lsa ham", "Faqat oy boshida"], "Express guruhi kamida 5 o'quvchi bilan ochiladi."),
+    exAm1: Q("Express amaliy (avtodrom): 1 soatlik dars qancha turadi?", "250 000 so'm", ["100 000 so'm", "1 500 000 so'm", "400 000 so'm"], "1 soat — 250 000 so'm."),
+    tgQachon: Q("Mijozning Telegram'ini qachon so'raysiz?", "Suhbat oxirida: narx va shartlar aytilgach, xayrlashishdan oldin", ["Suhbatning eng boshida", "Qo'ng'iroq tugagandan keyin, ertasi kuni", "Faqat mijoz o'zi so'rasa"], "Oltin qoida: telefon qo'yilmasdan oldin topiladi."),
+    stad: Q("Kiruvchi qo'ng'iroqqa javob berilmasa, lid qaysi stadiyaga tushadi?", "Не обработан / Propushenniy", ["Sifatli lid", "Muvaffaqiyatli", "Hujjat oldim"], "Propushenniy — darhol qayta qo'ng'iroq qilinadi."),
+    olti: Q("Lid «Bog'lanib bo'lmadi» sababi bilan qachon yopiladi?", "Turli vaqtlarda 6 marta urinib, javob bo'lmasa", ["1-urinishdan keyin", "3 marta urinib bo'lgach", "Hech qachon yopilmaydi"], "1–5-urinishda lid «Bog'lanib bo'lmadi (jarayon)» da turadi, 6-urinishdan keyin yopiladi."),
+    dela: Q("«Просрочены» va «Без дел» bo'limlari qanday holatda bo'lishi kerak?", "Doim 0", ["Kamida 10 ta", "Hafta oxirida 0", "Farqi yo'q"], "Har mijozga keyingi qadam uchun «Дело» qo'yiladi."),
+    dubl: Q("Yangi kartochka ochishdan oldin nima qilinadi?", "Raqam bo'yicha Bitrix24'da qidiriladi", ["Darhol yangi kartochka ochiladi", "TL'dan ruxsat so'raladi", "Mijozdan pasport so'raladi"], "Mijoz bor bo'lsa, mavjud kartochkada ishlanadi (dublikat ochilmaydi)."),
+    dnd: Q("Ish joyidan chiqib ketayotganda telefoniyada nima qilinadi?", "DND yoqiladi (qaytganda o'chiriladi)", ["Kompyuter o'chiriladi", "Hech narsa qilinmaydi", "Qo'ng'iroqlar hamkasbga yo'naltiriladi"], "Aks holda qo'ng'iroqlar javobsiz qoladi.")
+  };
+
   var tests = [
-    test('TS-0101', 'Produktlar savollari bazasi (nazorat 7/15-kun)', 75, 15, [
+    // ---------- Nazorat savollari bazalari ----------
+    test('TS-0101', 'Produktlar savollari bazasi (15-kun nazorati)', 75, 15, [
       Q("B toifa kursi qancha davom etadi?", '2 oy 20 kun', ['1 oy', '2 oy 10 kun', '4 oy']),
       Q("B-C toifa kursining narxi qancha?", "9 400 000 so'm", ["7 400 000 so'm", "4 400 000 so'm", "3 500 000 so'm"]),
       Q("B-C kursida to'lov qanday?", "50% oldindan, 50% 1 oy ichida", ["100% oldindan", "Har oy teng bo'lib", "Kurs oxirida"]),
@@ -3027,53 +3054,204 @@ function ob2SeedData_(ctx) {
       Q("Express kurs necha kun davom etadi?", "7–10 kun", ["1 oy", "2 kun", "3 oy"]),
       Q("Express kurs qachon boshlanadi?", "Kamida 5 o'quvchi yig'ilganda", ["Har kuni", "Kamida 2 o'quvchi bo'lganda", "Faqat shanba kuni"]),
       Q("Express amaliy (avtodrom): 1 soatlik dars narxi qancha?", "250 000 so'm", ["100 000 so'm", "150 000 so'm", "300 000 so'm"]),
+      Q("Imtihoni yaqin, lekin tayyor emas mijozga Express amaliyning qaysi xizmati taklif qilinadi?", "Imtihondan o'tgunicha tayyorlov (1 500 000 so'm)", ["1 aylana (100 000 so'm)", "1 ta imtihon sinovi (150 000 so'm)", "Avtomat kursi"]),
       Q("Avtomat kursida kamida necha soat olinadi?", "2 soat", ["1 soat", "3 soat", "5 soat"]),
       Q("Avtomat: Tesla bilan 1 soat qancha turadi?", "400 000 so'm", ["130 000 so'm", "150 000 so'm", "250 000 so'm"]),
-      Q("Avtomat kursi uchun qaysi hujjat nusxasi kerak?", "Pasport nusxasi (ishonchnoma)", ["Diplom nusxasi", "Tibbiy ma'lumotnoma", "Hech narsa kerak emas"]),
-      Q("«Qimmat» deb e'tiroz qilgan mijozga B toifada qanday imkoniyat aytiladi?", "Ichki imtihondan o'ta olmasa, bepul qo'shimcha vojdeniya", ["Narx 50% arzonlashadi", "Kurs bepul bo'ladi", "To'lov bir yilga cho'ziladi"])
+      Q("Avtomat kursi uchun qaysi hujjat nusxasi kerak?", "Pasport nusxasi (ishonchnoma uchun)", ["Diplom nusxasi", "Tibbiy ma'lumotnoma", "Hech narsa kerak emas"]),
+      Q("«Qimmat» deb e'tiroz qilgan mijozga B toifada qanday imkoniyat aytiladi?", "Ichki imtihondan o'ta olmasa, bepul qo'shimcha vojdeniya", ["Narx 50% arzonlashadi", "Kurs bepul bo'ladi", "To'lov bir yilga cho'ziladi"]),
+      Q("Telegram raqam orqali chiqmasa, keyingi qadam qaysi?", "Mijozning o'zi Telegram qidiruvida sizning username'ingizni topib yozadi", ["Mijozdan voz kechiladi", "Ertasi kuni qayta qo'ng'iroq qilinadi", "Faqat SMS bilan narx yuboriladi"]),
+      Q("Ish telefonida mijoz kontakti qaysi formatda saqlanadi?", "Ism | Toifa | Filial | Sana", ["Faqat telefon raqami", "Filial | Narx", "Ism va familiya"])
     ]),
-    test('TS-0102', "2-kun testi: B va B-C toifa", 70, 10, [
-      Q("B toifa narxi qancha?", "7 400 000 so'm", ["5 000 000 so'm", "9 400 000 so'm", "3 400 000 so'm"], "B toifa kursi: 7 400 000 so'm."),
-      Q("B toifada 20 ta vojdeniya qanday taqsimlanadi?", "10 tasi shaharda, 10 tasi avtodromda", ["Hammasi shaharda", "5 tasi shaharda, 15 tasi avtodromda", "Hammasi avtodromda"], "20 tadan 10 tasi shaharda, 10 tasi avtodromda."),
-      Q("B-C kursi qancha davom etadi?", "5,5–6 oy", ["1 oy", "2 oy 20 kun", "1 yil"], "B-C: 5,5–6 oy."),
-      Q("B-C kursida C toifa vojdeniyalari qayerda o'tadi?", "10 tasi avtodromda", ["Hammasi shaharda", "5 tasi shaharda", "Vojdeniya yo'q"], "B-C: B toifa 5 shahar + 5 avtodrom, C toifa 10 avtodrom."),
-      Q("«Qimmat» desa, Express kurs bonusi qachon aytiladi?", "Faqat mijoz «qimmat» desa", ["Suhbat boshida", "Hech qachon", "Narxdan oldin"], "Bonus (Express kurs bepul) boshida aytilmaydi.")
-    ]),
-    test('TS-0103', "3-kun testi: C va A toifa", 70, 10, [
-      Q("C toifa 10 ta vojdeniya bilan qancha turadi?", "4 400 000 so'm", ["3 400 000 so'm", "2 800 000 so'm", "7 400 000 so'm"], "Kurs + 10 vojdeniya: 4 400 000 so'm."),
-      Q("C toifa kursi qancha davom etadi?", "2 oy 10 kun", ["1 oy", "2 oy 20 kun", "6 oy"], "C toifa: 2 oy 10 kun."),
-      Q("A toifaga qancha chegirma bor?", "20%", ["5%", "50%", "Chegirma yo'q"], "3 500 000 so'm o'rniga 2 800 000 so'm (20% chegirma)."),
-      Q("A toifada 10 ta vojdeniya qayerda o'tadi?", "Avtodromda", ["Shaharda", "Onlayn", "Vojdeniya yo'q"], "A toifa: nazariya onlayn, 10 vojdeniya avtodromda."),
-      Q("Faqat nazariya kerak bo'lgan mototsikl mijoziga nima taklif qilinadi?", "Express kurs — 1 500 000 so'm", ["B-C kursi", "Avtomat kursi", "Hech narsa"], "Nazariyaga alohida: Express kurs 1 500 000 so'm.")
-    ]),
-    test('TS-0104', "4-kun testi: Express va Express amaliy", 70, 10, [
-      Q("Express kurs narxi qancha?", "1 500 000 so'm", ["250 000 so'm", "3 400 000 so'm", "7 400 000 so'm"], "Express kurs: 1 500 000 so'm."),
-      Q("Express kursda bonus nima?", "1 soatlik vojdeniya va sinov darsi bepul", ["Kurs bepul", "50% chegirma", "Bonus yo'q"], "Bonus: 1 vojdeniya (1 soat) va sinov darsi bepul."),
-      Q("Express darslari qancha vaqtdan o'tadi?", "2 soatdan", ["30 daqiqadan", "5 soatdan", "1 soatdan"], "Darslar 2 soatdan, 7–10 kun."),
-      Q("Express amaliy: 1 aylana qancha turadi?", "100 000 so'm", ["250 000 so'm", "150 000 so'm", "300 000 so'm"], "1 aylana — 100 000 so'm."),
-      Q("Express amaliy: 1 ta imtihon sinovi qancha turadi?", "150 000 so'm", ["100 000 so'm", "300 000 so'm", "1 500 000 so'm"], "1 imtihon sinovi — 150 000 so'm."),
-      Q("Express amaliy: 5 darslik paket qancha turadi?", "1 500 000 so'm", ["250 000 so'm", "750 000 so'm", "300 000 so'm"], "5 darslik paket — 1 500 000 so'm.")
-    ]),
-    test('TS-0105', "5-kun testi: Avtomat", 70, 10, [
-      Q("Avtomat: Spark bilan 1 soat qancha turadi?", "130 000 so'm", ["150 000 so'm", "250 000 so'm", "400 000 so'm"], "Spark — 130 000 so'm."),
-      Q("Avtomat: Gentra bilan 1 soat qancha turadi?", "150 000 so'm", ["130 000 so'm", "250 000 so'm", "400 000 so'm"], "Gentra/Cobalt/Tracker/Onix/Kia Sonet — 150 000 so'm."),
-      Q("Avtomat: Malibu bilan 1 soat qancha turadi?", "250 000 so'm", ["150 000 so'm", "130 000 so'm", "400 000 so'm"], "Malibu/BYD Champion — 250 000 so'm."),
-      Q("Avtomat kursida eng kamida necha soat olinadi?", "2 soat", ["1 soat", "4 soat", "10 soat"], "Kamida 2 soat."),
-      Q("Avtomat kursi kimlar uchun?", "Prava borlar uchun", ["Hamma uchun, pravasiz ham", "Faqat yangi boshlovchilar uchun", "Faqat mototsikl egalari uchun"], "Avtomat — prava borlar uchun; shahar ichida yashashi va pasport nusxasi kerak.")
-    ]),
-    test('TS-0106', "6-kun testi: Telegram orqali ishlash", 70, 10, [
-      Q("Mijozning Telegram'i qachon topiladi?", "Suhbat oxirida, telefon qo'yilmasdan", ["Qo'ng'iroqdan keyin", "Mijoz o'zi yozganda", "Ertasi kuni"], "Telegram suhbat oxirida, telefon qo'yilmasdan topiladi."),
-      Q("Telegram'ni qanday topasiz?", "Raqam orqali mijozni qidiraman", ["Mijozdan ismini so'rayman", "Guruhdan qidiraman", "Telegram'da ishlamayman"], "Raqam orqali mijoz qidiriladi."),
-      Q("Telegram orqali mijozga nima yuboriladi?", "SMS havola", ["Narx ro'yxati faylini", "Shartnoma", "Hech narsa"], "Mijozga SMS havola yuboriladi."),
-      Q("«Bog'lanib bo'lmadi» lidlari bilan kim bilan birga ishlaysiz?", "TL yonida", ["Yolg'iz", "Direktor bilan", "Mijoz bilan"], "Cheklangan liniya: bog'lanib bo'lmadi lidlari TL yonida ishlanadi.")
-    ]),
-    test('TS-0107', "Bitrix24 va texnik savollar bazasi (nazorat 30-kun) — ⚠️ HR to'ldiradi", 75, 15, [
-      Q("Bitrix minimumi nimalarni o'z ichiga oladi?", "Lid kartasi, «Bog'lanib bo'lmadi», Дело va izoh", ["Faqat telefon raqami", "Faqat narx ro'yxati", "Faqat hisobot"]),
-      Q("Texnik materiallar bo'limi qaysi kundan ochiladi?", "15-kundan", ["1-kundan", "7-kundan", "30-kundan"]),
-      Q("Quyidagilardan qaysi biri Texnik bo'limga kiradi?", "Telefoniya va DND", ["B toifa narxi", "Avtomat narxlari", "Express bonusi"]),
-      Q("Telegram orqali ishlashda qaysi tartib to'g'ri?", "Raqam orqali mijoz qidiriladi, so'ng SMS havola yuboriladi", ["Mijozdan Telegram'ini so'raymiz va kutamiz", "Telegram'da mijozga narx yozamiz", "Telegram ishlatilmaydi"])
-    ])
+    test('TS-0110', "Produktlar savollari bazasi (7-kun nazorati: B, B-C, C, saralash, «qimmat»)", 75, 15, [
+      Q("B toifa kursining narxi qancha?", "7 400 000 so'm", ["5 000 000 so'm", "9 400 000 so'm", "3 400 000 so'm"]),
+      Q("B toifa kursi qancha davom etadi?", '2 oy 20 kun', ['1 oy', '2 oy 10 kun', '5,5–6 oy']),
+      Q("B toifa darslari qanday jadvalda o'tadi?", 'Haftada 2 marta, 2 soatdan', ['Har kuni 1 soatdan', 'Haftada 1 marta 4 soatdan', 'Faqat dam olish kunlari']),
+      Q("B toifada birinchi oyda nima o'tiladi?", 'Faqat nazariy darslar', ['Faqat vojdeniya', 'Imtihon', "Nazariya va 20 ta vojdeniya"]),
+      Q("B toifa narxiga nimalar kiradi?", "Nazariya, 20 ta vojdeniya, avtodrom to'lovi va benzin", ["Faqat nazariya", "Nazariya va 10 ta vojdeniya", "Faqat vojdeniya"]),
+      Q("B toifada 20 ta vojdeniya qanday taqsimlanadi?", "10 tasi shaharda, 10 tasi avtodromda", ["Hammasi shaharda", "Hammasi avtodromda", "5 tasi shaharda, 15 tasi avtodromda"]),
+      Q("B-C toifa kursining narxi qancha?", "9 400 000 so'm", ["7 400 000 so'm", "4 400 000 so'm", "12 000 000 so'm"]),
+      Q("B-C kursi qancha davom etadi?", '5,5–6 oy', ['2 oy 20 kun', '1 oy', '1 yil']),
+      Q("B-C kursida to'lov qanday?", "50% oldindan, qolgan 50% 1 oy ichida", ["100% oldindan", "Kurs oxirida", "Har oy teng bo'lib"]),
+      Q("C toifa 10 ta vojdeniya bilan qancha turadi?", "4 400 000 so'm", ["3 400 000 so'm", "7 400 000 so'm", "2 800 000 so'm"]),
+      Q("C toifada mijozga avval qaysi variant taklif qilinadi?", "Vojdeniyali variant", ["Vojdeniyasiz variant", "B-C kursi", "Express kurs"]),
+      Q("Saralash savollari bilan mijozdan nimani aniqlaymiz?", "Toifa, yosh, manzil (filial) va qulay vaqt", ["Faqat ismini", "Daromadini", "Oldin qayerda o'qiganini"]),
+      Q("Qaysi lid «sifatli lid» hisoblanadi?", "Qiziqishi bor, yoshi mos va filiallarimizdan biriga kela oladigan mijoz", ["Telefonni ko'tarmaydigan mijoz", "Boshqa viloyatda yashovchi mijoz", "Faqat narxni so'ragan har qanday mijoz"]),
+      Q("Express kurs bepul bonusini B toifa mijoziga qachon aytasiz?", "Faqat mijoz «qimmat» desa", ["Suhbat boshida", "Narxdan oldin", "Hech qachon"])
+    ], 1),
+    test('TS-0107', "Bitrix24 va texnik savollar bazasi (30-kun nazorati)", 75, 20, [
+      Q("Kiruvchi qo'ng'iroqqa javob berilmasa, lid qaysi stadiyaga tushadi?", "Не обработан / Propushenniy", ["Sifatli lid", "Muvaffaqiyatli", "Hujjat oldim"]),
+      Q("«Bog'lanib bo'lmadi (jarayon)» dagi lidga kuniga necha marta qo'ng'iroq qilinadi?", "Kamida 2 marta, oralig'i 2–3 soat", ["1 marta", "Har soatda", "Haftada 1 marta"]),
+      Q("Lid «Bog'lanib bo'lmadi» sababi bilan qachon yopiladi?", "Turli vaqtlarda 6 marta urinib, javob bo'lmasa", ["1-urinishdan keyin", "3 marta urinib bo'lgach", "Hech qachon"]),
+      Q("Qo'ng'iroqdan oldin telefon raqami qaysi formatga keltiriladi?", "+998 91 123 85 69", ["91 123 85 69", "8 91 123 85 69", "Farqi yo'q"]),
+      Q("«Название лида» maydoniga nima yoziladi?", "Mijozning ism-familiyasi va toifasi", ["Faqat telefon raqami", "Operatorning ismi", "Sana"]),
+      Q("Ekspress kursga qiziqqan mijozning sdelkasi qaysi voronkada ochiladi?", "Express voronkasi", ["Asosiy voronka", "Avtomat/Avtodrom voronkasi", "Voronka kerak emas"]),
+      Q("B, A, BC yoki C toifa mijozining sdelkasi qaysi voronkada?", "Asosiy voronka", ["Express voronkasi", "Avtomat/Avtodrom voronkasi", "Lid bo'limida qoladi"]),
+      Q("Asosiy voronkada mijoz filialga kelishga rozi bo'lsa, sdelka qaysi bosqichga o'tadi?", "Filialga keladi", ["Muvaffaqiyatli", "Hujjat oldim", "Noto'g'ri yaratilgan"]),
+      Q("«Просрочены» va «Без дел» qanday bo'lishi kerak?", "Doim 0", ["Kamida 10 ta", "Hafta oxirida 0", "Farqi yo'q"]),
+      Q("Grafik bo'yicha dam olish kuningizga «Дело» qo'yiladimi?", "Yo'q, qo'yilmaydi", ["Ha, albatta", "Faqat muhim mijozga", "TL qo'yadi"]),
+      Q("Yangi lidlarga birinchi qo'ng'iroq qachongacha qilinadi?", "13:00 gacha", ["Kun oxirigacha", "Ertasi kungacha", "Hafta oxirigacha"]),
+      Q("Mijoz yaqini (farzandi) uchun so'rasa, kartochka qanday ochiladi?", "Yaqinining ismi va raqami bilan yangi kartochka (dublikat emas)", ["Mavjud kartochkaga yoziladi", "Kartochka ochilmaydi", "Dublikat sifatida yopiladi"]),
+      Q("Bitta mijozga 2 ta sdelka ochilib qolsa, qaysi biri qoladi?", "Mijozga birinchi ma'lumot bergan menejerning sdelkasi", ["Oxirgi ochilgani", "Ikkalasi ham", "TL tanlagani emas, tasodifiy"]),
+      Q("Kiruvchi qo'ng'iroqda «Отклонить» yoki X tugmasini bosish mumkinmi?", "Yo'q, kiruvchi qo'ng'iroq rad etilmaydi", ["Ha, band bo'lsangiz", "Faqat tushlikda", "Faqat noma'lum raqamda"]),
+      Q("«Qimmat dedi» sababi bilan lidni yopishdan oldin nima qilingan bo'lishi shart?", "«Qimmat» e'tiroziga javob berilgan bo'lishi", ["Hech narsa", "Mijozga SMS yuborilgan bo'lishi", "TL ruxsat bergan bo'lishi"])
+    ], 1)
   ];
+
+  // ---------- Kunlik testlar (o'rganish uchun: to'g'ri javoblar va izoh ko'rsatiladi) ----------
+  var KT = {};
+  function kt(n, nomi, qs) { var id = 'TS-02' + (n < 10 ? '0' : '') + n; KT[n] = id; tests.push(test(id, n + "-kun testi: " + nomi, 50, 10, qs)); }
+  kt(1, 'Tanishuv', [
+    Q("Avto Akbar qanday kompaniya?", "Avtomaktab — haydovchilikka o'qitadi", ["Taksi xizmati", "Avtosalon", "Ehtiyot qismlar do'koni"], "Avto Akbar — avtomaktab: mijozlarni haydovchilik guvohnomasiga tayyorlaydi."),
+    R.aMoto,
+    Q("Pravasi bor, lekin haydashga ishonchi yo'q mijozga qaysi xizmat mos?", "Avtomat (prava borlar uchun)", ["A toifa", "C toifa", "B-C toifa"], "Avtomat — guvohnomasi borlar uchun, shahar ichida haydash."),
+    Q("Quyidagilardan qaysi biri Avto Akbar'ning kuchli tomoni?", "O'zining katta avtodromi bor (2 gektar)", ["Faqat onlayn o'qitadi", "Faqat rus tilida o'qitadi", "Instruktorni tanlab bo'lmaydi"], "Avtodrom imtihon poligoniga o'xshash; darslar o'zbek va rus tillarida; instruktorni (erkak/ayol) tanlash mumkin.")
+  ]);
+  kt(2, 'B toifa: asosiylari', [
+    R.bNarx, R.bMuddat,
+    Q("B toifa darslari qanday jadvalda o'tadi?", 'Haftada 2 marta, 2 soatdan', ['Har kuni 4 soatdan', 'Oyiga 1 marta', 'Faqat yakshanba kuni'], "Haftada 2 marta, har dars 2 soat."),
+    Q("Avtomat kursi kimlar uchun? (kechagi mavzu)", "Pravasi borlar uchun", ["Mototsikl haydovchilar uchun", "Yuk mashinasi uchun", "Faqat yangi boshlovchilar uchun"], "Takrorlash: Avtomat — guvohnomasi bor mijozlar uchun.")
+  ]);
+  kt(3, 'B toifa: narx ichida nima bor', [
+    Q("B toifa narxiga nimalar kiradi?", "Nazariya, 20 ta vojdeniya, avtodrom to'lovi va benzin", ["Faqat nazariya", "Faqat vojdeniya", "Nazariya, lekin benzin alohida"], "Narx ichida: nazariya, 20 ta vojdeniya, avtodrom to'lovi, benzin — mijozga shuni aniq ayting."),
+    R.bVoj,
+    Q("B toifada birinchi oyda nima o'tiladi?", "Faqat nazariy darslar", ["Faqat haydash", "Imtihon", "Hech narsa"], "1-oy — nazariya; 2-oydan nazariya davom etadi va amaliy haydash boshlanadi."),
+    R.bNarx
+  ]);
+  kt(4, "Qo'ng'iroq tuzilishi va saralash", [
+    R.filtr,
+    Q("Saralash savollari qachon beriladi?", "Tanishuvdan keyin", ["Salomlashishdan oldin", "Qo'ng'iroq oxirida, xayrlashgach", "Umuman berilmaydi"], "Avval salomlashib tanishasiz, so'ng saralash savollarini berasiz."),
+    Q("Qaysi lid «sifatli lid» hisoblanadi?", "Qiziqishi bor, yoshi mos va filiallarimizdan biriga kela oladigan mijoz", ["Telefonni ko'tarmagan mijoz", "Boshqa viloyatda yashovchi mijoz", "Noto'g'ri raqam"], "Sifatli lid: qiziqqan, yoshi to'g'ri keladi, filialga kela oladi."),
+    R.bVoj
+  ]);
+  kt(5, 'B-C va C toifa', [
+    Q("B-C toifa kursining narxi qancha?", "9 400 000 so'm", ["7 400 000 so'm", "4 400 000 so'm", "1 500 000 so'm"], "B-C — 9 400 000 so'm, natijada B va C ikkalasi olinadi."),
+    R.bcTolov,
+    Q("C toifa 10 ta vojdeniya bilan qancha turadi?", "4 400 000 so'm", ["3 400 000 so'm", "9 400 000 so'm", "7 400 000 so'm"], "Vojdeniya bilan 4 400 000, vojdeniyasiz 3 400 000 so'm."),
+    R.cBirinchi
+  ]);
+  kt(6, "«Qimmat» e'tirozi", [
+    R.qimmat,
+    Q("Express kurs bepul bonusini B toifa mijoziga qachon aytasiz?", "Faqat mijoz «qimmat» desa", ["Suhbat boshida", "Narxni aytishdan oldin", "Hech qachon"], "Bonus oxirida, «qimmat» deganda kuchli taklif sifatida aytiladi."),
+    Q("Qaysi biri Avto Akbar'ning mijoz uchun kuchli taklifi?", "Yashirin to'lovlar yo'q", ["Kurslar faqat onlayn", "Avtodrom yo'q", "Narx keyin oshadi"], "Kuchli takliflar e'tirozlarda dalil bo'ladi: yashirin to'lov yo'q, katta avtodrom, tajribali instruktorlar."),
+    R.cBirinchi
+  ]);
+  kt(7, 'Takrorlash (1–6-kunlar)', [
+    R.bMuddat, R.bcTolov,
+    Q("C toifa vojdeniyasiz qancha turadi?", "3 400 000 so'm", ["4 400 000 so'm", "2 800 000 so'm", "9 400 000 so'm"], "Vojdeniyasiz — 3 400 000 so'm (lekin avval vojdeniyali variant taklif qilinadi)."),
+    R.filtr, R.qimmat,
+    Q("B-C kursi qancha davom etadi?", '5,5–6 oy', ['2 oy 20 kun', '1 oy', '7–10 kun'], "B-C — 5,5–6 oy.")
+  ]);
+  kt(8, 'A toifa (mototsikl)', [
+    R.aNarx,
+    Q("A toifada nazariy darslar qanday o'tadi?", "Onlayn", ["Avtodromda", "Faqat filialda", "Nazariya yo'q"], "A toifa nazariyasi onlayn."),
+    Q("A toifada 10 ta vojdeniya qayerda o'tadi?", "Avtodromda", ["Shahar ichida", "Onlayn", "Vojdeniya yo'q"], "Hammasi avtodromda."),
+    R.bcTolov
+  ]);
+  kt(9, 'Express kurs', [
+    Q("Express kurs nima?", "Nazariy imtihonga qisqa muddatli jadal tayyorlov", ["Avtomat mashinada haydash", "Mototsikl kursi", "Faqat avtodrom mashqi"], "Ko'pincha imtihondan yiqilgan yoki imtihonga oz vaqt qolganlar uchun."),
+    Q("Express kurs narxi qancha?", "1 500 000 so'm", ["7 400 000 so'm", "250 000 so'm", "3 400 000 so'm"], "Express — 1 500 000 so'm, 7–10 kun, darslar 2 soatdan."),
+    R.exBesh,
+    R.aNarx
+  ]);
+  kt(10, 'Express amaliy (Avtodrom)', [
+    Q("Imtihoni yaqin, lekin tayyor emas mijozga qaysi xizmatni taklif qilasiz?", "Imtihondan o'tgunicha tayyorlov — 1 500 000 so'm", ["1 aylana — 100 000 so'm", "Avtomat kursi", "A toifa"], "Imtihondan o'tgunicha tayyorlanadi (necha vojdeniya bo'lishi mijozga aytilmaydi)."),
+    R.exAm1,
+    Q("Mijoz faqat o'zini sinab ko'rmoqchi. Qaysi xizmat mos?", "1 ta imtihon sinovi (150 000 so'm) yoki 45 daqiqa + sinov (300 000 so'm)", ["Imtihondan o'tgunicha tayyorlov", "B-C kursi", "5 darslik paket"], "Faqat sinab ko'rish — №4 yoki №5."),
+    R.exBesh
+  ]);
+  kt(11, 'Avtomat (prava borlar uchun)', [
+    Q("Avtomat kursida bir martada kamida necha soat haydaladi?", "2 soat", ["30 daqiqa", "1 soat", "5 soat"], "Kamida 2 soat."),
+    Q("Mijoz Gentra'da 2 soat haydamoqchi. Qancha bo'ladi?", "300 000 so'm", ["150 000 so'm", "260 000 so'm", "500 000 so'm"], "Gentra 1 soat — 150 000; 2 × 150 000 = 300 000 so'm."),
+    Q("Avtomat kursi uchun mijozdan nima olinadi?", "Pasport yoki pasport nusxasi (ishonchnoma uchun)", ["Diplom", "Tibbiy ma'lumotnoma", "Hech narsa"], "Mashinani haydashga ishonchnoma rasmiylashtiriladi."),
+    R.exAm1
+  ]);
+  kt(12, 'Telegram orqali ishlash', [
+    R.tgQachon,
+    Q("Telegram'ni topishning 1-qadami qaysi?", "Raqamni ish telefoniga saqlab, Telegram'da salom yuborish va mijozdan tasdiqlatish", ["Mijozga SMS bilan narx yuborish", "Mijozdan username'ni yozib berishini so'rab, kutish", "Telegram guruhga qo'shish"], "Raqam orqali topish — asosiy yo'l."),
+    Q("Ish telefonida kontakt nomi qaysi formatda saqlanadi?", "Ism | Toifa | Filial | Sana", ["Faqat telefon raqami", "Filial | Narx", "Familiya, ism, otasining ismi"], "Masalan: Anvar | B | Chilonzor | 24.11."),
+    Q("Raqam orqali chiqmasa, nima qilinadi?", "Mijoz o'zi Telegram qidiruvida username'ingizni topib, «+» yozadi", ["Mijozdan voz kechiladi", "Ertaga qayta qo'ng'iroq qilinadi", "Mijozga hech narsa yuborilmaydi"], "Username'ni harflab, sekin ayting va mijoz yozguncha kuting. Bo'lmasa — SMS havola.")
+  ]);
+  kt(13, "Qaysi mijozga qaysi kurs", [
+    Q("«Imtihondan yiqildim, nazariya imtihoniga 10 kun qoldi.» Nima taklif qilasiz?", "Express kurs", ["B-C toifa", "Avtomat", "A toifa"], "Express — nazariy imtihonga jadal tayyorlov."),
+    Q("«Pravam bor, avtomat mashinani o'rganmoqchiman.» Nima taklif qilasiz?", "Avtomat (prava borlar uchun)", ["B toifa", "Express kurs", "C toifa"], "Avtomat — guvohnomasi borlar uchun, shahar ichida."),
+    Q("«Ham yengil, ham yuk mashinasi guvohnomasi kerak.» Nima taklif qilasiz?", "B-C toifa", ["Faqat C toifa", "Express amaliy", "A toifa"], "B-C — ikkala toifa bir vaqtda."),
+    Q("«Avtodrom imtihoni yaqin, lekin tayyor emasman.» Nima taklif qilasiz?", "Express amaliy: imtihondan o'tgunicha tayyorlov", ["A toifa", "Avtomat", "B-C toifa"], "Avtodrom imtihoniga amaliy tayyorlov."),
+    Q("«Mototsikl haydashni o'rganmoqchiman, nazariyaga alohida tayyorlanmoqchiman.» Nima qo'shimcha taklif qilinadi?", "A toifa + Express kurs (1 500 000 so'm)", ["B toifa", "Avtomat", "C toifa"], "A toifa nazariyasi onlayn; alohida tayyorgarlik uchun Express kurs.")
+  ]);
+  kt(14, 'Barcha produktlar: narx va muddat', [
+    R.bNarx,
+    Q("B-C toifa narxi qancha?", "9 400 000 so'm", ["7 400 000 so'm", "4 400 000 so'm", "2 800 000 so'm"], "B-C — 9 400 000 so'm."),
+    Q("C toifa (10 vojdeniya bilan) narxi qancha?", "4 400 000 so'm", ["3 400 000 so'm", "1 500 000 so'm", "9 400 000 so'm"], "C — 4 400 000 so'm (vojdeniyasiz 3 400 000)."),
+    R.aNarx,
+    Q("Express kurs qancha davom etadi?", "7–10 kun", ["2 oy 20 kun", "1 oy", "5,5–6 oy"], "Express — 7–10 kun."),
+    Q("Avtomat: eng arzon mashina (Spark) bilan 1 soat qancha?", "130 000 so'm", ["150 000 so'm", "250 000 so'm", "400 000 so'm"], "Spark 130 000; Gentra/Cobalt/Tracker/Onix/Kia Sonet 150 000; Malibu/BYD 250 000; Tesla 400 000.")
+  ]);
+  kt(15, "Umumiy takrorlash (1–14-kunlar)", [
+    R.bVoj, R.cBirinchi, R.exBesh, R.tgQachon, R.filtr,
+    Q("Avtomat kursida bir martada kamida necha soat?", "2 soat", ["1 soat", "30 daqiqa", "4 soat"], "Kamida 2 soat.")
+  ]);
+  kt(16, 'Bitrix24: lid stadiyalari', [
+    R.stad,
+    Q("Sayt, Instagram yoki formadan kelgan yangi murojaat qaysi stadiyada bo'ladi?", "Yangi lid", ["Muvaffaqiyatli", "Spam", "Hujjat oldim"], "Yangi lid — birinchi qo'ng'iroq qilinadi va ehtiyoj aniqlanadi."),
+    Q("Mijoz «keyinroq qo'ng'iroq qiling» desa, lid qaysi stadiyaga o'tadi?", "Qayta aloqa / Ma'lumot berilmadi", ["Muvaffaqiyatli", "Spam", "Boshqa viloyat"], "Kelishilgan vaqtda qayta qo'ng'iroq qilinadi.")
+  ]);
+  kt(17, "«Bog'lanib bo'lmadi» va kartochkani tartiblash", [
+    Q("«Bog'lanib bo'lmadi (jarayon)» dagi lidga kuniga necha marta qo'ng'iroq qilinadi?", "Kamida 2 marta, oralig'i 2–3 soat", ["1 marta", "Har 10 daqiqada", "Haftada 1 marta"], "Kuniga kamida 2 marta, 2–3 soat oraliq bilan."),
+    R.olti,
+    Q("«Название лида» maydoniga nima yoziladi?", "Mijozning ism-familiyasi va toifasi", ["Faqat raqam", "Operatorning ismi", "Bugungi sana"], "Masalan: Anvar Karimov — B toifa."),
+    R.stad
+  ]);
+  kt(18, 'Sifatli lid va voronkalar', [
+    Q("Lid qachon sdelkaga aylanadi?", "«Качественный лид» (sifatli lid) ga o'tkazilganda", ["Mijoz telefon ko'tarmaganda", "Har qanday qo'ng'iroqdan keyin", "Faqat to'lovdan keyin"], "Sifatli lid → sdelka toifasiga mos voronkada ochiladi."),
+    Q("B, A, BC yoki C toifa mijozining sdelkasi qaysi voronkada?", "Asosiy voronka", ["Express voronkasi", "Avtomat/Avtodrom voronkasi", "Lid bo'limida qoladi"], "Toifa kurslari — Asosiy voronka."),
+    Q("Avtomat yoki avtodromga qiziqqan mijoz sdelkasi qaysi voronkada?", "Avtomat/Avtodrom voronkasi", ["Asosiy voronka", "Express voronkasi", "Voronka kerak emas"], "Avtomat va Avtodrom — alohida voronka."),
+    R.olti
+  ]);
+  kt(19, 'Takrorlash: stadiyalar va voronkalar', [
+    R.stad, R.olti,
+    Q("Ekspress kursga qiziqqan mijoz sdelkasi qaysi voronkada?", "Express voronkasi", ["Asosiy voronka", "Avtomat/Avtodrom voronkasi", "Lid bo'limida qoladi"], "Express — o'z voronkasi.")
+  ]);
+  kt(20, '«Дела» bilan ishlash', [
+    Q("Har bir mijoz bilan gaplashgach nima qilinadi?", "Keyingi qadam uchun «Дело» qo'yiladi", ["Hech narsa", "Kartochka yopiladi", "Faqat izoh yoziladi"], "Bog'lana olmasangiz ham keyingi urinish uchun «Дело» qo'yasiz."),
+    R.dela,
+    Q("Grafik bo'yicha dam olish kuningizga «Дело» qo'yiladimi?", "Yo'q", ["Ha", "Faqat muhim mijozga", "Faqat dushanba kuni"], "Dam kunlaringizga «Дело» qo'ymang.")
+  ]);
+  kt(21, 'Kunlik majburiy ishlar', [
+    Q("Yangi lidlarga birinchi qo'ng'iroq qachongacha qilinadi?", "13:00 gacha", ["Kun oxirigacha", "Ertasi kungacha", "Hafta oxirigacha"], "Yangi lidlar tushlikkacha tugatiladi, keyin «Дела» ga o'tiladi."),
+    Q("Kun oxirida «Yangi lid» stadiyasi qanday bo'lishi kerak?", "Bo'sh (hamma yangi lidga qo'ng'iroq qilingan)", ["Kamida 5 ta lid qolgan", "Farqi yo'q", "TL tozalaydi"], "Kun oxirida «Yangi lid» bo'sh bo'lishi kerak."),
+    R.dela
+  ]);
+  kt(22, 'Asosiy voronka bosqichlari', [
+    Q("Mijoz filialga kelishga rozi bo'lib, kun belgilansa — sdelka qaysi bosqichda?", "Filialga keladi", ["Muvaffaqiyatli", "Hujjat oldim", "Noto'g'ri yaratilgan"], "Ma'lumot berdi → Filialga keladi → Filialga keldi → Hujjat oldim → Muvaffaqiyatli."),
+    Q("To'lov qilinib, mijoz o'quvchiga aylansa — qaysi bosqich?", "Muvaffaqiyatli", ["Filialga keladi", "Ma'lumot berdi", "Qayta aloqa"], "Muvaffaqiyatli — yakuniy bosqich."),
+    Q("Sdelka xato ochilgan bo'lsa (dublikat), qaysi bosqichga chiqariladi?", "Noto'g'ri yaratilgan", ["Muvaffaqiyatli", "Filialga keldi", "Qimmatlik qildi"], "Dublikat yoki boshqa voronkaga tegishli sdelka — «Noto'g'ri yaratilgan»."),
+    R.dela
+  ]);
+  kt(23, 'Muvaffaqiyatsiz yopilish sabablari', [
+    Q("Lidni «Qimmat dedi» sababi bilan yopishdan oldin nima shart?", "«Qimmat» e'tiroziga javob berilgan bo'lishi", ["Hech narsa", "TL ruxsati", "Mijozga SMS yuborish"], "Sabablar har hafta tahlil qilinadi — avval e'tiroz bilan ishlanadi."),
+    Q("Mijoz boshqa avtomaktabda o'qiyapti. Yopishdan oldin nima taklif qilinadi?", "Avtodrom yoki Express kurs", ["Hech narsa", "Avtomat", "Faqat B-C"], "Boshqa joyda o'qisa ham avtodrom yoki Express kerak bo'lishi mumkin."),
+    Q("Noto'g'ri sabab tanlansa nima bo'ladi?", "Haftalik tahlil buziladi", ["Hech narsa", "Lid avtomatik o'chadi", "Mijozga SMS ketadi"], "Sababni mijozning aytgan gapiga mos tanlang.")
+  ]);
+  kt(24, '«Ответственный» va dublikatlar', [
+    R.dubl,
+    Q("Mijoz yaqini (farzandi) uchun so'rasa, kartochka qanday ochiladi?", "Yaqinining ismi va raqami bilan yangi kartochka (dublikat emas)", ["Mavjud kartochkaga yoziladi", "Kartochka ochilmaydi", "Dublikat sifatida yopiladi"], "Bu dublikat hisoblanmaydi."),
+    Q("«Ответственный» ni o'zboshimcha almashtirish mumkinmi?", "Yo'q — faqat qoidalar bo'yicha yoki TL/rahbar ruxsati bilan", ["Ha, istalgan payt", "Faqat kechqurun", "Faqat o'z mijozimni boshqaga o'tkazsam"], "Bu jiddiy qoidabuzarlik hisoblanadi.")
+  ]);
+  kt(25, 'Telefoniya va DND', [
+    R.dnd,
+    Q("Kiruvchi qo'ng'iroqda «Отклонить» yoki X ni bosish mumkinmi?", "Yo'q, kiruvchi qo'ng'iroq rad etilmaydi", ["Ha, band bo'lsam", "Faqat tushlikda", "Faqat noma'lum raqamda"], "Kiruvchi qo'ng'iroq va hamkasb ulagan mijoz hech qachon rad etilmaydi."),
+    Q("Propushenniy (javobsiz) lidga qachon qayta qo'ng'iroq qilinadi?", "Darhol", ["Ertaga", "Hafta oxirida", "Mijoz qayta qo'ng'iroq qilsa"], "Propushenniy — darhol qayta qo'ng'iroq.")
+  ]);
+  kt(26, "Takrorlash: lid va «Дела»", [R.olti, R.dela, R.stad]);
+  kt(27, 'Takrorlash: dublikat va telefoniya', [R.dubl, R.dnd,
+    Q("Yangi lidlarga birinchi qo'ng'iroq qachongacha?", "13:00 gacha", ["Kun oxirigacha", "Ertaga", "Hafta oxirigacha"], "Tushlikkacha.")]);
+  kt(28, 'Takrorlash: voronkalar', [
+    Q("Avtomat yoki avtodromga qiziqqan mijoz sdelkasi qaysi voronkada?", "Avtomat/Avtodrom voronkasi", ["Asosiy voronka", "Express voronkasi", "Voronka kerak emas"], "Avtomat va Avtodrom — alohida voronka."),
+    Q("To'lov qilinib, mijoz o'quvchiga aylansa — qaysi bosqich?", "Muvaffaqiyatli", ["Filialga keladi", "Ma'lumot berdi", "Qayta aloqa"], "Muvaffaqiyatli — yakuniy bosqich."),
+    R.stad
+  ]);
+  kt(29, 'Texnik qism: umumiy takrorlash', [R.stad, R.olti, R.dela, R.dubl, R.dnd]);
+  kt(30, 'Yakuniy takrorlash', [R.bNarx, R.cBirinchi, R.exBesh, R.tgQachon, R.olti, R.dela]);
 
   function kont(id, co, bolim, nomi, qisqa, matn, o) {
     o = o || {};
@@ -3081,13 +3259,14 @@ function ob2SeedData_(ctx) {
       faq: JSON.stringify(o.faq || []), ochilish_kun: String(o.ochilish || 0), tartib: String(o.tartib || 1), faol: 'ha', yangilangan: stamp, yangilagan: 'seed' };
   }
   function faq(arr) { return arr.map(function (x) { return { q: x[0], a: x[1] }; }); }
-  var PLAT = "**Platforma qanday ishlaydi**\n- Kunlar ketma-ket ochiladi: Orientation → 1-kun → 2-kun → …\n- Har kunda «Bugun siz quyidagilarni o'rganishingiz kerak» ro'yxati bor. Vazifani bajargach, belgi (tik) qo'ying.\n- Kun oxirida qisqa test bor. U yiqitish uchun emas, o'rganish uchun: topshirgach to'g'ri javoblar ko'rsatiladi, istagancha qayta urinishingiz mumkin.\n- Oldingi kunning hamma vazifasi belgilanib, testi topshirilmaguncha keyingi kun ochilmaydi. Tez o'rgansangiz, bir kunda bir nechta kunni ochishingiz mumkin.\n- 7, 15 va 30-kunlarda nazorat bo'ladi: test va suhbat. O'tish mezoni — 75%.";
+  var PLAT = "**Platforma qanday ishlaydi**\n- Kunlar ketma-ket ochiladi: Orientation → 1-kun → 2-kun → …\n- Har kunda «Bugun siz quyidagilarni o'rganishingiz kerak» ro'yxati bor. Vazifani bajargach, belgi (tik) qo'ying.\n- Har kuni faqat bitta yangi mavzu beriladi — hammasini birdaniga yodlash shart emas.\n- Kun oxirida 3–5 savollik qisqa test bor. U yiqitish uchun emas, o'rganish uchun: topshirgach to'g'ri javoblar va izoh ko'rsatiladi, istagancha qayta urinishingiz mumkin.\n- Oldingi kunning hamma vazifasi belgilanib, testi topshirilmaguncha keyingi kun ochilmaydi. Tez o'rgansangiz, bir kunda bir nechta kunni ochishingiz mumkin.\n- 7, 15 va 30-kunlarda nazorat bo'ladi: test va suhbat. O'tish mezoni — 75%.";
   var kontent = [
     kont('KN-0001', 'avto', 'orientation', 'Platformadan foydalanish', 'Platforma qoidalari: kunlar, vazifalar, testlar va nazorat', PLAT + "\n- Texnik materiallar (masalan, Bitrix24) 15-kundan ochiladi.\n\nTayyor bo'lsangiz, «Tanishdim» tugmasini bosing.", { tartib: 1 }),
     kont('KN-0002', 'avto', 'orientation', 'Direktordan tabrik', 'Direktorning xush kelibsiz videosi', "Direktorning tabrik videosi shu yerda bo'ladi.\n⚠️ HR videoni qo'shadi (havola Onboarding bazasida kiritiladi).", { tartib: 2 }),
     kont('KN-0003', 'savod', 'orientation', 'Platformadan foydalanish', 'Platforma qoidalari: kunlar, vazifalar, testlar va nazorat', PLAT + "\n\nTayyor bo'lsangiz, «Tanishdim» tugmasini bosing.", { tartib: 1 }),
     kont('KN-0004', 'avto', 'kompaniya', 'Kuchli takliflar', "Avto Akbar mijoz uchun nimasi bilan kuchli", "**Avto Akbar'ning kuchli tomonlari**\n- O'zbekistondagi eng katta avtodrom: 2 gektar, imtihon poligoniga o'xshash.\n- O'z platformasi (ilovasi) bor birinchi avtomaktab.\n- O'zbek va rus tillarida o'qitiladi.\n- Yashirin to'lovlar yo'q.\n- 50 dan ortiq o'qituvchi va 100 dan ortiq instruktor (15–20 yillik tajriba).\n- Erkak yoki ayol instruktorni tanlash mumkin.", { tartib: 1 }),
     kont('KN-0005', 'avto', 'kompaniya', "Ta'sis sanasi va rahbarlar", "Kompaniya tarixi va rahbariyat", "⚠️ HR to'ldiradi: ta'sis sanasi, qisqa tarix va rahbarlar.\n\nFiliallar, manzillar va tashkiliy tuzilma «Tashkiliy tuzilma» modulidan avtomatik olinadi.", { tartib: 2 }),
+    kont('KN-0018', 'avto', 'kompaniya', 'Produktlar xaritasi', "7 ta kurs: nomi va kim uchun", "**Avto Akbar'da 7 ta kurs bor**\nBugun faqat nomlarini va kim uchun ekanini biling. Narx va tafsilotlarni keyingi kunlarda bittadan o'rganasiz.\n- **B toifa** — yengil avtomobil. Asosiy kurs.\n- **B-C toifa** — yengil avtomobil va yuk avtomobili: ikkala guvohnoma bir vaqtda.\n- **C toifa** — yuk avtomobili.\n- **A toifa** — mototsikl.\n- **Express kurs** — nazariy imtihonga qisqa muddatli jadal tayyorlov (imtihondan yiqilgan yoki imtihonga oz vaqt qolganlar uchun).\n- **Express amaliy (Avtodrom)** — avtodrom imtihoniga amaliy tayyorlov.\n- **Avtomat** — pravasi bor, lekin haydashga ishonchi yo'q yoki avtomat mashinani o'rganmoqchi bo'lganlar uchun.", { tartib: 0 }),
     kont('KN-0006', 'avto', 'produkt', 'B toifa (yengil avtomobil)', "7 400 000 so'm · 2 oy 20 kun",
       "**Kurs tavsifi**\n- Yengil avtomobil (B toifa).\n- Haftada 2 marta, 2 soatdan.\n- 1-oy — nazariya, 2-oydan amaliyot ham qo'shiladi.\n- 20 ta vojdeniya: 10 tasi shaharda, 10 tasi avtodromda.\n\n**Narx ichiga kiradi**\n- nazariya\n- 20 ta vojdeniya\n- avtodrom to'lovi\n- benzin\n\n**Mijoz «qimmat» desa**\n- Ichki imtihondan o'ta olmasa, bepul qo'shimcha vojdeniya beriladi.\n- Bonus: Express kurs bepul. Buni boshida aytmang — faqat mijoz «qimmat» desa ayting.",
       { narx: "7 400 000 so'm", dav: '2 oy 20 kun', tartib: 1, faq: faq([
@@ -3103,7 +3282,7 @@ function ob2SeedData_(ctx) {
         ['Kurs qancha davom etadi?', '5,5–6 oy.'],
         ['Natija nima?', 'B va C toifalari bir vaqtda olinadi.']]) }),
     kont('KN-0008', 'avto', 'produkt', 'C toifa', "4 400 000 so'm (10 vojdeniya bilan) · 2 oy 10 kun",
-      "**Variantlar**\n- Kurs + 10 ta vojdeniya — 4 400 000 so'm.\n- Vojdeniyasiz — 3 400 000 so'm.\n- Davomiyligi: 2 oy 10 kun.\n\n**Muhim**\n- Avval vojdeniyali variantni taklif qiling.",
+      "**Variantlar**\n- Kurs + 10 ta vojdeniya — 4 400 000 so'm.\n- Vojdeniyasiz — 3 400 000 so'm.\n- Davomiyligi: 2 oy 10 kun.\n\n**Muhim**\n- Avval vojdeniyali variantni taklif qiling: o'quvchi avtodrom imtihoniga to'liq tayyor bo'ladi.",
       { narx: "4 400 000 so'm (10 ta vojdeniya bilan) · 3 400 000 so'm (vojdeniyasiz)", dav: '2 oy 10 kun', tartib: 3, faq: faq([
         ['Qaysi variantni birinchi taklif qilaman?', "Avval vojdeniyali variantni (4 400 000 so'm)."],
         ['Narxlar qanday?', "Kurs + 10 vojdeniya — 4 400 000 so'm; vojdeniyasiz — 3 400 000 so'm."],
@@ -3116,83 +3295,198 @@ function ob2SeedData_(ctx) {
         ['Vojdeniya qayerda?', '10 ta vojdeniya avtodromda.'],
         ['Faqat nazariya kerak bo\'lsa?', "Alohida Express kurs — 1 500 000 so'm."]]) }),
     kont('KN-0010', 'avto', 'produkt', 'Express kurs', "1 500 000 so'm · 7–10 kun",
-      "**Kurs tavsifi**\n- Nazariy imtihonga jadal tayyorlov.\n- 7–10 kun, darslar 2 soatdan.\n- Bonus: 1 ta vojdeniya (1 soat) va sinov darsi bepul.\n- Kamida 5 o'quvchi yig'ilganda boshlanadi.",
+      "**Kurs tavsifi**\n- Nazariy imtihonga jadal tayyorlov.\n- Ko'pincha imtihondan yiqilgan yoki imtihonga oz vaqt qolgan o'quvchilar uchun.\n- 7–10 kun, darslar 2 soatdan.\n- Bonus: 1 ta vojdeniya (1 soat) va sinov darsi bepul.\n- Kamida 5 o'quvchi yig'ilganda boshlanadi.\n- Qo'shimcha haydash kerak bo'lsa — «Express amaliy (Avtodrom)» narxlarini taklif qiling.",
       { narx: "1 500 000 so'm", dav: '7–10 kun', tartib: 5, faq: faq([
+        ['Kimga mos?', "Imtihondan yiqilgan yoki nazariy imtihonga oz vaqt qolganlarga."],
         ['Qachon boshlanadi?', "Kamida 5 o'quvchi yig'ilganda."],
         ['Bonus nima?', '1 ta vojdeniya (1 soat) va sinov darsi bepul.'],
         ['Necha kun davom etadi?', '7–10 kun, darslar 2 soatdan.']]) }),
     kont('KN-0011', 'avto', 'produkt', 'Express amaliy (Avtodrom)', "1 500 000 so'm dan · amaliy tayyorlov",
-      "**Narxlar**\n- Imtihondan o'tgunicha tayyorlov — 1 500 000 so'm.\n- 5 darslik paket — 1 500 000 so'm.\n- 1 soat — 250 000 so'm.\n- 45 daqiqa + imtihon sinovi — 300 000 so'm.\n- 1 ta imtihon sinovi — 150 000 so'm.\n- 1 aylana — 100 000 so'm.",
+      "**Kimlar uchun**\n- Avtodrom imtihoniga tayyorlanayotgan yoki imtihondan yiqilgan o'quvchilar uchun. Avtodromimiz davlat imtihon markazi bilan bir xil jihozlangan.\n\n**Narxlar**\n1. Imtihondan o'tgunicha tayyorlov — 1 500 000 so'm (nechta vojdeniya va necha soat bo'lishi mijozga aytilmaydi).\n2. 5 darslik paket — 1 500 000 so'm.\n3. 1 soat — 250 000 so'm.\n4. 45 daqiqa o'qituvchi bilan + imtihon sinovi — 300 000 so'm.\n5. 1 ta imtihon sinovi — 150 000 so'm.\n6. 1 aylana — 100 000 so'm.\n\n**Qaysi vaziyatda nima taklif qilinadi**\n- Imtihoni yaqin, lekin tayyor emas → №1.\n- Biroz mashq kerak → №2 yoki №3.\n- Faqat o'zini sinab ko'rmoqchi → №4 yoki №5.",
       { narx: "1 500 000 so'm dan", dav: "Imtihondan o'tgunicha", tartib: 6, faq: faq([
         ["Imtihondan o'tgunicha tayyorlov qancha?", "1 500 000 so'm."],
-        ['5 darslik paket qancha?', "1 500 000 so'm."],
+        ['Imtihoni yaqin, lekin tayyor emas mijozga nima taklif qilaman?', "№1 — imtihondan o'tgunicha tayyorlov."],
         ['Bitta dars va imtihon sinovi narxlari?', "1 soat — 250 000 so'm; 45 daqiqa + imtihon sinovi — 300 000 so'm; 1 imtihon sinovi — 150 000 so'm; 1 aylana — 100 000 so'm."]]) }),
     kont('KN-0012', 'avto', 'produkt', 'Avtomat (prava borlar uchun)', "1 soat: 130 000 – 400 000 so'm",
-      "**1 soatlik narxlar (mashinaga qarab)**\n- Spark — 130 000 so'm.\n- Gentra, Cobalt, Tracker, Onix, Kia Sonet — 150 000 so'm.\n- Malibu, BYD Champion — 250 000 so'm.\n- Tesla — 400 000 so'm.\n\n**Shartlar**\n- Kamida 2 soat.\n- Shahar ichida yashashi kerak.\n- Pasport nusxasi (ishonchnoma) kerak.",
+      "**Kimlar uchun**\n- Guvohnomasi (prava) bor, lekin haydashga ishonchi yo'q yoki avtomat mashinani o'rganmoqchi bo'lganlar. Faqat shahar ichida.\n\n**1 soatlik narxlar (mashinaga qarab)**\n- Spark — 130 000 so'm.\n- Gentra, Cobalt, Tracker, Onix, Kia Sonet — 150 000 so'm.\n- Malibu, BYD Champion — 250 000 so'm.\n- Tesla — 400 000 so'm.\n\n**Shartlar**\n- Bir martada kamida 2 soat.\n- Shahar ichida yashashi kerak.\n- Pasport yoki pasport nusxasi olinadi (ishonchnoma uchun).\n\n**Hisoblash misoli**\n- Gentra, 2 soat → 2 × 150 000 = 300 000 so'm.",
       { narx: "130 000 – 400 000 so'm / 1 soat", dav: 'Kamida 2 soat', tartib: 7, faq: faq([
         ['Kimlar uchun?', 'Prava borlar uchun.'],
         ['Narx qancha?', "Spark — 130 000; Gentra/Cobalt/Tracker/Onix/Kia Sonet — 150 000; Malibu/BYD Champion — 250 000; Tesla — 400 000 so'm (1 soat)."],
         ['Qanday shartlar bor?', 'Kamida 2 soat; shahar ichida yashashi kerak; pasport nusxasi (ishonchnoma) kerak.']]) }),
-    kont('KN-0013', 'avto', 'skript', 'Sotuv videolari (YouTube, unlisted)', "Sotuv suhbati namunalari", "⚠️ HR qo'shadi: YouTube (unlisted) havolalari Onboarding bazasida kiritiladi.", { tartib: 1 }),
-    kont('KN-0014', 'avto', 'skript', 'Telegram orqali ishlash', "Telegram qo'ng'iroq oxirida topiladi", "**Tartib**\n- Mijozning Telegram'i suhbat oxirida, telefon qo'yilmasdan topiladi.\n- Raqam orqali mijoz qidiriladi.\n- Mijozga SMS havola yuboriladi.", { tartib: 2 }),
-    kont('KN-0015', 'avto', 'texnik', 'Bitrix24: voronkalar va stadiyalar', "Voronkalar va stadiyalar", "Mavzu: Bitrix24 voronkalari va stadiyalari.\n⚠️ Matn va video havolasi HR/ROP tomonidan qo'shiladi.", { ochilish: 15, tartib: 1 }),
-    kont('KN-0016', 'avto', 'texnik', '«Дела» bilan ishlash va kunlik majburiy ishlar', "Дела va kunlik majburiy ishlar", "Mavzu: «Дела» bilan ishlash va kunlik majburiy ishlar.\n⚠️ Matn va video havolasi HR/ROP tomonidan qo'shiladi.", { ochilish: 15, tartib: 2 }),
-    kont('KN-0017', 'avto', 'texnik', 'Telefoniya va DND', 'Telefoniya va DND', "Mavzu: telefoniya (PBX) va DND.\n⚠️ Matn va video havolasi HR/ROP tomonidan qo'shiladi.", { ochilish: 15, tartib: 3 })
+    kont('KN-0013', 'avto', 'skript', 'Sotuv videolari (YouTube, unlisted)', "Sotuv suhbati namunalari", "⚠️ HR qo'shadi: YouTube (unlisted) havolalari Onboarding bazasida kiritiladi.", { tartib: 2 }),
+    kont('KN-0019', 'avto', 'skript', "Qo'ng'iroq tuzilishi va saralash", "Suhbat qanday quriladi va sifatli lid kim",
+      "**Qo'ng'iroqning maqsadi**\n- Mijozga mos kursni (toifa, grafik, filial) aniqlash va uni filialga taklif qilish.\n\n**Suhbat tartibi** (⚠️ TL tasdiqlaydi)\n1. Salomlashish va tanishuv.\n2. Saralash (filtr) savollari: toifa, yosh, manzil (qaysi filialga kela oladi), qulay vaqt.\n3. Mos kursni taklif qilish: narx va shartlar.\n4. Filialga taklif qilish.\n5. Telegram'ni topish (telefon qo'yilmasdan).\n6. Xayrlashish va keyingi qadam («Дело»).\n\n**Sifatli lid**\n- Qiziqish bildirgan, yoshi to'g'ri keladigan va filiallarimizdan biriga kela oladigan mijoz.\n\n**Sifatsiz lid**\n- Telefon ko'tarmaydigan, noto'g'ri raqam, qiziqmagan, yoshi to'g'ri kelmaydigan yoki uzoq hududdagi mijoz.\n\n**Muomala**\n- «Sizni tushundim», «Iltimos», «Rahmat», «Kechirasiz» so'zlarini ishlating.\n- Muammoli vaziyatda avval mijozni oxirigacha tinglang.", { tartib: 1 }),
+    kont('KN-0014', 'avto', 'skript', 'Telegram orqali ishlash', "Telegram qo'ng'iroq oxirida topiladi",
+      "**Oltin qoida**\n- Mijozning Telegram'i suhbat oxirida — narx va shartlar aytilgach, xayrlashishdan oldin — telefon qo'yilmasdan topiladi. Keyin mijoz telefon ko'tarmay qo'yishi mumkin.\n\n**1-qadam. Raqam orqali topish (asosiy yo'l)**\n- Raqamni ish telefoniga kontakt qilib saqlang.\n- Telegram'da darhol qisqa salom yuboring.\n- Mijozdan telefonda tasdiqlating: «Hozir Telegram'dan salom yubordim, ko'rinyaptimi?»\n\n**2-qadam. Raqam orqali chiqmasa**\n- Mijozning o'zi Telegram qidiruvida username'ingizni topib, «+» yozadi. Username'ni harflab, sekin ayting va mijoz yozguncha kuting.\n\n**3-qadam. Shunda ham bo'lmasa**\n- SMS bilan Telegram havolangizni yuboring.\n\n**Telegram umuman yo'q bo'lsa**\n- Ma'lumotlarni SMS orqali yuboring; uyida Telegram ishlatadigan yaqini bormi, so'rang; «Дело» qo'yishni unutmang.\n\n**Kontaktni saqlash formati**\n- Ism | Toifa | Filial | Sana. Masalan: Anvar | B | Chilonzor | 24.11.", { tartib: 3 }),
+    kont('KN-0015', 'avto', 'texnik', 'Bitrix24: lidlar, stadiyalar va voronkalar', "Liddan o'quvchigacha",
+      "⚠️ Tekshiring: ROP/TL tasdiqlaydi; video havolasi qo'shiladi.\n\n**Umumiy yo'l**\n- Lid bo'limi: Lid tushdi (Propushenniy / Yangi lid) → Bog'lanish (Bog'lanib bo'lmadi yoki Qayta aloqa) → Sifatli lid → sdelka ochiladi.\n- Sdelka bo'limi: Ma'lumot berildi → Filialga keladi → Filialga keldi → Hujjat / To'lov → Muvaffaqiyatli.\n\n**Lid stadiyalari**\n- Не обработан / Propushenniy — kiruvchi qo'ng'iroqqa javob berilmadi: darhol qayta qo'ng'iroq.\n- Yangi lid — sayt, Instagram, forma va boshqalardan yangi murojaat: birinchi qo'ng'iroq.\n- Bog'lanib bo'lmadi (jarayon) — mijoz ko'tarmadi: kuniga kamida 2 marta, oralig'i 2–3 soat; jami 6 marta. 6-urinishdan keyin ham javob bo'lmasa — «Bog'lanib bo'lmadi» sababi bilan yopiladi.\n- Qayta aloqa / Ma'lumot berilmadi — «keyinroq qo'ng'iroq qiling» dedi: kelishilgan vaqtda qo'ng'iroq.\n\n**Qo'ng'iroqdan oldin kartochka**\n- Raqam to'liq formatda: +998 91 123 85 69.\n- «Название лида»: ism-familiya va toifa (Anvar Karimov — B toifa).\n\n**Voronkalar**\n- B, A, BC, C toifa → Asosiy voronka.\n- Avtomat, Avtodrom → Avtomat/Avtodrom voronkasi.\n- Ekspress kurs → Express voronkasi.\n\n**Asosiy voronka bosqichlari**\n1. Ma'lumot berdi / O'ylab ko'radi.\n2. Filialga keladi — kelish kuni belgilandi.\n3. Filialga keldi.\n4. Hujjat oldim.\n- Muvaffaqiyatli — to'lov qilindi. Noto'g'ri yaratilgan — dublikat yoki boshqa voronkaga tegishli.", { ochilish: 15, tartib: 1 }),
+    kont('KN-0016', 'avto', 'texnik', '«Дела» bilan ishlash va kunlik majburiy ishlar', "Дела va kunlik majburiy ishlar",
+      "⚠️ Tekshiring: ROP/TL tasdiqlaydi; video havolasi qo'shiladi.\n\n**«Дела»**\n- Har bir mijozga keyingi qadam uchun albatta «Дело» qo'yiladi. Bog'lana olmasangiz ham — keyingi urinish uchun.\n- «Просрочены» va «Без дел» doim 0 bo'lishi kerak.\n- Grafik bo'yicha dam olish kunlaringizga «Дело» qo'ymang.\n\n**Kunlik majburiy ishlar**\n- Propushenniy lidlarga darhol qayta qo'ng'iroq.\n- «Yangi lid» dagi barcha lidlarga birinchi qo'ng'iroq — 13:00 gacha; kun oxirida «Yangi lid» bo'sh bo'lishi kerak.\n- «Bog'lanib bo'lmadi (jarayon)» dagi lidlarga bugungi urinishlar.\n- «Дела» dagi «Просрочены», «На сегодня» va «Без дел» tugatilgan, hammasiga keyingi «Дело» qo'yilgan.\n- «Ma'lumot berdi» dagi mijozlar bilan filialga kelish kuni kelishishga harakat.\n- Ertaga filialga keladiganlarga eslatma.", { ochilish: 15, tartib: 2 }),
+    kont('KN-0017', 'avto', 'texnik', 'Telefoniya va DND', 'Telefoniya va DND',
+      "⚠️ Tekshiring: telefoniya dasturi va ichki raqamlar ROP tomonidan qo'shiladi; video havolasi qo'shiladi.\n\n**Qoidalar**\n- Ish joyidan chiqayotganda telefoniyada DND yoqiladi, qaytganda o'chiriladi — aks holda qo'ng'iroqlar javobsiz qoladi.\n- Kiruvchi qo'ng'iroqqa «Отклонить» yoki X bosilmaydi: kiruvchi qo'ng'iroq va hamkasb ulagan mijoz hech qachon rad etilmaydi.\n- Javobsiz (Propushenniy) qo'ng'iroqqa darhol qayta qo'ng'iroq qilinadi.", { ochilish: 15, tartib: 3 }),
+    kont('KN-0020', 'avto', 'texnik', '«Ответственный» va dublikatlar', 'Kartochka egasi va dublikatlar',
+      "⚠️ Tekshiring: ROP/TL tasdiqlaydi.\n\n**«Ответственный»**\n- Kartochka uchun javobgar xodim. Faqat qoidalar bo'yicha yoki TL/rahbar ruxsati bilan almashtiriladi.\n- Yopilgan lid qayta qo'ng'iroq qilsa, qabul qilgan menejer «Ответственный» ni o'ziga olib, ishni davom ettiradi.\n\n**Dublikatlar**\n- Kartochka ochishdan oldin raqam bo'yicha qidiruv qilinadi; mijoz bor bo'lsa, mavjud kartochkada ishlanadi.\n- Mijozning lidi CRMda bo'lsa, yangi lid «Qo'shimcha raqam / Dublikat» sababi bilan yopiladi, raqam mavjud kartochkaga biriktiriladi.\n- Bitta mijozga 2 ta sdelka ochilib qolsa, birinchi ma'lumot bergan menejerning sdelkasi qoladi.\n- Mijoz yaqinini (farzandi, ukasi) o'qitmoqchi bo'lsa — yaqinining ismi va raqami bilan yangi kartochka ochiladi. Bu dublikat emas.", { ochilish: 15, tartib: 4 }),
+    kont('KN-0021', 'avto', 'texnik', 'Muvaffaqiyatsiz yopilish sabablari', "Lidni to'g'ri sabab bilan yopish",
+      "⚠️ Tekshiring: ROP/TL tasdiqlaydi.\n\nSabab mijozning aytgan gapiga mos tanlanadi — sabablar har hafta tahlil qilinadi, noto'g'ri sabab tahlilni buzadi.\n\n**Asosiy sabablar va yopishdan oldin nima qilinadi**\n- Spam / Adashib tushgan — raqam to'g'ri kiritilganini tekshiring.\n- Bog'lanib bo'lmadi — 6 ta urinish turli vaqtlarda qilinganiga ishonch hosil qiling.\n- Yoshi to'g'ri kelmadi — yaqini (farzandi, ukasi) uchun taklif qiling.\n- Bizda mavjud bo'lmagan vaqtlar — barcha filial va guruh vaqtlarini taklif qiling.\n- Keyinroq o'qiydi — e'tirozlarga javoblarni qo'llang.\n- Boshqa joyda o'qiyapti — Avtodrom yoki Ekspress kursni taklif qiling.\n- Qimmat dedi — «qimmat» e'tiroziga javob berilgan bo'lishi shart.\n- Qo'shimcha raqam / Dublikat — raqamni mavjud kartochkaga biriktiring.\n- Boshqa viloyat, Online kerak, Hamkorlik, O'quv bo'limini so'radi va boshqalar.", { ochilish: 15, tartib: 5 })
   ];
 
-  // Kunlar (Sotuvchi operator, 30 kun). Vazifa: [nomi, kont_id|'bolim:...', tavsif]
+  // ---------- Kunlar (Sotuvchi operator, 30 kun) ----------
+  // Vazifa: [nomi, kont_id|'bolim:...', tavsif]. tavsif — kunning maqsadi va taxminiy vaqt.
   var kun = [], vn;
-  function day(n, nomi, tavsif, tasks, testId) {
+  function day(n, nomi, tavsif, tasks) {
     vn = 0;
     kun.push({ id: 'KU-' + (n < 10 ? '000' : '00') + n, shablon_id: TPL, kun: String(n), nomi: nomi, tavsif: tavsif || '',
-      vazifalar: JSON.stringify(tasks.map(function (t) { return { id: 'v' + (++vn), nomi: t[0], tavsif: t[2] || '', kont_id: t[1] || '', havola: '' }; })), test_id: testId || '', tartib: String(n) });
+      vazifalar: JSON.stringify(tasks.map(function (t) { return { id: 'v' + (++vn), nomi: t[0], tavsif: t[2] || '', kont_id: t[1] || '', havola: '' }; })), test_id: KT[n] || '', tartib: String(n) });
   }
-  day(1, 'Tanishuv', "⚠️ Tekshiring: kunlik reja ROP/TL tomonidan tasdiqlanadi.", [
-    ["«Kompaniya haqida» bo'limini o'qing", 'bolim:kompaniya'], ['ROP/TL va buddy bilan tanishing', '', 'Yuzma-yuz tanishuv.'],
-    ["7 ta produkt haqida umumiy tushuncha oling", 'bolim:produkt'], ['Ish vaqti, tanaffus va davomat tartibini bilib oling']], TM);
-  day(2, 'B toifa va B-C chuqur', '', [
-    ['B toifa kartasini o\'qing', 'KN-0006'], ['B-C toifa kartasini o\'qing', 'KN-0007'], ["Mentor yonida yarim kun suhbatlarni tinglang"], ['10 ta zapis tinglang']], 'TS-0102');
-  day(3, 'C va A toifa', '', [
-    ["C toifa kartasini o'qing", 'KN-0008'], ["A toifa kartasini o'qing", 'KN-0009'], ["O'z skriptingizni yozing", '', 'Uy vazifasi.'], ['TL bilan 15 daqiqalik savol-javob']], 'TS-0103');
-  day(4, 'Express va Express amaliy', '', [
-    ['Express kurs kartasini o\'qing', 'KN-0010'], ['Express amaliy (Avtodrom) kartasini o\'qing', 'KN-0011'], ["E'tirozlar: «qimmat», «uzoq», «boshqasida arzon»", '', "Har bir e'tiroz uchun javobingizni yozib chiqing."]], 'TS-0104');
-  day(5, 'Avtomat va Bitrix minimumi', '', [
-    ['Avtomat kartasini o\'qing', 'KN-0012'], ['«Narxini ayt» holati: rol o\'yini #1', '', 'TL bilan.'], ["Bitrix minimumi: lid kartasi, «Bog'lanib bo'lmadi», Дело, izoh"]], 'TS-0105');
-  day(6, 'Telegram orqali ishlash', '', [
-    ['Telegram orqali ishlash tartibini o\'qing', 'KN-0014'], ["Cheklangan liniya: «bog'lanib bo'lmadi» lidlari bilan ishlang", '', 'TL yonida.']], 'TS-0106');
-  day(7, 'Takrorlash', '', [
-    ["Barcha produktlar FAQ'ini takrorlang", 'bolim:produkt'], ['«Narxini ayt» holati: rol o\'yini #2'], ['7-kun nazoratiga tayyorgarlik', '', 'Test va HR bilan suhbat bo\'ladi (mezon — 75%).']], TM);
-  var rep = [['B toifa', 'KN-0006'], ['B-C toifa', 'KN-0007'], ['C toifa', 'KN-0008'], ['A toifa', 'KN-0009'], ['Express kurs', 'KN-0010'], ['Express amaliy (Avtodrom)', 'KN-0011'], ['Avtomat', 'KN-0012']];
-  for (var d = 8; d <= 14; d++) day(d, 'Amaliyot: ' + rep[d - 8][0], '', [
-    ['Target lidlar bilan ishlang'], ['2–3 ta qo\'ng\'iroq tahlilini ko\'ring', '', 'TL bilan birga.'], ['Mahsulotni takrorlang: ' + rep[d - 8][0], rep[d - 8][1]]]);
-  day(15, 'Produktlar bo\'yicha takrorlash', '', [
-    ['Barcha produkt bo\'yicha takrorlash', 'bolim:produkt'], ['Sotuv videolarini ko\'ring', 'bolim:skript'], ['15-kun nazoratiga tayyorgarlik', '', 'Test va HR bilan suhbat bo\'ladi (mezon — 75%).']], TM);
-  var tex = [
-    [16, 'Bitrix24: voronkalar', [['Bitrix24 voronkalarini o\'rganing', 'KN-0015']]], [17, 'Bitrix24: stadiyalar', [['Stadiyalar va ularning ma\'nosini o\'rganing', 'KN-0015']]],
-    [18, '«Дела» bilan ishlash', [['«Дела» va kunlik majburiy ishlarni o\'rganing', 'KN-0016']]], [19, '«Дела»: amaliyot', [['«Дела» bilan amaliyot qiling', 'KN-0016', 'TL yonida.']]],
-    [20, '«Ответственный» qoidalari', [['«Ответственный» qoidalarini o\'rganing', 'KN-0015']]], [21, 'Dublikatlar', [['Dublikatlar bilan ishlashni o\'rganing', 'KN-0015']]],
-    [22, 'Muvaffaqiyatsiz yopilish sabablari', [['Muvaffaqiyatsiz yopilish sabablarini o\'rganing', 'KN-0015']]], [23, 'Takrorlash: voronka, stadiya, Дела', [['Voronka, stadiya va «Дела»ni takrorlang', 'KN-0015']]],
-    [24, 'Telefoniya (PBX)', [['Telefoniya (PBX) asoslarini o\'rganing', 'KN-0017']]], [25, 'DND qoidalari', [['DND qoidalarini o\'rganing', 'KN-0017']]],
-    [26, "Kiruvchi qo'ng'iroqlar: 1-bosqich", [["Kiruvchi qo'ng'iroqlarga bosqichma-bosqich o'tish: 1-bosqich", 'KN-0017']]], [27, "Kiruvchi qo'ng'iroqlar: 2-bosqich", [["Kiruvchi qo'ng'iroqlarga bosqichma-bosqich o'tish: 2-bosqich", 'KN-0017']]],
-    [28, "Kiruvchi qo'ng'iroqlar: 3-bosqich", [["Kiruvchi qo'ng'iroqlarga bosqichma-bosqich o'tish: 3-bosqich (mustaqil)", 'KN-0017']]], [29, 'Texnik qismni takrorlash', [['Barcha texnik mavzularni takrorlang', 'bolim:texnik']]]
-  ];
-  tex.forEach(function (t) { day(t[0], t[1], t[0] === 16 ? "⚠️ Tekshiring: texnik mavzular taqsimoti ROP/TL tomonidan tasdiqlanadi." : '', t[2].concat([['Amaliyot: o\'rganganingizni TL yonida sinab ko\'ring']])); });
-  day(30, 'Yakuniy takrorlash', '', [['Yakuniy takrorlash: yo\'riqnoma va Bitrix24'], ['30-kun nazoratiga tayyorgarlik', '', 'Test va HR bilan suhbat bo\'ladi (mezon — 75%).']], TY);
+  var LINIYA = ["TL yonida «bog'lanib bo'lmadi» lidlari bilan ishlang", '', "Cheklangan liniya: hozircha faqat shu lidlar."];
+  day(1, 'Tanishuv: kompaniya va jamoa', "Bugungi maqsad: kompaniya va jamoa bilan tanishish, 7 ta kursning faqat nomlarini bilish. Narx va raqamlarni yodlash shart emas. Taxminan 1 soat o'qish. ⚠️ Kunlik reja ROP/TL tomonidan tasdiqlanadi.", [
+    ["«Kuchli takliflar»ni o'qing", 'KN-0004', '5 daqiqa.'],
+    ["«Produktlar xaritasi»ni o'qing", 'KN-0018', "Faqat nomlari va kim uchun ekani. 10 daqiqa."],
+    ['ROP, TL va buddy bilan tanishing', '', "Yuzma-yuz. Savol bo'lsa kimga murojaat qilishni biling."],
+    ['Ish vaqti, tanaffus va davomat tartibini TLdan bilib oling']]);
+  day(2, 'B toifa: asosiylari', "Bugungi maqsad: bitta kurs — B toifa. Faqat uchta narsa: narxi, davomiyligi, dars jadvali. Taxminan 1 soat.", [
+    ["B toifa kartasining «Kurs tavsifi» qismini o'qing", 'KN-0006', '10 daqiqa.'],
+    ["Mentor yonida 1 soat B toifa bo'yicha suhbatlarni tinglang", '', 'Faqat tinglang, yozib boring.'],
+    ["B toifaning narxi, davomiyligi va jadvalini qog'ozga yozing", '', "O'z qo'lingiz bilan yozish eslab qolishga yordam beradi."]]);
+  day(3, "B toifa: narx ichida nima bor", "Bugungi maqsad: B toifani chuqurroq — narxga nima kiradi, vojdeniya qayerda o'tadi. Taxminan 1 soat.", [
+    ["B toifa kartasining «Narx ichiga kiradi» qismi va FAQ'ini o'qing", 'KN-0006', '10 daqiqa.'],
+    ["5 ta B toifa qo'ng'iroq zapisini tinglang", '', "Operator narx ichidagilarni qanday aytayotganiga e'tibor bering."],
+    ["B toifani buddy yoki TLga 1 daqiqada tushuntirib bering", '', 'Mijozga gapirayotgandek.']]);
+  day(4, "Qo'ng'iroq tuzilishi va saralash", "Bugungi maqsad: suhbat qanday quriladi va mijozdan nimani so'raymiz. Yangi kurs yo'q. Taxminan 1–1,5 soat.", [
+    ["«Qo'ng'iroq tuzilishi va saralash»ni o'qing", 'KN-0019', '15 daqiqa.'],
+    ["Mentor yonida 1 soat tinglang: har suhbatda saralash savollarini belgilang", '', 'Toifa, yosh, filial, qulay vaqt.'],
+    ['TL bilan 15 daqiqalik savol-javob']]);
+  day(5, 'B-C va C toifa', "Bugungi maqsad: B toifaga o'xshash ikki kurs — B-C va C. Farqlarga e'tibor bering. Taxminan 1 soat.", [
+    ["C toifa kartasini o'qing", 'KN-0008', '10 daqiqa.'],
+    ["B-C toifa kartasini o'qing", 'KN-0007', '10 daqiqa.'],
+    ["B, B-C va C ni taqqoslab qog'ozga yozing: narx, muddat, vojdeniya", '', 'Kichik jadval qiling.']]);
+  day(6, "«Qimmat» e'tirozi", "Bugungi maqsad: yangi kurs yo'q — o'rganganlaringizni mijoz bilan gaplashishda ishlatishni mashq qilasiz. Taxminan 1 soat.", [
+    ["B toifa kartasidagi «Mijoz «qimmat» desa» qismini o'qing", 'KN-0006', '5 daqiqa.'],
+    ["«Kuchli takliflar»ni qayta o'qing", 'KN-0004', "E'tirozga javobda dalil bo'ladi."],
+    ["«Narxini ayt» holati: TL bilan rol o'yini #1", '', '15 daqiqa.']]);
+  day(7, 'Takrorlash va 7-kun nazorati', "Yangi mavzu yo'q. 1–6-kunlarni takrorlang. Bugun 7-kun nazorati: B, B-C, C toifalari, saralash va «qimmat» e'tirozi (test + HR bilan suhbat, mezon 75%).", [
+    ["B, B-C va C kartalarining FAQ'ini takrorlang", 'bolim:produkt'],
+    ["«Narxini ayt» holati: rol o'yini #2", '', 'TL bilan.'],
+    ['7-kun nazoratiga tayyorgarlik', '', "Test va HR bilan suhbat bo'ladi (mezon — 75%)."]]);
+  day(8, 'A toifa (mototsikl) + cheklangan liniya', "Bugungi maqsad: bitta yangi kurs — A toifa. Bugundan TL yonida birinchi qo'ng'iroqlarni qilasiz.", [
+    ["A toifa kartasini o'qing", 'KN-0009', '10 daqiqa.'],
+    LINIYA,
+    ['Kun oxirida TL bilan 10 daqiqa: nima yaxshi bo\'ldi, nima qiyin bo\'ldi']]);
+  day(9, 'Express kurs', "Bugungi maqsad: Express kurs — kimga mos va qanday shartlar. Liniya davom etadi.", [
+    ["Express kurs kartasini o'qing", 'KN-0010', '10 daqiqa.'],
+    LINIYA,
+    ["Express kimga mosligiga 2 ta misol yozing", '', "Masalan: imtihondan yiqilgan mijoz."]]);
+  day(10, 'Express amaliy (Avtodrom)', "Bugungi maqsad: avtodrom xizmatlari. Hamma narxni yodlash shart emas — asosiysi: qaysi vaziyatda nima taklif qilinadi.", [
+    ["Express amaliy kartasini o'qing — ayniqsa «Qaysi vaziyatda nima taklif qilinadi»", 'KN-0011', '15 daqiqa.'],
+    LINIYA]);
+  day(11, 'Avtomat (prava borlar uchun)', "Bugungi maqsad: Avtomat kursi — kimlar uchun, shartlar va narxni hisoblash.", [
+    ["Avtomat kartasini o'qing", 'KN-0012', '10 daqiqa.'],
+    ['2 ta hisoblash mashqi: mashina × soat', '', "Masalan: Cobalt, 3 soat; Malibu, 2 soat."],
+    LINIYA]);
+  day(12, 'Telegram orqali ishlash', "Bugungi maqsad: mijozning Telegram'ini topish tartibi. Bugundan qo'ng'iroq oxirida Telegram'ni so'rang.", [
+    ["«Telegram orqali ishlash»ni o'qing", 'KN-0014', '15 daqiqa.'],
+    ["Bugungi qo'ng'iroqlarda kamida 3 ta mijozning Telegram'ini toping", '', 'TL yonida.']]);
+  day(13, "Qaysi mijozga qaysi kurs", "Bugungi maqsad: yangi mavzu yo'q — 7 ta kursni vaziyatga qarab tanlashni mashq qilasiz.", [
+    ["«Produktlar xaritasi»ni qayta o'qing", 'KN-0018', '5 daqiqa.'],
+    ['TL bilan 5 ta vaziyat bo\'yicha mashq: mijoz nima desa, qaysi kursni taklif qilasiz', '', '20 daqiqa.'],
+    LINIYA]);
+  day(14, 'Barcha produktlar: narx va muddat', "Bugungi maqsad: 7 ta kursning narx va muddatlarini bir joyga jamlash.", [
+    ["7 ta kartaning narx va muddat qismini takrorlang", 'bolim:produkt'],
+    ["O'zingiz uchun 1 sahifalik «narxlar varag'i» tuzing", '', 'Liniyada qo\'lingiz ostida bo\'lsin.'],
+    LINIYA]);
+  day(15, 'Umumiy takrorlash va 15-kun nazorati', "Yangi mavzu yo'q. Bugun 15-kun nazorati: barcha 7 ta kurs, saralash, «qimmat» va Telegram (test + HR, ROP, TL bilan suhbat, mezon 75%). Ertadan texnik bo'lim ochiladi.", [
+    ["Barcha produktlar FAQ'ini takrorlang", 'bolim:produkt'],
+    ["Sotuv videolarini ko'ring", 'bolim:skript'],
+    ['15-kun nazoratiga tayyorgarlik', '', "Test va suhbat bo'ladi (mezon — 75%)."]]);
+  var TEX = "⚠️ Tekshiring: texnik mavzular ROP/TL tomonidan tasdiqlanadi.";
+  day(16, 'Bitrix24: lid stadiyalari', "Bugungi maqsad: Bitrix24'da lid qaysi stadiyalardan o'tadi. " + TEX, [
+    ["«Bitrix24: lidlar, stadiyalar va voronkalar» — «Umumiy yo'l» va «Lid stadiyalari» qismlari", 'KN-0015', '15 daqiqa.'],
+    ['TL yonida 3 ta lid kartochkasini ko\'rib chiqing', '', 'Har biri qaysi stadiyada va nega.']]);
+  day(17, "«Bog'lanib bo'lmadi» va kartochkani tartiblash", "Bugungi maqsad: 6 urinish qoidasi va qo'ng'iroqdan oldin kartochkani to'g'rilash.", [
+    ["«Bitrix24» materialidagi «Bog'lanib bo'lmadi» va «Qo'ng'iroqdan oldin kartochka» qismlari", 'KN-0015', '10 daqiqa.'],
+    ["Bugun ishlagan 5 ta lidning raqami va «Название лида»sini to'g'rilang", '', 'TL tekshiradi.']]);
+  day(18, 'Sifatli lid va voronkalar', "Bugungi maqsad: lid qachon sdelkaga aylanadi va qaysi voronkaga tushadi.", [
+    ["«Bitrix24» materialidagi «Voronkalar» qismi", 'KN-0015', '10 daqiqa.'],
+    ["TL yonida 1 ta lidni sdelkaga o'tkazing", '', 'Izohga toifa, filial, qulay vaqt va e\'tirozlarni yozing.']]);
+  day(19, 'Amaliyot: stadiyalar va voronkalar', "Yangi mavzu yo'q — 16–18-kunlarni amalda mustahkamlaysiz.", [
+    ["Bugungi lidlarni stadiyalar bo'yicha to'g'ri yuriting", '', 'TL kun oxirida tekshiradi.']]);
+  day(20, '«Дела» bilan ishlash', "Bugungi maqsad: har mijozga keyingi qadam qo'yish.", [
+    ["««Дела» bilan ishlash» materialining «Дела» qismi", 'KN-0016', '10 daqiqa.'],
+    ["Kun oxirida «Просрочены» va «Без дел» ni 0 ga tushiring", '', 'TL bilan tekshiring.']]);
+  day(21, 'Kunlik majburiy ishlar', "Bugungi maqsad: kun davomida va kun oxirida nimalar bajarilgan bo'lishi kerak.", [
+    ["«Kunlik majburiy ishlar» ro'yxatini o'qing", 'KN-0016', '10 daqiqa.'],
+    ["Ro'yxat bo'yicha kunni yakunlang", '', 'Har bandni belgilab chiqing.']]);
+  day(22, 'Asosiy voronka bosqichlari', "Bugungi maqsad: sdelka filialga kelishgacha va to'lovgacha qaysi bosqichlardan o'tadi.", [
+    ["«Bitrix24» materialidagi «Asosiy voronka bosqichlari»", 'KN-0015', '10 daqiqa.'],
+    ["O'z sdelkalaringizni bosqichlar bo'yicha tekshiring", '', 'TL bilan.']]);
+  day(23, 'Muvaffaqiyatsiz yopilish sabablari', "Bugungi maqsad: lidni to'g'ri sabab bilan yopish va yopishdan oldin nima qilish.", [
+    ["«Muvaffaqiyatsiz yopilish sabablari»ni o'qing", 'KN-0021', '15 daqiqa.'],
+    ["Bugun yopilgan lidlaringiz sababini TL bilan tekshiring"]]);
+  day(24, '«Ответственный» va dublikatlar', "Bugungi maqsad: kartochka egasi qoidalari va dublikat ochmaslik.", [
+    ["««Ответственный» va dublikatlar»ni o'qing", 'KN-0020', '10 daqiqa.'],
+    ["Har yangi kartochkadan oldin raqam bo'yicha qidirishni odat qiling", '', 'Bugun hammasida.']]);
+  day(25, 'Telefoniya va DND', "Bugungi maqsad: telefoniya qoidalari — DND va kiruvchi qo'ng'iroqlar.", [
+    ["«Telefoniya va DND»ni o'qing", 'KN-0017', '5 daqiqa.'],
+    ["TL bilan telefoniya dasturini ko'rib chiqing", '', 'DND, javobsiz qo\'ng\'iroqlar.']]);
+  day(26, "Kiruvchi qo'ng'iroqlar: 1-bosqich", "Bugungi maqsad: kiruvchi qo'ng'iroqlarni TL yonida tinglash. Test — takrorlash.", [
+    ["TL yonida kiruvchi qo'ng'iroqlarni tinglang", '', 'Kamida 1 soat.']]);
+  day(27, "Kiruvchi qo'ng'iroqlar: 2-bosqich", "Bugungi maqsad: kiruvchi qo'ng'iroqlarni TL nazoratida o'zingiz qabul qilish. Test — takrorlash.", [
+    ["TL nazoratida kiruvchi qo'ng'iroqlarni qabul qiling", '', 'Har qo\'ng\'iroqdan keyin TL qisqa fikr beradi.']]);
+  day(28, "Kiruvchi qo'ng'iroqlar: 3-bosqich (mustaqil)", "Bugungi maqsad: kiruvchi qo'ng'iroqlarni mustaqil qabul qilish. Test — takrorlash.", [
+    ["Kiruvchi qo'ng'iroqlarni mustaqil qabul qiling", '', 'Savol bo\'lsa — TL.']]);
+  day(29, 'Texnik qismni takrorlash', "Yangi mavzu yo'q. 16–28-kunlarni takrorlang.", [
+    ['Barcha texnik materiallarni takrorlang', 'bolim:texnik']]);
+  day(30, 'Yakuniy takrorlash va 30-kun nazorati', "Bugun 30-kun nazorati: Bitrix24, «Дела», telefoniya va mustaqil ishlash (test + suhbat, mezon 75%).", [
+    ["Produktlar va texnik materiallarni ko'zdan kechiring", 'bolim:produkt'],
+    ['30-kun nazoratiga tayyorgarlik', '', "Test va suhbat bo'ladi (mezon — 75%)."]]);
 
   function mz(arr) { return JSON.stringify(arr.map(function (x, i) { return { id: 'm' + (i + 1), mezon: x[0], savollar: x[1] || '' }; })); }
-  var M7 = [['Produktlarni bilish', "B toifa nechi oy, qancha turadi, narxga nimalar kiradi? B-C va C dan farqi nima?"], ['Narx va shartlarni to\'g\'ri aytish', "Express amaliy va Avtomat narxlarini ayting. A toifada chegirma qancha?"],
-    ["E'tirozlarga javob", "Mijoz «qimmat» desa nima deysiz? «Uzoq» va «boshqasida arzon» bo'lsa-chi?"], ['Muloqot va ohang', "«Narxini ayt» holatini rol o'yinida ko'rsating."], ['Intizom', 'Kechikish, davomat, kunlik vazifalar.']];
-  var M15 = M7.concat([["Qo'ng'iroqni kelishuv bilan yakunlash", "Qo'ng'iroq oxirida mijozni filialga taklif qilish."], ['Bitrix minimumi', "Lid kartasi, «Bog'lanib bo'lmadi», Дело va izohni to'g'ri kiritish."]]);
-  var M30 = [['Bitrix (voronka, Дела)', "Voronka va stadiyalar, «Дела» bilan ishlash."], ['Mustaqil ishlash', 'Kunlik vazifalarni mustaqil bajarish.'], ["Kiruvchi qo'ng'iroqlar", "Kiruvchi qo'ng'iroqlarni mustaqil qabul qilish."], ['Intizom', 'Kechikish, davomat, kunlik vazifalar.'], ['Jamoaga moslashish', 'Jamoa va TL bilan ishlash.']];
+  var M7 = [['Produktlarni bilish (B, B-C, C)', "B toifa nechi oy, qancha turadi, narxga nimalar kiradi? B-C va C dan farqi nima?"], ['Saralash', "Mijozdan qaysi savollarni so'raysiz? Sifatli lid kim?"],
+    ["«Qimmat» e'tiroziga javob", "B toifa mijozi «qimmat» desa nima deysiz?"], ['Muloqot va ohang', "«Narxini ayt» holatini rol o'yinida ko'rsating."], ['Intizom', 'Kechikish, davomat, kunlik vazifalar.']];
+  var M15 = [['Barcha 7 ta kursni bilish', "Har kurs: kimga mos, narx, muddat."], ["Vaziyatga qarab kurs tanlash", "Mijoz «imtihondan yiqildim» desa nima taklif qilasiz? «Pravam bor» desa-chi?"],
+    ["E'tirozga javob", "«Qimmat» desa nima deysiz?"], ["Qo'ng'iroqni kelishuv bilan yakunlash", "Qo'ng'iroq oxirida mijozni filialga taklif qilish va Telegram'ni topish."], ['Muloqot va ohang', "Rol o'yini."], ['Intizom', 'Kechikish, davomat, kunlik vazifalar.']];
+  var M30 = [['Bitrix (stadiya, voronka, Дела)', "Lid stadiyalari, voronkalar, «Дела» bilan ishlash."], ['Mustaqil ishlash', 'Kunlik majburiy ishlarni mustaqil bajarish.'], ["Kiruvchi qo'ng'iroqlar", "Kiruvchi qo'ng'iroqlarni mustaqil qabul qilish."], ['Intizom', 'Kechikish, davomat, kunlik vazifalar.'], ['Jamoaga moslashish', 'Jamoa va TL bilan ishlash.']];
   function info(k, extra) { return k + "-kunda nazorat bo'ladi: (1) test — bazadan tasodifiy savollar, vaqt chegarasi, 1 urinish; to'g'ri javoblar ko'rsatilmaydi; (2) HR bilan suhbat. O'tish mezoni: test ham, suhbat ham kamida 75%. " + (extra || '') + "HR siz bilan gaplashgach testni ochadi — bosh sahifada «Test» bo'limi paydo bo'ladi."; }
   var naz = [
-    { id: 'NZ-0001', shablon_id: TPL, kun: '7', nomi: '7-kun nazorati', test_id: TM + ',TS-0101', savol_soni: '10', vaqt_daqiqa: '15', otish_foiz: '75', suhbat_otish_foiz: '75', mezonlar: mz(M7), info: info(7, "Mavzu: 1–7-kunlarda o'rgangan produktlar va sotuv. ") },
-    { id: 'NZ-0002', shablon_id: TPL, kun: '15', nomi: '15-kun nazorati', test_id: TM + ',TS-0101', savol_soni: '15', vaqt_daqiqa: '20', otish_foiz: '75', suhbat_otish_foiz: '75', mezonlar: mz(M15), info: info(15, "Mavzu: barcha produktlar va sotuv. ") },
-    { id: 'NZ-0003', shablon_id: TPL, kun: '30', nomi: '30-kun nazorati', test_id: TY + ',TS-0107', savol_soni: '15', vaqt_daqiqa: '20', otish_foiz: '75', suhbat_otish_foiz: '75', mezonlar: mz(M30), info: info(30, "Mavzu: yo'riqnoma va Bitrix24. ") },
+    { id: 'NZ-0001', shablon_id: TPL, kun: '7', nomi: '7-kun nazorati', test_id: 'TS-0110', savol_soni: '10', vaqt_daqiqa: '15', otish_foiz: '75', suhbat_otish_foiz: '75', mezonlar: mz(M7), info: info(7, "Mavzu: faqat 1–7-kunlarda o'rganganlaringiz — B, B-C, C toifalari, saralash va «qimmat» e'tirozi. ") },
+    { id: 'NZ-0002', shablon_id: TPL, kun: '15', nomi: '15-kun nazorati', test_id: 'TS-0101', savol_soni: '15', vaqt_daqiqa: '20', otish_foiz: '75', suhbat_otish_foiz: '75', mezonlar: mz(M15), info: info(15, "Mavzu: barcha 7 ta kurs, saralash, «qimmat» va Telegram. ") },
+    { id: 'NZ-0003', shablon_id: TPL, kun: '30', nomi: '30-kun nazorati', test_id: 'TS-0107', savol_soni: '12', vaqt_daqiqa: '20', otish_foiz: '75', suhbat_otish_foiz: '75', mezonlar: mz(M30), info: info(30, "Mavzu: Bitrix24, «Дела», telefoniya. ") },
     { id: 'NZ-0004', shablon_id: 'kompaniya:avto', kun: '0', nomi: "Qo'ng'iroq chek-listi", test_id: '', savol_soni: '10', vaqt_daqiqa: '15', otish_foiz: '75', suhbat_otish_foiz: '75', info: '',
       mezonlar: mz([['Salomlashish va tanishtirish'], ["Ehtiyojni aniqlash", "Toifa, yosh, filial, vaqt."], ["Produkt bo'yicha to'g'ri ma'lumot"], ["E'tirozga javob"], ["Kelishuv bilan yakunlash", "Filialga taklif."], ['Telegram olish'], ['Bitrixga kiritish', 'Izoh, Дело.'], ['Ohang va odob']]) }
   ];
-  return { tests: tests, kont: kontent, kun: kun, naz: naz };
+  return { tests: tests, kont: kontent, kun: kun, naz: naz, eski_testlar: ['TS-0102', 'TS-0103', 'TS-0104', 'TS-0105', 'TS-0106'] };
+}
+
+// Muharrirdan, bir marta (2026-12-14): kunlik reja va testlarning metodik qayta tuzilgan versiyasini jonli jadvalga yozadi.
+// Seed qatorlarini id bo'yicha ALMASHTIRADI (obkun, kunlik va nazorat testlari, obnaz), yangilarini qo'shadi; kontentda faqat
+// yangilagan === 'seed' bo'lganlarini almashtiradi (HR tahrirlaganiga tegmaydi); eski 2–6-kun testlarini o'chiradi.
+function ob2UpdateMetodika() {
+  MEMO = {};
+  var tpl = obFindSeedTpl_(); if (!tpl) throw new Error('Avto Akbar sotuv/operator shabloni topilmadi.');
+  var d = ob2SeedData_({ tpl: tpl.id, stamp: nowIso_() }), rep = {};
+  function upsert(table, list, guard) {
+    var rows = rowsW_(table), n = { yangilandi: 0, qoshildi: 0, otkazildi: 0 }, add = [];
+    list.forEach(function (s) {
+      var cur = obFind_(rows, s.id);
+      if (!cur) { add.push(s); n.qoshildi++; return; }
+      if (guard && !guard(cur)) { n.otkazildi++; return; }
+      for (var k in s) cur[k] = s[k];
+      obSave_(table, cur); n.yangilandi++;
+    });
+    if (add.length) addRows_(table, add);
+    rep[table] = n;
+  }
+  upsert('obtest', d.tests);
+  upsert('obkont', d.kont, function (cur) { return !cur.yangilagan || cur.yangilagan === 'seed'; });
+  upsert('obkun', d.kun);
+  upsert('obnaz', d.naz);
+  var used = {}; rowsFresh_('obkun').concat(rowsFresh_('obnaz')).forEach(function (r) { String(r.test_id || '').split(',').forEach(function (x) { used[x.trim()] = true; }); });
+  rep.ochirildi = [];
+  d.eski_testlar.forEach(function (id) { var cur = obFind_(rowsW_('obtest'), id); if (cur && !used[id]) { dropRow_('obtest', cur); rep.ochirildi.push(id); } });
+  flush_(true); bumpUver_();
+  log_({ login: 'ob2UpdateMetodika' }, 'ob2UpdateMetodika', JSON.stringify(rep));
+  Logger.log('Metodika yangilandi. ' + JSON.stringify(rep));
+  return rep;
 }
 
 // Muharrirdan, bir marta: Onboarding 2.0 varaqlarini yaratadi (obplan ga yangi ustunlar OXIRIGA qo'shiladi), boshlang'ich kontentni yozadi
