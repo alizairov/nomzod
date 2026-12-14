@@ -1809,7 +1809,7 @@
     obKunDelete: function (u, p) { var r = obFind(S.ob.kun, p.id); if (!r) fail('NOT_FOUND', 'Kun topilmadi.'); S.ob.kun = S.ob.kun.filter(function (x) { return x !== r; }); S.ob.prog = S.ob.prog.filter(function (x) { return !(x.ref === r.id || String(x.ref).indexOf(r.id + ':') === 0); }); return true; },
     obNazSave: function (u, p) {
       var it = p.item || {}, sid = String(it.shablon_id || ''), call = /^kompaniya:(savod|avto)$/.test(sid); if (!call && !obFind(S.ob.tpls, sid)) fail('BAD_REQUEST', 'Shablonni tanlang.');
-      var kun = call ? 0 : Math.floor(+it.kun); if (!call && !(kun >= 1 && kun <= 365)) fail('BAD_REQUEST', "Kun noto'g'ri.");
+      var kun = call ? 0 : Math.floor(+it.kun); if (!call && !(kun >= 1 && kun <= 90)) fail('BAD_REQUEST', "Kun noto'g'ri.");
       var f = { shablon_id: sid, kun: kun, nomi: String(it.nomi || '').trim().slice(0, 160) || (call ? "Qo'ng'iroq chek-listi" : kun + '-kun nazorati'), test_id: String(it.test_id || ''), savol_soni: Math.max(1, Math.floor(+it.savol_soni || 10)), vaqt_daqiqa: Math.max(1, Math.floor(+it.vaqt_daqiqa || 15)),
         otish_foiz: Math.min(100, Math.max(1, Math.floor(+it.otish_foiz || 75))), suhbat_otish_foiz: Math.min(100, Math.max(1, Math.floor(+it.suhbat_otish_foiz || 75))), mezonlar: obMezClean(it.mezonlar), info: String(it.info || '').trim().slice(0, 2000) }, r;
       if (S.ob.naz.some(function (k) { return k.shablon_id === sid && k.kun === kun && k.id !== it.id; })) fail('BAD_REQUEST', 'Bu kun uchun nazorat allaqachon bor.');

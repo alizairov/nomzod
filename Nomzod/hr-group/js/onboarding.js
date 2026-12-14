@@ -11,9 +11,11 @@
   var PLAN_ST = ['Jarayonda', 'Yakunlandi', 'Uzaytirildi', 'Xayrlashildi'];
   var PLAN_CLS = { 'Jarayonda': 'info', 'Yakunlandi': 'ok', 'Uzaytirildi': 'warn', 'Xayrlashildi': 'bad' };
   var DECISIONS = [{ value: 'Jarayonda', label: 'Jarayonda (qaror hali yo\'q)' }, { value: 'Yakunlandi', label: 'Yakunlandi — sinovdan o\'tdi' }, { value: 'Uzaytirildi', label: 'Uzaytirildi — sinov muddati uzaytirildi' }, { value: 'Xayrlashildi', label: 'Xayrlashildi — hamkorlik tugatildi' }];
-  var FB_LABEL = { mentor: 'Mentor fikri', baholash: 'Baholash', sorovnoma: "So'rovnoma" };
-  var DATA = ['obPlans', 'obTasks', 'obTemplates', 'obTplTasks', 'obTests', 'obFeedback'];
-  var OB = { sub: 'list', q: '', holat: '', tpl: '', test: '', draft: null };
+  var FB_LABEL = { mentor: 'Mentor fikri', baholash: 'Baholash', sorovnoma: "So'rovnoma", izoh: 'Izoh', qongiroq: "Qo'ng'iroq" };
+  var DATA = ['obPlans', 'obTasks', 'obTemplates', 'obTplTasks', 'obTests', 'obFeedback', 'obKont', 'obKun', 'obNaz', 'obProg', 'obNat'];
+  var BOSQICH = [{ key: 'jarayonda', label: 'Jarayonda', color: '#4F7FD9' }, { key: 'kun7', label: '7-kun nazorati', color: '#2AA1A8' }, { key: 'kun15', label: '15-kun nazorati', color: '#8E6BD1' },
+    { key: 'kun30', label: '30-kun nazorati', color: '#E3A12F' }, { key: 'qabul', label: 'Qabul qilindi', color: '#1F9D55' }, { key: 'rad', label: 'Rad etildi', color: '#C0392B' }];
+  var OB = { sub: 'kanban', q: '', holat: '', tpl: '', test: '', draft: null };
   var rootEl = null, tmpN = 0;
 
   function L(n) { return HRG.data.list(n); }
@@ -41,6 +43,18 @@
   function redraw() { if (rootEl && HRG.state.view === 'onboarding' && document.body.contains(rootEl)) draw(); }
   function errText(e) { return e && e.message ? e.message : 'Xatolik yuz berdi.'; }
 
+  function tabsBar() {
+    var tabs = [{ k: 'kanban', t: 'Kanban' }, { k: 'list', t: "Ro'yxat" }];
+    if (HRG.perm('ob.baza')) tabs.push({ k: 'baza', t: 'Onboarding bazasi' });
+    if (HRG.perm('ob.edit')) tabs.push({ k: 'templates', t: 'Shablonlar' }, { k: 'tests', t: 'Testlar' });
+    var bar = h('div', { class: 'ob-tabs ob-tabs-page', role: 'tablist' });
+    tabs.forEach(function (x) { bar.appendChild(h('button', { type: 'button', role: 'tab', class: 'ob-tab' + (OB.sub === x.k ? ' on' : ''), 'aria-selected': OB.sub === x.k ? 'true' : 'false', onclick: function () { OB.sub = x.k; draw(); } }, x.t)); });
+    return bar;
+  }
+  // Boshqa fayllar (ob-kanban.js, ob-karta.js, ob-baza.js) uchun umumiy yordamchilar
+  HRG.ob = { BOSQICH: BOSQICH, OB: OB, L: L, byId: byId, stats: stats, tasksOf: tasksOf, planActive: planActive, xodimUrl: xodimUrl, errText: errText, redraw: redraw, draw: function () { draw(); }, openPlan: function (id) { openPlan(id); },
+    coName: coName, progressBlock: progressBlock, kpi: kpi, isTmp: isTmp, clone: clone, FB_LABEL: FB_LABEL, root: function () { return rootEl; } };
+
   /* ================= RO'YXAT ================= */
   function kpi(label, val, sub, cls) {
     return h('div', { class: 'kpi' + (cls ? ' ' + cls : '') }, h('div', { class: 'kpi-l', text: label }), h('div', { class: 'kpi-v', text: String(val) }), sub ? h('div', { class: 'kpi-s', text: sub }) : null);
@@ -53,11 +67,13 @@
       return !q || HRG.norm([p.ism, p.lavozim, p.mentor, p.telefon].join(' ')).indexOf(q) >= 0;
     });
   }
+  function newBtn() { var b = HRG.btn('Yangi onboarding', 'primary', function () { HRG.openOnboardingStart(null, { openAfter: true }); }); b.prepend(HRG.icon('plus', 16)); return b; }
   function drawList() {
     var edit = HRG.perm('ob.edit'), add = null;
     if (edit) { add = HRG.btn('Yangi onboarding', 'primary', function () { HRG.openOnboardingStart(null, { openAfter: true }); }); add.prepend(HRG.icon('plus', 16)); }
     rootEl.appendChild(HRG.pageHead('Onboarding', "Yangi xodimlarning moslashuv va sinov muddati. Xodim o'z havolasi orqali topshiriqlarni bajaradi.",
-      edit ? [add, HRG.btn('Shablonlar', '', function () { OB.sub = 'templates'; draw(); }), HRG.btn('Testlar', '', function () { OB.sub = 'tests'; draw(); })] : null));
+      edit ? [add] : null));
+    rootEl.appendChild(tabsBar());
 
     var inCo = L('obPlans').filter(function (p) { return HRG.coOk(p.kompaniya); });
     var active = inCo.filter(function (p) { return p.holat === 'Jarayonda'; });
@@ -122,41 +138,61 @@
     function plan() { return byId('obPlans', id); }
     function refreshAll() { paint(); redraw(); }
 
+    var TABS = [{ k: 'umumiy', t: 'Umumiy' }, { k: 'progress', t: 'Progress' }, { k: 'nazorat', t: 'Nazorat' }, { k: 'izohlar', t: 'Izohlar' }, { k: 'qongiroq', t: "Qo'ng'iroqlar" }, { k: 'topshiriq', t: 'Tashkiliy topshiriqlar' }, { k: 'kirish', t: 'Kirish' }];
+    var tab = (OB.planTab && OB.planTab.id === id) ? OB.planTab.k : 'umumiy', NOTE = HRG.perm('ob.edit') || HRG.perm('ob.izoh');
+    function ctx() { return { id: id, plan: plan, dr: dr, repaint: paint, EDIT: EDIT, NOTE: NOTE, copyText: copyText }; }
     function paint() {
       var p = plan(); if (!p) { dr.close(); return; }
       if (!dec) dec = { holat: p.holat, izoh: p.qaror_izoh || '' };
       var s = stats(p), top = dr.body.scrollTop;
       HRG.clear(dr.body);
       dr.setTitle(p.ism, p.lavozim + ' · ' + (HRG.CO[p.kompaniya] ? HRG.CO[p.kompaniya].full : p.kompaniya));
-      var b = dr.body, tpl = byId('obTemplates', p.shablon_id);
+      var b = dr.body, bs = BOSQICH.filter(function (x) { return x.key === p.bosqich; })[0];
       b.appendChild(h('div', { class: 'ob-head' },
-        h('div', { class: 'ob-head-top' }, HRG.badge(p.holat, PLAN_CLS[p.holat] || '')),
-        progressBlock(s, p),
-        h('dl', { class: 'dl ob-dl' },
-          h('dt', { text: 'Mentor' }), h('dd', { text: p.mentor || '—' }),
-          h('dt', { text: 'Telefon' }), h('dd', null, p.telefon && HRG.telHref(p.telefon) ? h('a', { href: HRG.telHref(p.telefon), text: p.telefon }) : (p.telefon || '—')),
-          h('dt', { text: 'Boshlanish' }), h('dd', { text: HRG.fmtDate(p.boshlanish) }),
-          h('dt', { text: 'Sinov tugashi' }), h('dd', { text: HRG.fmtDate(p.sinov_tugash) + (s.left != null ? (s.left >= 0 ? ' (' + s.left + ' kun qoldi)' : ' (' + (-s.left) + ' kun o\'tdi)') : '') }),
-          h('dt', { text: 'Kun' }), h('dd', { text: s.day < 0 ? 'boshlanishiga ' + (-s.day) + ' kun' : Math.min(s.day, s.sinov) + ' / ' + s.sinov }),
-          h('dt', { text: 'Shablon' }), h('dd', { text: tpl ? tpl.nomi : '—' }))));
-      // bosqich belgilari
+        h('div', { class: 'ob-head-top' }, HRG.badge(bs ? bs.label : p.bosqich, 'info'), HRG.badge(p.holat, PLAN_CLS[p.holat] || ''), p.texnik_ochiq ? HRG.badge('Texnik bo\'lim ochiq', 'violet') : null),
+        HRG.ob.dayProgress ? HRG.ob.dayProgress(p) : progressBlock(s, p)));
+      var bar = h('div', { class: 'ob-tabs', role: 'tablist' });
+      TABS.forEach(function (x) {
+        bar.appendChild(h('button', { type: 'button', role: 'tab', class: 'ob-tab' + (tab === x.k ? ' on' : ''), 'aria-selected': tab === x.k ? 'true' : 'false', onclick: function () { tab = x.k; OB.planTab = { id: id, k: tab }; paint(); } }, x.t));
+      });
+      b.appendChild(bar);
+      var pane = h('div', { class: 'ob-pane' }); b.appendChild(pane);
+      if (tab === 'umumiy') paneGeneral(pane, p, s);
+      else if (tab === 'progress') HRG.ob.paneProgress(pane, ctx());
+      else if (tab === 'nazorat') HRG.ob.paneNazorat(pane, ctx());
+      else if (tab === 'izohlar') { pane.appendChild(HRG.ob.noteBox(ctx())); pane.appendChild(feedbackBox(p)); }
+      else if (tab === 'qongiroq') HRG.ob.paneCalls(pane, ctx());
+      else if (tab === 'topshiriq') paneTasks(pane, p, s);
+      else if (tab === 'kirish') { pane.appendChild(linkBox(p)); HRG.ob.paneAccess(pane, ctx()); }
+      dr.body.scrollTop = top;
+    }
+    function paneGeneral(pane, p, s) {
+      var tpl = byId('obTemplates', p.shablon_id), cal = HRG.dayDiff(p.boshlanish, HRG.today());
+      pane.appendChild(h('dl', { class: 'dl ob-dl' },
+        h('dt', { text: 'Mentor' }), h('dd', { text: p.mentor || '—' }),
+        h('dt', { text: 'Telefon' }), h('dd', null, p.telefon && HRG.telHref(p.telefon) ? h('a', { href: HRG.telHref(p.telefon), text: p.telefon }) : (p.telefon || '—')),
+        h('dt', { text: "Bo'lim · filial" }), h('dd', { text: (p.bolim || '—') + ' · ' + (p.filial || '—') }),
+        h('dt', { text: 'Boshlanish' }), h('dd', { text: HRG.fmtDate(p.boshlanish) }),
+        h('dt', { text: 'Sinov tugashi' }), h('dd', { text: HRG.fmtDate(p.sinov_tugash) + (s.left != null ? (s.left >= 0 ? ' (' + s.left + ' kun qoldi)' : ' (' + (-s.left) + " kun o'tdi)") : '') }),
+        h('dt', { text: 'Kun' }), h('dd', { text: cal < 0 ? 'boshlanishiga ' + (-cal) + ' kun' : (cal + 1) + '-kun' }),
+        h('dt', { text: 'Shablon' }), h('dd', { text: tpl ? tpl.nomi : '—' }),
+        h('dt', { text: 'Oxirgi kirish' }), h('dd', { text: p.oxirgi_kirish ? HRG.fmtDate(p.oxirgi_kirish) + ' ' + String(p.oxirgi_kirish).slice(11, 16) : 'Hali kirmagan' })));
+      pane.appendChild(decisionBox(p));
+    }
+    function paneTasks(pane, p, s) {
       var pills = h('div', { class: 'ob-pills', role: 'list' });
       STAGES.forEach(function (name, i) {
         var ts = s.tasks.filter(function (t) { return t.bosqich === i; }), all = ts.length && ts.every(isDone);
-        pills.appendChild(h('span', { role: 'listitem', class: 'ob-pill' + (all ? ' done' : '') + (!all && s.stage === i ? ' cur' : ''), title: ts.length ? ts.filter(isDone).length + ' / ' + ts.length : 'Vazifa yo\'q' }, h('i', { text: all ? '✓' : String(i + 1) }), name));
+        pills.appendChild(h('span', { role: 'listitem', class: 'ob-pill' + (all ? ' done' : '') + (!all && s.stage === i ? ' cur' : ''), title: ts.length ? ts.filter(isDone).length + ' / ' + ts.length : "Vazifa yo'q" }, h('i', { text: all ? '✓' : String(i + 1) }), name));
       });
-      b.appendChild(pills);
-      b.appendChild(linkBox(p));
-      // vazifalar
+      pane.appendChild(h('p', { class: 'muted', text: "Ishga qabul bilan bog'liq tashkiliy topshiriqlar (HR, rahbar, mentor). Kunlik o'quv rejasi «Progress» bo'limida." }));
+      pane.appendChild(pills);
       STAGES.forEach(function (name, i) {
         var ts = s.tasks.filter(function (t) { return t.bosqich === i; }); if (!ts.length) return;
-        b.appendChild(h('h4', { class: 'sec-sm' }, name + ' ', h('span', { class: 'pill', text: ts.filter(isDone).length + '/' + ts.length })));
-        b.appendChild(h('div', { class: 'ob-tasks' }, ts.map(taskRow)));
+        pane.appendChild(h('h4', { class: 'sec-sm' }, name + ' ', h('span', { class: 'pill', text: ts.filter(isDone).length + '/' + ts.length })));
+        pane.appendChild(h('div', { class: 'ob-tasks' }, ts.map(taskRow)));
       });
-      if (!s.tasks.length) b.appendChild(HRG.empty('Topshiriqlar yo\'q'));
-      b.appendChild(feedbackBox(p));
-      b.appendChild(decisionBox(p));
-      dr.body.scrollTop = top;
+      if (!s.tasks.length) pane.appendChild(HRG.empty("Topshiriqlar yo'q"));
     }
 
     function linkBox(p) {
@@ -253,11 +289,32 @@
         HRG.mutate('obDeletePlan', { id: id }).then(function () { HRG.toast("O'chirildi"); }, function (e) { HRG.data.restore(snap); redraw(); HRG.toast(errText(e), 'err'); });
       });
     }));
+    if (HRG.perm('pdf') && HRG.ob.pdfBtn) dr.foot.appendChild(HRG.ob.pdfBtn(ctx()));
     dr.foot.appendChild(HRG.btn('Yopish', 'ghost', function () { dr.close(); }));
     paint();
   }
 
   /* ================= YANGI ONBOARDING (qo'lda va kanbandan) ================= */
+  // Kirish ma'lumotlari: parol FAQAT bir marta ko'rsatiladi (bazada faqat hash saqlanadi)
+  function accessText(plan, parol) {
+    return "Onboarding platformasi\nHavola: " + xodimBase() + "\nTelefon: " + plan.telefon + "\nParol: " + parol;
+  }
+  function xodimBase() { return location.href.replace(/[?#].*$/, '').replace(/[^\/]*$/, '') + 'xodim/'; }
+  function showAccess(plan, parol, done) {
+    var txt = accessText(plan, parol), fin = false;
+    function end() { if (!fin) { fin = true; if (done) done(); } }
+    HRG.modal({ title: 'Xodim uchun kirish ma\'lumotlari', body: h('div', null,
+      h('p', { text: 'Bu parol faqat hozir ko\'rsatiladi. Uni xodimga yuboring (keyin yangisini yaratish mumkin).' }),
+      h('dl', { class: 'dl ob-dl' }, h('dt', { text: 'Havola' }), h('dd', { text: xodimBase() }), h('dt', { text: 'Telefon' }), h('dd', { text: plan.telefon }), h('dt', { text: 'Parol' }), h('dd', null, h('b', { class: 'ob-pass', text: parol }))),
+      h('pre', { class: 'ob-share', text: txt })), actions: [
+      { label: 'Nusxalash', kind: '', onClick: function () { HRG.ob.copy(txt, 'Kirish ma\'lumotlari nusxalandi'); } },
+      { label: 'Tayyor', kind: 'primary', onClick: function (c) { c(); end(); } }] });
+  }
+  HRG.ob.copy = function (text, msg) {
+    function fb() { var t = h('textarea', { style: { position: 'fixed', opacity: '0' } }); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); HRG.toast(msg || 'Nusxalandi'); } catch (e) { HRG.toast("Nusxalab bo'lmadi", 'err'); } t.remove(); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { HRG.toast(msg || 'Nusxalandi'); }, fb); else fb();
+  };
+  HRG.ob.showAccess = showAccess;
   // preset: {ism, telefon, kompaniya, lavozim, nomzod_id, boshlanish}; o: {title, cancelLabel, confirmLabel, openAfter}
   HRG.openOnboardingStart = function (preset, o) {
     preset = preset || {}; o = o || {};
@@ -268,6 +325,16 @@
     var tpl = h('select'), mentor = h('input', { type: 'text', maxlength: 80, list: 'ob-mentors', placeholder: 'Mentor ismi' });
     var dl = h('datalist', { id: 'ob-mentors' }, (boot.users || []).map(function (u) { return h('option', { value: u.ism }); }));
     var start = h('input', { type: 'date', value: preset.boshlanish || HRG.today() });
+    var bolim = h('input', { type: 'text', maxlength: 120, value: preset.bolim || '', list: 'ob-bolims', placeholder: "Masalan: Sotuv bo'limi" });
+    var filial = h('input', { type: 'text', maxlength: 120, value: preset.filial || '', list: 'ob-fils', placeholder: 'Masalan: Chilonzor filiali' });
+    var dlB = h('datalist', { id: 'ob-bolims' }), dlF = h('datalist', { id: 'ob-fils' });
+    function fillLists() {
+      HRG.clear(dlB); HRG.clear(dlF);
+      var seen = {};
+      L('orgBol').forEach(function (b) { if (b.nomi && !seen[b.nomi]) { seen[b.nomi] = 1; dlB.appendChild(h('option', { value: b.nomi })); } });
+      try { HRG.filial.active(co.value).forEach(function (f) { dlF.appendChild(h('option', { value: f.nomi })); }); } catch (x) { }
+    }
+    co.addEventListener('change', fillLists); fillLists();
     var err = h('div', { class: 'form-err', role: 'alert' });
     function fillTpl() {
       HRG.clear(tpl);
@@ -279,21 +346,24 @@
     }
     co.addEventListener('change', fillTpl); fillTpl();
     var body = h('div', null, h('div', { class: 'form-grid' },
-      HRG.field('Xodim ismi', ism, { req: true, wide: true }), HRG.field('Telefon', tel), HRG.field('Kompaniya', co, { req: true }),
-      HRG.field('Shablon', tpl, { req: true, wide: true }), HRG.field('Mentor', mentor), HRG.field('Boshlanish sanasi', start, { req: true }), dl), err);
+      HRG.field('Xodim ismi', ism, { req: true, wide: true }), HRG.field('Telefon (xodim shu raqam bilan kiradi)', tel, { req: true }), HRG.field('Kompaniya', co, { req: true }),
+      HRG.field('Shablon', tpl, { req: true, wide: true }), HRG.field("Bo'lim", bolim, { req: true }), HRG.field('Filial', filial, { req: true }), HRG.field('Mentor', mentor), HRG.field('Boshlanish sanasi', start, { req: true }), dl, dlB, dlF), err);
     HRG.modal({ title: o.title || 'Yangi onboarding', body: body, actions: [
       { label: o.cancelLabel || 'Bekor qilish', kind: 'ghost', onClick: function (c) { c(); } },
       { label: o.confirmLabel || 'Boshlash', kind: 'primary', onClick: function (c, btn) {
         err.textContent = '';
         if (ism.value.trim().length < 2) { err.textContent = 'Xodim ismini kiriting.'; ism.focus(); return; }
+        if (String(tel.value).replace(/\D/g, '').length < 9) { err.textContent = 'Telefon raqamini kiriting (kamida 9 raqam): xodim shu raqam bilan kiradi.'; tel.focus(); return; }
         if (!co.value) { err.textContent = 'Kompaniyani tanlang.'; return; }
         if (!tpl.value) { err.textContent = 'Shablonni tanlang.'; return; }
+        if (!bolim.value.trim()) { err.textContent = "Bo'limni kiriting."; bolim.focus(); return; }
+        if (!filial.value.trim()) { err.textContent = 'Filialni kiriting.'; filial.focus(); return; }
         if (!start.value) { err.textContent = 'Boshlanish sanasini kiriting.'; return; }
         btn.disabled = true; btn.textContent = 'Yaratilmoqda…';
-        HRG.mutate('obCreatePlan', { nomzod_id: preset.nomzod_id || '', ism: ism.value, telefon: tel.value, kompaniya: co.value, shablon_id: tpl.value, mentor: mentor.value, boshlanish: start.value }).then(function (r) {
+        HRG.mutate('obCreatePlan', { nomzod_id: preset.nomzod_id || '', ism: ism.value, telefon: tel.value, kompaniya: co.value, shablon_id: tpl.value, bolim: bolim.value, filial: filial.value, mentor: mentor.value, boshlanish: start.value }).then(function (r) {
           HRG.data.upsert('obPlans', r.plan); r.tasks.forEach(function (t) { HRG.data.upsert('obTasks', t); });
           c(); HRG.toast('Onboarding boshlandi: ' + r.plan.ism); redraw();
-          if (o.openAfter) openPlan(r.plan.id);
+          showAccess(r.plan, r.parol, function () { if (o.openAfter) openPlan(r.plan.id); });
         }, function (e) { btn.disabled = false; btn.textContent = o.confirmLabel || 'Boshlash'; err.textContent = errText(e); });
       } }] });
   };
@@ -307,11 +377,11 @@
   };
 
   /* ================= SHABLONLAR ================= */
-  function backBtn() { return HRG.btn('← Onboarding', 'ghost', function () { OB.sub = 'list'; draw(); }); }
   function tplTasksOf(id) { return L('obTplTasks').filter(function (t) { return t.shablon_id === id; }).sort(function (a, b) { return a.bosqich - b.bosqich || a.tartib - b.tartib; }); }
   function drawTemplates() {
     var add = HRG.btn('Yangi shablon', 'primary', function () { OB.tpl = 'new'; draw(); }); add.prepend(HRG.icon('plus', 16));
-    rootEl.appendChild(HRG.pageHead('Onboarding shablonlari', "Lavozim bo'yicha vazifalar ro'yxati. Shablon o'zgarishi yangi onboardinglarga ta'sir qiladi, boshlangan rejalarga emas.", [backBtn(), add]));
+    rootEl.appendChild(HRG.pageHead('Onboarding shablonlari', "Lavozim bo'yicha vazifalar ro'yxati. Shablon o'zgarishi yangi onboardinglarga ta'sir qiladi, boshlangan rejalarga emas.", [add]));
+    rootEl.appendChild(tabsBar());
     var tpls = L('obTemplates').filter(function (t) { return HRG.coOk(t.kompaniya) || t.id === OB.tpl; });
     if (OB.tpl && OB.tpl !== 'new' && !byId('obTemplates', OB.tpl)) OB.tpl = '';
     if (!OB.tpl && tpls.length) OB.tpl = tpls[0].id;
@@ -438,7 +508,8 @@
   function blankQ() { return { q: '', options: ['', ''], correct: 0 }; }
   function drawTests() {
     var add = HRG.btn('Yangi test', 'primary', function () { OB.test = 'new'; OB.draft = null; draw(); }); add.prepend(HRG.icon('plus', 16));
-    rootEl.appendChild(HRG.pageHead('Onboarding testlari', "Xodim havola orqali topshiradigan testlar. To'g'ri javoblar faqat shu yerda ko'rinadi.", [backBtn(), add]));
+    rootEl.appendChild(HRG.pageHead('Onboarding testlari', "Xodim havola orqali topshiradigan testlar. To'g'ri javoblar faqat shu yerda ko'rinadi.", [add]));
+    rootEl.appendChild(tabsBar());
     var tests = L('obTests');
     if (OB.test && OB.test !== 'new' && !byId('obTests', OB.test)) { OB.test = ''; OB.draft = null; }
     if (!OB.test && tests.length) OB.test = tests[0].id;
@@ -464,6 +535,7 @@
     box.appendChild(head);
     d.savollar.forEach(function (q, qi) {
       var qt = h('textarea', { rows: 2, maxlength: 400, placeholder: 'Savol matni', oninput: function (e) { q.q = e.target.value; } }); qt.value = q.q;
+      var iz = h('input', { type: 'text', maxlength: 400, placeholder: "Tushuntirish (ixtiyoriy): kun testida to'g'ri javob bilan birga ko'rsatiladi", 'aria-label': 'Tushuntirish', value: q.izoh || '', oninput: function (e) { q.izoh = e.target.value; } });
       var group = 'q' + qi + '-' + Date.now();
       var opts = h('div', { class: 'ob-opts' }, q.options.map(function (o, oi) {
         return h('div', { class: 'ob-opt' },
@@ -472,7 +544,7 @@
           h('button', { type: 'button', class: 'icon-btn sm', disabled: q.options.length <= 2 ? true : null, 'aria-label': "Variantni o'chirish", onclick: function () { q.options.splice(oi, 1); if (q.correct === oi) q.correct = 0; else if (q.correct > oi) q.correct--; drawTestEditor(box); } }, '×'));
       }));
       box.appendChild(h('div', { class: 'card ob-q' }, h('div', { class: 'row-between' }, h('b', { text: (qi + 1) + '-savol' }),
-        HRG.btn("Savolni o'chirish", 'danger ghost sm', function () { d.savollar.splice(qi, 1); drawTestEditor(box); })), qt, opts,
+        HRG.btn("Savolni o'chirish", 'danger ghost sm', function () { d.savollar.splice(qi, 1); drawTestEditor(box); })), qt, opts, iz,
         h('div', { class: 'row-gap' }, HRG.btn("Variant qo'shish", 'ghost sm', function () { if (q.options.length >= 6) { HRG.toast('Eng ko\'pi bilan 6 ta variant.', 'warn'); return; } q.options.push(''); drawTestEditor(box); }), h('span', { class: 'muted ob-sub', text: "Radio tugma — to'g'ri javob" }))));
     });
     box.appendChild(h('div', { class: 'row-between', style: { margin: '12px 2px' } }, HRG.btn("Savol qo'shish", '', function () { d.savollar.push(blankQ()); drawTestEditor(box); })));
@@ -511,9 +583,13 @@
   function draw() {
     if (!rootEl) return;
     HRG.clear(rootEl);
-    if (OB.sub === 'templates') drawTemplates(); else if (OB.sub === 'tests') drawTests(); else drawList();
+    if (OB.sub === 'baza' && !HRG.perm('ob.baza')) OB.sub = 'kanban';
+    if ((OB.sub === 'templates' || OB.sub === 'tests') && !HRG.perm('ob.edit')) OB.sub = 'kanban';
+    if (OB.sub === 'templates') drawTemplates(); else if (OB.sub === 'tests') drawTests(); else if (OB.sub === 'list') drawList();
+    else if (OB.sub === 'baza') { rootEl.appendChild(HRG.pageHead('Onboarding bazasi', "Kontent (produktlar, skriptlar), kunlik reja, nazorat sozlamalari va qo'ng'iroq chek-listi.", null)); rootEl.appendChild(tabsBar()); HRG.ob.baza(rootEl); }
+    else { rootEl.appendChild(HRG.pageHead('Onboarding', "Yangi xodimlarning moslashuv va nazorat bosqichlari. Kartani bosqichga olib o'tish nazorat testini ochadi.", HRG.perm('ob.edit') ? [newBtn()] : null)); rootEl.appendChild(tabsBar()); HRG.ob.kanban(rootEl); }
   }
-  window.addEventListener('hashchange', function () { if (HRG.route() !== 'onboarding') { OB.sub = 'list'; OB.draft = null; } });
+  window.addEventListener('hashchange', function () { if (HRG.route() !== 'onboarding') { OB.sub = 'kanban'; OB.draft = null; } });
   HRG.views.onboarding = {
     render: function (root, tok) {
       rootEl = root;
