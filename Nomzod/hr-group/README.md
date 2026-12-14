@@ -107,6 +107,20 @@ Bosqichlar: 0 «Ishga kelishdan oldin», 1 «Birinchi kun», 2 «Birinchi hafta�
 
 Demo rejimida (`?demo=1`) 3 ta namunaviy onboarding bor. Xodim sahifasini demo ko'rish: `/hr-group/xodim/?t=demo` (yoki `t=demo-instruktor`, `t=demo-arabtili`), tarmoqsiz. Demo ma'lumot `js/ob-seed.js` da; u `HRGroup.gs` dagi `obSeedData_()` dan `node apps-script/make-ob-seed.js` bilan yaratiladi.
 
+## Onboarding 2.0
+
+Yangi xodim uchun kunlik reja, nazorat testlari va HR kuzatuvi. Eski onboarding (shablon + topshiriqlar + havola tokeni) ishlashda davom etadi: kunlik reja bo'lmagan rejalar `xodim/eski.js` orqali eski sahifada ochiladi.
+
+**Jadvallar** (`setupOnboarding2()` yaratadi): `obkont` (kontent), `obkun` (kunlik reja), `obnaz` (nazorat sozlamalari; `kun=0` + `shablon_id='kompaniya:avto|savod'` qatori — qo'ng'iroq chek-listi), `obprog` (xodim progressi), `obnat` (nazorat natijalari). `obplan` ga ustunlar qo'shildi: bolim, filial, parol_hash, salt, bosqich, texnik_ochiq, oxirgi_kirish.
+
+**Amallar.** Xodim (ommaviy, token bilan): `obLogin, obLogout, obMe, obOrientDone, obTaskTick, obKontSeen, obDayTestStart/Submit, obNazTestStart/Submit`. HR: `obMove, obSetPassword, obNazOpen, obNazGrade, obTexnikOpen` (ob.edit); `obNote, obAudioUpload, obAiAnalyze` (ob.edit yoki ob.izoh); `obKont*, obKun*, obNaz*` Save/Delete (ob.baza).
+
+**Xavfsizlik.** Parol hash+salt serverda qoladi; nazorat savollarining to'g'ri javoblari va tanlangan savollar brauzerga yuborilmaydi; kirish: telefon + 6 xonali parol, sessiya tokeni `obs_…`; qabul qilingan xodim faqat o'qiydi, rad etilganning kirishi yopiladi.
+
+**Deploy tartibi.** 1) HRGroup.gs ni yangilab, yangi versiya deploy qiling. 2) Editorda `setupOnboarding2()` ni bir marta ishga tushiring (idempotent: jadvallar, boshlang'ich kontent, testlar, kunlar). 3) `authorizeOnboarding2()` ni ishga tushirib, Drive/UrlFetch ruxsatlarini bering. 4) Script Properties: `GEMINI_API_KEY` (AI tahlil uchun), ixtiyoriy `GEMINI_MODEL`, `OB_AUDIO_FOLDER_ID`. 5) Frontend (`?v=24`) ni joylang.
+
+**Cheklovlar.** Kun testlarida to'g'ri javob ko'rsatiladi (bank bilan bir xil test nazoratda ishlatilsa, bank oshkor bo'lishi mumkin). Zapis fayllari shaxsiy Drive papkasida: havolani faqat skript egasi/papkaga ruxsatli akkaunt ochadi. Bitrix banki va ayrim kontent matnlari "HR to'ldiradi" deb belgilangan.
+
 ## Shartnoma ishlari moduli
 Admin va HR uchun («HR ish muhiti» → **Shartnoma ishlari**). Shartnoma 1-ilovasidagi kelishilgan ishlar ro'yxati: 4 bosqich + butun muddat (M) bandlari, jami 55 ta ish. Har bir ish uchun: «Bajarildi, qachonki» (DoD) mezoni va isbot. Belgi qo'yilganda holat `bajarildi`, sana va bajargan login saqlanadi.
 - Umumiy va bosqichlar bo'yicha progress; «Loyiha boshlangan sana» kiritilsa, bosqichlarning kalendar sanalari chiqadi va bosqich muddati o'tgan, lekin bajarilmagan ishlarda qizil «Muddati o'tgan» belgisi paydo bo'ladi.

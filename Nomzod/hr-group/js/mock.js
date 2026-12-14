@@ -947,7 +947,7 @@
       tests: ob.tests.filter(function (t) { return test[t.id]; }), fb: ob.fb.filter(function (f) { return plan[f.reja_id]; }) };
   }
   function obPlanBy(token) {
-    var p = S.ob.plans.filter(function (x) { return x.token === token; })[0];
+    var p = /^obs_/.test(token || '') ? obSess(token) : S.ob.plans.filter(function (x) { return x.token === token; })[0];
     if (!p) fail('BAD_LINK', "Havola noto'g'ri yoki eskirgan. HR xodimidan yangi havola so'rang.");
     if (p.holat === 'Xayrlashildi') fail('REVOKED', 'Bu havola endi faol emas.');
     return p;
