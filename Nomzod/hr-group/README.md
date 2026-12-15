@@ -105,7 +105,7 @@ Bosqichlar: 0 «Ishga kelishdan oldin», 1 «Birinchi kun», 2 «Birinchi hafta�
 - **Test serverda tekshiriladi:** savollar to'g'ri javobsiz yuboriladi; boshlanish vaqti serverda saqlanadi, vaqt chegarasi (+60 soniya imtiyoz) va urinishlar soni serverda tekshiriladi; xodimga faqat ball va o'tdi/o'tmadi qaytadi. Urinish topshirilganda hisoblanadi; boshlangan test sahifa yopilsa ham vaqt davom etadi. Jadvalda eng yaxshi ball saqlanadi. O'tish balidan keyin topshiriq avtomatik «Bajarildi» bo'ladi.
 - Ochiq amallar cheklangan: havola uchun daqiqasiga 60 so'rov, noma'lum havolalarga urinishlar jami 10 daqiqada 300 tagacha (CacheService). Ochiq amallar Jurnal'ga `login` bo'sh holda yoziladi.
 
-Demo rejimida (`?demo=1`) 3 ta namunaviy onboarding bor. Xodim sahifasini demo ko'rish: `/hr-group/xodim/?t=demo` (yoki `t=demo-instruktor`, `t=demo-arabtili`), tarmoqsiz. Demo ma'lumot `js/ob-seed.js` da; u `HRGroup.gs` dagi `obSeedData_()` dan `node apps-script/make-ob-seed.js` bilan yaratiladi.
+Demo rejimida (`?demo=1`) 3 ta namunaviy onboarding bor. Xodim sahifasini demo ko'rish: `/hr-group/xodim/?t=demo` (yoki `t=demo-instruktor`, `t=demo-arabtili`), tarmoqsiz. Demo ma'lumot `js/ob-seed.js` da; u `HRGroup.gs` dagi `obSeedData_()` dan `node apps-script/make-ob-seed.js` bilan yaratiladi. Onboarding 2.0 demo: Avto Akbar `?t=demo`; Savod call centre `?t=demo-savod`, Savod administrator `?t=demo-savod-admin` (parol: 123456).
 
 ## Onboarding 2.0
 
@@ -117,7 +117,7 @@ Yangi xodim uchun kunlik reja, nazorat testlari va HR kuzatuvi. Eski onboarding 
 
 **Xavfsizlik.** Parol hash+salt serverda qoladi; nazorat savollarining to'g'ri javoblari va tanlangan savollar brauzerga yuborilmaydi; kirish: telefon + 6 xonali parol, sessiya tokeni `obs_…`; qabul qilingan xodim faqat o'qiydi, rad etilganning kirishi yopiladi.
 
-**Deploy tartibi.** 1) HRGroup.gs ni yangilab, yangi versiya deploy qiling. 2) Editorda `setupOnboarding2()` ni bir marta ishga tushiring (idempotent: jadvallar, boshlang'ich kontent, testlar, kunlar). 3) `authorizeOnboarding2()` ni ishga tushirib, Drive/UrlFetch ruxsatlarini bering. 4) Script Properties: `GEMINI_API_KEY` (AI tahlil uchun), ixtiyoriy `GEMINI_MODEL`, `OB_AUDIO_FOLDER_ID`. 5) Frontend (`?v=24`) ni joylang.
+**Deploy tartibi.** 1) HRGroup.gs ni yangilab, yangi versiya deploy qiling. 2) Editorda `setupOnboarding2()` ni bir marta ishga tushiring (idempotent: jadvallar, boshlang'ich kontent, testlar, kunlar). 3) `authorizeOnboarding2()` ni ishga tushirib, Drive/UrlFetch ruxsatlarini bering. 4) Script Properties: `GEMINI_API_KEY` (AI tahlil uchun), ixtiyoriy `GEMINI_MODEL`, `OB_AUDIO_FOLDER_ID`. 5) Frontend (`?v=25`) ni joylang. 6) **Savod:** editorda `ob3UpdateSavod()` ni bir marta ishga tushiring — Savod call centre (TP-0007, shablon yo'q bo'lsa yaratiladi) va administrator (TP-0006) kontenti, kunlari, testlari va nazorat sozlamalarini yozadi (upsert: HR tahrirlagan kontentga tegilmaydi; qayta ishga tushirish xavfsiz). `setupOnboarding2()` ham Savod seed'ini faqat yo'q id lar bo'yicha qo'shadi. Kontent `shablon_id` bo'yicha ajratiladi: bo'sh — kompaniyaning hamma shablonlari, TP-0007 — faqat call centre, TP-0006 — faqat administrator.
 
 **Cheklovlar.** Kun testlarida to'g'ri javob ko'rsatiladi (bank bilan bir xil test nazoratda ishlatilsa, bank oshkor bo'lishi mumkin). Zapis fayllari shaxsiy Drive papkasida: havolani faqat skript egasi/papkaga ruxsatli akkaunt ochadi. Bitrix banki va ayrim kontent matnlari "HR to'ldiradi" deb belgilangan.
 
