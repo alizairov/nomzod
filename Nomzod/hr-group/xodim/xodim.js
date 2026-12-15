@@ -34,7 +34,7 @@
   function loadDemo() {
     if (!DEMO || window.HRG.mock) return Promise.resolve();
     window.HRG_MOCK_LAT = 300;
-    return ['filial', 'ob-seed', 'ob2-seed', 'loyiha-seed', 'org-seed', 'perms', 'mock'].reduce(function (p, n) { return p.then(function () { return loadScript('../js/' + n + '.js?v=24'); }); }, Promise.resolve());
+    return ['filial', 'ob-seed', 'ob2-seed', 'loyiha-seed', 'org-seed', 'perms', 'mock'].reduce(function (p, n) { return p.then(function () { return loadScript('../js/' + n + '.js?v=25'); }); }, Promise.resolve());
   }
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } return null; }
   function errBox(title, text, retry, extra) {
@@ -128,7 +128,7 @@
       return api('obMe');
     }).then(function (d) {
       if (!d) return;
-      if (d.eski_rejim) { window.XD_TOKEN = TOKEN; window.XD_DEMO = DEMO; return loadScript('eski.js?v=24').then(function () { window.XodimEski.start(); }); }
+      if (d.eski_rejim) { window.XD_TOKEN = TOKEN; window.XD_DEMO = DEMO; return loadScript('eski.js?v=25').then(function () { window.XodimEski.start(); }); }
       D = d; window.removeEventListener('hashchange', route); window.addEventListener('hashchange', route); route();
     }, fatal);
   }
@@ -186,7 +186,7 @@
     var grid = h('div', { class: 'xd-grid' });
     grid.appendChild(tile('orientation', 'Orientation', D.orientatsiya ? 'Tanishilgan' : 'Boshlang', '/o', { done: D.orientatsiya, hot: !D.orientatsiya }));
     grid.appendChild(tile('kompaniya', 'Kompaniya haqida', 'Tuzilma, filiallar', '/k'));
-    grid.appendChild(tile('produkt', 'Produkt', kontBy('produkt').length + ' ta kurs', '/p'));
+    grid.appendChild(tile('produkt', 'Produkt', kontBy('produkt').length + ' ta mahsulot', '/p'));
     grid.appendChild(tile('skript', 'Sotuv skriptlari', 'Namunalar', '/s'));
     grid.appendChild(tile('texnik', 'Texnik materiallar', texLocked ? od + '-kundan ochiladi' : tex.length + ' ta material', '/t', { lock: texLocked, open: false, lockText: "Texnik materiallar " + od + "-kundan ochiladi." }));
     grid.appendChild(tile('mundarija', 'Mundarija', 'Kunlar va vazifalar', '/d'));

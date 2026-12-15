@@ -1509,6 +1509,8 @@
     var sd = window.HRG_OB2_SEED || { tests: [], kont: [], kun: [], naz: [] }, stamp = new Date().toISOString();
     sd.tests.forEach(function (t) { if (!obFind(ob.tests, t.id)) ob.tests.push({ id: t.id, nomi: t.nomi, otish_bali: +t.otish_bali, vaqt_daqiqa: +t.vaqt_daqiqa, max_urinish: +t.max_urinish, savollar: JSON.parse(t.savollar) }); });
     ob.seq.test = Math.max(ob.seq.test, ob.tests.length + 100);
+    (sd.tpl || []).forEach(function (t) { if (!obFind(ob.tpls, t.id)) ob.tpls.push({ id: t.id, kompaniya: t.kompaniya, lavozim: t.lavozim, nomi: t.nomi, sinov_kun: +t.sinov_kun, faol: true, yaratilgan: stamp }); });
+    ob.seq.tpl = Math.max(ob.seq.tpl, ob.tpls.length);
     ob.kont = sd.kont.map(function (k) { return { id: k.id, kompaniya: k.kompaniya, shablon_id: k.shablon_id, bolim: k.bolim, nomi: k.nomi, qisqa: k.qisqa, matn: k.matn, video_url: k.video_url, havola: k.havola, narx: k.narx, davomiylik: k.davomiylik,
       faq: JSON.parse(k.faq || '[]'), ochilish_kun: +k.ochilish_kun, tartib: +k.tartib, faol: k.faol === 'ha', yangilangan: stamp, yangilagan: 'seed' }; });
     ob.kun = sd.kun.map(function (k) { return { id: k.id, shablon_id: k.shablon_id, kun: +k.kun, nomi: k.nomi, tavsif: k.tavsif, vazifalar: JSON.parse(k.vazifalar || '[]'), test_id: k.test_id, tartib: +k.tartib }; });
@@ -1626,14 +1628,14 @@
     var tp = ob.tpls.filter(function (t) { return t.id === 'TP-0001'; })[0]; if (!tp) return;
     var pn = function () { return 'PG-' + String(ob.prog.length + 1).padStart(5, '0'); };
     function prog(p, tur, ref, extra) { ob.prog.push(Object.assign({ id: pn(), reja_id: p.id, tur: tur, ref: ref, holat: 'bajarildi', ball: null, sana: T, qoshimcha: '' }, extra || {})); }
-    function days(p, upto, partial) {   // 1..upto kun to'liq (vazifalar + test); partial: keyingi kunda nechta vazifa
+    function days(p, upto, partial, tpId, konts) {   // 1..upto kun to'liq (vazifalar + test); partial: keyingi kunda nechta vazifa; tpId/konts: boshqa shablon (Savod demo)
       prog(p, 'orientation', '');
-      ob.kun.filter(function (k) { return k.shablon_id === tp.id; }).sort(function (a, b) { return a.kun - b.kun; }).forEach(function (k) {
+      ob.kun.filter(function (k) { return k.shablon_id === (tpId || tp.id); }).sort(function (a, b) { return a.kun - b.kun; }).forEach(function (k) {
         var full = k.kun <= upto, part = k.kun === upto + 1 ? partial : 0;
         k.vazifalar.forEach(function (v, i) { if (full || i < part) prog(p, 'vazifa', k.id + ':' + v.id); });
         if (full && k.test_id) prog(p, 'kuntest', k.id, { ball: 70 + (k.kun * 7) % 30, qoshimcha: JSON.stringify({ urinish: 1 + k.kun % 2, oxirgi: 80 }) });
       });
-      ['KN-0006', 'KN-0007', 'KN-0004'].forEach(function (id) { prog(p, 'kont', id); });
+      (konts || ['KN-0006', 'KN-0007', 'KN-0004']).forEach(function (id) { prog(p, 'kont', id); });
     }
     function mk(ism, tel, ago, pass, bos, token) {
       var r = obCreate(ob, { ism: ism, telefon: tel, kompaniya: 'avto', shablon_id: tp.id, mentor: 'Jasur Aliyev', boshlanish: HRG.addDays(T, -ago) }, 'hr', token);
@@ -1641,6 +1643,15 @@
     }
     function nat(p, kun, o) { var n = Object.assign({ id: 'NT-' + String(ob.nat.length + 1).padStart(5, '0'), reja_id: p.id, kun: kun, holat: 'yopiq', savollar: [], test_ball: null, test_sana: '', urinish: 0, suhbat: {}, suhbat_foiz: null, xulosa: '', qaror: '', zapis_bor: false, zapis_url: '', protokol: '', ai: null, baholagan: '', baholangan_sana: '' }, o); ob.nat.push(n); return n; }
     function mz(kun, v) { var o = {}, c = ob.naz.filter(function (n) { return n.shablon_id === tp.id && n.kun === kun; })[0]; if (c) c.mezonlar.forEach(function (m, i) { o[m.id] = v[i % v.length]; }); return o; }
+    // Savod demo: xodim/?t=demo-savod (call centre, TP-0007) va xodim/?t=demo-savod-admin (administrator, TP-0006); parol 123456
+    function mkSavod(tpId, ism, tel, lav, bolim, filial, ago, token) {
+      var r = obCreate(ob, { ism: ism, telefon: tel, kompaniya: 'savod', shablon_id: tpId, mentor: 'Mentor (demo)', boshlanish: HRG.addDays(T, -ago) }, 'hr', token);
+      Object.assign(r.plan, { bolim: bolim, filial: filial, parol: '123456', bosqich: 'jarayonda', texnik_ochiq: false, oxirgi_kirish: '' }); return r.plan;
+    }
+    if (ob.tpls.some(function (t) { return t.id === 'TP-0007'; })) {
+      var sc = mkSavod('TP-0007', 'Malika (Savod demo)', '+998 90 555 01 01', 'Sotuvchi operator', 'Sotuv bo\'limi', 'Call centre', 3, 'demo-savod'); days(sc, 2, 1, 'TP-0007', ['KN-0102', 'KN-0110', 'KN-0104']);
+      var sa = mkSavod('TP-0006', 'Dilshod (Savod demo)', '+998 90 555 02 02', 'Administrator', 'Ma\'muriyat', 'Chorsu', 3, 'demo-savod-admin'); days(sa, 2, 1, 'TP-0006', ['KN-0102', 'KN-0130', 'KN-0133']);
+    }
     var sardor = ob.plans.filter(function (p) { return p.token === 'demo'; })[0];
     if (sardor) { sardor.parol = '123456'; sardor.bosqich = 'jarayonda'; days(sardor, 3, 2); }
     var a = mk('Otabek Rustamov', '+998 90 777 88 99', 10, '777889', 'jarayonda', 'demo-otabek'); days(a, 6, 1);

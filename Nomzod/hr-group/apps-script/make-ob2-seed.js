@@ -1,10 +1,17 @@
-// Demo rejimi uchun ../js/ob2-seed.js ni HRGroup.gs dagi ob2SeedData_() dan qayta yaratadi (Onboarding 2.0: kontent, kunlar, nazorat, qo'shimcha testlar).
-// Ishlatish (faqat ob2SeedData_ o'zgargandan keyin kerak):  node apps-script/make-ob2-seed.js
+// Demo rejimi uchun ../js/ob2-seed.js ni HRGroup.gs dagi ob2SeedData_() (Avto Akbar) va ob3SavodSeedData_() (Savod: call centre TP-0007, administrator TP-0006) dan qayta yaratadi
+// (Onboarding 2.0: kontent, kunlar, nazorat, qo'shimcha testlar, qo'shimcha shablonlar).
+// Ishlatish (faqat ob2SeedData_ yoki ob3SavodSeedData_ o'zgargandan keyin kerak):  node apps-script/make-ob2-seed.js
 const fs = require('fs'), path = require('path');
 const src = fs.readFileSync(path.join(__dirname, 'HRGroup.gs'), 'utf8');
-const m = /function ob2SeedData_\(ctx\) \{[\s\S]*?\n\}\n/.exec(src);
-if (!m) throw new Error('ob2SeedData_ topilmadi');
-const data = new Function(m[0] + '\nreturn ob2SeedData_({ tpl: "TP-0001", test: { yoriqnoma: "TS-0001", mahsulot: "TS-0002" }, stamp: "" });')();
-const head = "/* HR Group — Onboarding 2.0 boshlang'ich ma'lumotlari (demo rejimi uchun). AVTOMATIK YARATILGAN: apps-script/HRGroup.gs dagi ob2SeedData_() dan. Qo'lda tahrirlamang. */\n";
+function grab(name) { const m = new RegExp('function ' + name + '\\(ctx\\) \\{[\\s\\S]*?\\n\\}\\n').exec(src); if (!m) throw new Error(name + ' topilmadi'); return m[0]; }
+const both = new Function(grab('ob2SeedData_') + '\n' + grab('ob3SavodSeedData_') +
+  '\nreturn { a: ob2SeedData_({ tpl: "TP-0001", test: { yoriqnoma: "TS-0001", mahsulot: "TS-0002" }, stamp: "" }), s: ob3SavodSeedData_({ tplCC: "TP-0007", tplAdmin: "TP-0006", stamp: "" }) };')();
+const data = both.a, sav = both.s;
+data.tpl = sav.tpl;
+['tests', 'kont', 'kun', 'naz'].forEach(k => {
+  const ids = new Set(sav[k].map(x => x.id));
+  data[k] = data[k].filter(x => !ids.has(x.id)).concat(sav[k]);   // bir xil id (masalan, KN-0003) bo'lsa Savod versiyasi ustun
+});
+const head = "/* HR Group — Onboarding 2.0 boshlang'ich ma'lumotlari (demo rejimi uchun). AVTOMATIK YARATILGAN: apps-script/HRGroup.gs dagi ob2SeedData_() va ob3SavodSeedData_() dan. Qo'lda tahrirlamang. */\n";
 fs.writeFileSync(path.join(__dirname, '..', 'js', 'ob2-seed.js'), head + 'window.HRG_OB2_SEED = ' + JSON.stringify(data) + ';\n');
-console.log('js/ob2-seed.js yozildi:', data.tests.length, 'test,', data.kont.length, 'kontent,', data.kun.length, 'kun,', data.naz.length, 'nazorat');
+console.log('js/ob2-seed.js yozildi:', data.tests.length, 'test,', data.kont.length, 'kontent,', data.kun.length, 'kun,', data.naz.length, 'nazorat,', data.tpl.length, 'shablon');
