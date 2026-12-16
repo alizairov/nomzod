@@ -17,11 +17,11 @@
   function progOf(planId) { return L('obProg').filter(function (r) { return r.reja_id === planId; }); }
   // Kunlik reja bo'yicha progress: {has, orient, days:[{k, tasks:[{v, done}], test, prog, done, open}], done, total, pct, cur}
   OBX.dayState = function (p) {
-    var days = daysOf(p), prog = progOf(p.id), orient = prog.some(function (r) { return r.tur === 'orientation'; }), tasks = {}, tests = {};
-    prog.forEach(function (r) { if (r.tur === 'vazifa') tasks[r.ref] = true; else if (r.tur === 'kuntest') tests[r.ref] = r; });
+    var days = daysOf(p), prog = progOf(p.id), orient = prog.some(function (r) { return r.tur === 'orientation'; }), tasks = {}, tests = {}, ans = {};
+    prog.forEach(function (r) { if (r.tur === 'vazifa') { tasks[r.ref] = true; if (String(r.qoshimcha || '').charAt(0) === '{') { try { ans[r.ref] = String(JSON.parse(r.qoshimcha).javob || ''); } catch (e) { } } } else if (r.tur === 'kuntest') tests[r.ref] = r; });
     var prev = orient, total = 1, done = orient ? 1 : 0, cur = null;
     var out = days.map(function (k) {
-      var ts = (k.vazifalar || []).map(function (v) { return { v: v, done: !!tasks[k.id + ':' + v.id] }; }), tp = k.test_id ? tests[k.id] || null : null;
+      var ts = (k.vazifalar || []).map(function (v) { return { v: v, done: !!tasks[k.id + ':' + v.id], javob: ans[k.id + ':' + v.id] || '' }; }), tp = k.test_id ? tests[k.id] || null : null;
       var all = ts.every(function (t) { return t.done; }), dn = all && (!k.test_id || !!tp), open = !!prev;
       total += ts.length + (k.test_id ? 1 : 0); done += ts.filter(function (t) { return t.done; }).length + (k.test_id && tp ? 1 : 0);
       var row = { k: k, tasks: ts, test: k.test_id ? { id: k.test_id, prog: tp } : null, done: dn, open: open, partial: !dn && (ts.some(function (t) { return t.done; }) || !!tp) };
@@ -56,14 +56,14 @@
     var p = c.plan(), st = OBX.dayState(p);
     if (!st.has) { pane.appendChild(HRG.empty("Bu shablonda kunlik reja yo'q", "Eski rejim: «Tashkiliy topshiriqlar» bo'limiga qarang yoki «Onboarding bazasi > Kunlik reja» da kunlarni qo'shing.")); return; }
     var seen = progOf(p.id).filter(function (r) { return r.tur === 'kont'; }).length;
-    pane.appendChild(h('div', { class: 'kpis ob-mini' }, OBX.kpi('Progress', st.pct + '%', st.done + ' / ' + st.total), OBX.kpi('Orientation', st.orient ? 'Tayyor' : 'Kutilmoqda', '', st.orient ? '' : 'warn'),
+    pane.appendChild(h('div', { class: 'kpis ob-mini' }, OBX.kpi('Progress', st.pct + '%', st.done + ' / ' + st.total), OBX.kpi('Kirish qismi', st.orient ? 'Tayyor' : 'Kutilmoqda', '', st.orient ? '' : 'warn'),
       OBX.kpi("Ko'rilgan materiallar", seen, ''), OBX.kpi('Joriy kun', st.cur ? st.cur.k.kun : '—', st.cur ? st.cur.k.nomi : 'Hammasi bajarilgan')));
     var list = h('div', { class: 'ob-days' });
     st.days.forEach(function (d) {
       var ok = d.tasks.filter(function (t) { return t.done; }).length, cls = d.done ? 'done' : (!d.open ? 'lock' : (d.partial ? 'part' : ''));
       var row = h('details', { class: 'ob-day ' + cls }, h('summary', null, h('b', { text: d.k.kun + '-kun' }), h('span', { text: d.k.nomi }), h('span', { class: 'muted', text: ok + '/' + d.tasks.length + (d.test ? ' · test' + (d.test.prog ? ': ' + d.test.prog.ball + '%' : ': —') : '') }),
         HRG.badge(d.done ? 'Tayyor' : (!d.open ? 'Qulf' : (d.partial ? 'Jarayonda' : 'Ochiq')), d.done ? 'ok' : (!d.open ? '' : 'info'))));
-      d.tasks.forEach(function (t) { row.appendChild(h('div', { class: 'ob-dt' + (t.done ? ' done' : '') }, h('i', { text: t.done ? '✓' : '○' }), h('span', { text: t.v.nomi }))); });
+      d.tasks.forEach(function (t) { row.appendChild(h('div', { class: 'ob-dt' + (t.done ? ' done' : '') }, h('i', { text: t.done ? '✓' : '○' }), h('span', null, t.v.nomi, t.v.javob ? h('small', { class: 'muted', text: ' · yozma javob' }) : null, t.javob ? h('div', { class: 'ob-ans', text: t.javob }) : null))); });
       list.appendChild(row);
     });
     pane.appendChild(list);

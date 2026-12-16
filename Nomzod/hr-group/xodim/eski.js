@@ -51,7 +51,7 @@
   function load() {
     HRG.clear(app); app.appendChild(h('div', { class: 'xd-wrap' }, HRG.skeleton(3)));
     if (!TOKEN) { errBox('Havola topilmadi', "Manzilda xodim kodi yo'q. HR xodimi yuborgan havolani to'liq oching."); return; }
-    var pre = DEMO && !window.HRG.mock ? loadScript('../js/ob-seed.js?v=25').then(function () { window.HRG_MOCK_LAT = 350; return loadScript('../js/mock.js?v=25'); }) : Promise.resolve();
+    var pre = DEMO && !window.HRG.mock ? loadScript('../js/ob-seed.js?v=26').then(function () { window.HRG_MOCK_LAT = 350; return loadScript('../js/mock.js?v=26'); }) : Promise.resolve();
     pre.then(function () { return api('obEmployeeView'); }).then(function (d) { D = d; render(); }, fail);
   }
   function render() {

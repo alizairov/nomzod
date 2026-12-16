@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var HRG = window.HRG, h = HRG.h, OBX = HRG.ob;
-  var BOLIM = [{ k: 'orientation', t: 'Orientation' }, { k: 'kompaniya', t: 'Kompaniya haqida' }, { k: 'produkt', t: 'Produkt' }, { k: 'skript', t: 'Sotuv skriptlari' }, { k: 'texnik', t: 'Texnik materiallar' }];
+  var BOLIM = [{ k: 'orientation', t: 'Kirish qismi' }, { k: 'kompaniya', t: 'Kompaniya haqida' }, { k: 'produkt', t: 'Produkt' }, { k: 'skript', t: 'Sotuv skriptlari' }, { k: 'texnik', t: 'Texnik materiallar' }];
   var BT = {}; BOLIM.forEach(function (b) { BT[b.k] = b.t; });
   var S = { tab: 'kont', co: '', bolim: 'produkt', tpl: '' };
   function L(n) { return HRG.data.list(n); }
@@ -127,7 +127,8 @@
       d.vazifalar.forEach(function (v, i) {
         var kc = HRG.select(kontOptions(co), v.kont_id, { 'aria-label': 'Material', onchange: function (e) { v.kont_id = e.target.value; } });
         box.appendChild(h('div', { class: 'ob-vaz-r' }, h('div', { class: 'ob-vaz-in' }, h('input', { type: 'text', maxlength: 200, value: v.nomi, placeholder: (i + 1) + '-vazifa', 'aria-label': (i + 1) + '-vazifa nomi', oninput: function (e) { v.nomi = e.target.value; } }),
-          h('input', { type: 'text', maxlength: 500, value: v.tavsif || '', placeholder: 'Izoh (ixtiyoriy)', 'aria-label': 'Izoh', oninput: function (e) { v.tavsif = e.target.value; } }), kc),
+          h('input', { type: 'text', maxlength: 500, value: v.tavsif || '', placeholder: 'Izoh (ixtiyoriy)', 'aria-label': 'Izoh', oninput: function (e) { v.tavsif = e.target.value; } }), kc,
+            h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: v.javob === true ? true : null, onchange: function (e) { v.javob = e.target.checked; } }), ' Yozma javob')),
           h('div', { class: 'ob-vaz-ac' }, h('button', { type: 'button', class: 'icon-btn sm', disabled: i === 0 ? true : null, 'aria-label': 'Yuqoriga', onclick: function () { d.vazifalar.splice(i - 1, 0, d.vazifalar.splice(i, 1)[0]); paint(); } }, '↑'),
             h('button', { type: 'button', class: 'icon-btn sm', disabled: i === d.vazifalar.length - 1 ? true : null, 'aria-label': 'Pastga', onclick: function () { d.vazifalar.splice(i + 1, 0, d.vazifalar.splice(i, 1)[0]); paint(); } }, '↓'),
             h('button', { type: 'button', class: 'icon-btn sm', 'aria-label': "O'chirish", onclick: function () { d.vazifalar.splice(i, 1); paint(); } }, '×'))));

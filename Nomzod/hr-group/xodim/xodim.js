@@ -9,8 +9,8 @@
   var app = document.getElementById('app');
   var LOGOS = { avto: '../logos/avtoakbar.svg', savod: '../logos/savod.svg' };
   var SKEY = 'hrg_xd_sess' + (DEMO ? '_demo' : '');
-  var D = null, TOKEN = LINK, VIA_SESSION = false, busy = {};
-  var SEC = { orientation: 'Orientation', kompaniya: 'Kompaniya haqida', produkt: 'Produkt', skript: 'Sotuv skriptlari', texnik: 'Texnik materiallar' };
+  var D = null, TOKEN = LINK, VIA_SESSION = false, busy = {}, FROM = null;   // FROM: kun sahifasidan ochilgan material/bo'lim { day, kun, sec } — Orqaga tugmasi shu kunga qaytaradi
+  var SEC = { orientation: 'Kirish qismi', kompaniya: 'Kompaniya haqida', produkt: 'Produkt', skript: 'Sotuv skriptlari', texnik: 'Texnik materiallar' };
   var ICO = { orientation: 'M4 5h16v14H4zM8 9h8M8 13h5', kompaniya: 'M4 20V8l8-4 8 4v12M9 20v-6h6v6', produkt: 'M12 3l8 4v10l-8 4-8-4V7zM12 12l8-5M12 12v9M12 12L4 7', skript: 'M5 4h14v12H9l-4 4zM8 8h8M8 12h5',
     texnik: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2', mundarija: 'M5 6h14M5 12h14M5 18h14', nazorat: 'M9 12l2 2 4-4M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6z', lock: 'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3', test: 'M8 3h8l3 3v15H5V3zM9 11h6M9 15h6' };
 
@@ -34,7 +34,7 @@
   function loadDemo() {
     if (!DEMO || window.HRG.mock) return Promise.resolve();
     window.HRG_MOCK_LAT = 300;
-    return ['filial', 'ob-seed', 'ob2-seed', 'loyiha-seed', 'org-seed', 'perms', 'mock'].reduce(function (p, n) { return p.then(function () { return loadScript('../js/' + n + '.js?v=25'); }); }, Promise.resolve());
+    return ['filial', 'ob-seed', 'ob2-seed', 'loyiha-seed', 'org-seed', 'perms', 'mock'].reduce(function (p, n) { return p.then(function () { return loadScript('../js/' + n + '.js?v=26'); }); }, Promise.resolve());
   }
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } return null; }
   function errBox(title, text, retry, extra) {
@@ -82,7 +82,10 @@
   function kont(id) { return (D.kontent || []).filter(function (k) { return k.id === id; })[0]; }
   function kontBy(bolim) { return (D.kontent || []).filter(function (k) { return k.bolim === bolim; }); }
   function setHash(x) { if (location.hash !== '#' + x) location.hash = x; else route(); }
-  function back(to) { return h('button', { type: 'button', class: 'xd-back', onclick: function () { setHash(to || '/'); } }, '‹ Orqaga'); }
+  function back(to, label) { return h('button', { type: 'button', class: 'xd-back', onclick: function () { setHash(to || '/'); } }, label || '‹ Orqaga'); }
+  function fromDay() { var f = FROM, k = f && (D.kunlar || []).filter(function (x) { return x.id === f.day; })[0]; return k ? { id: k.id, kun: k.kun } : null; }
+  function dayBackLabel(f) { return f.kun + '-kunga qaytish'; }
+  function markFrom(k) { return function () { FROM = { day: k.id, kun: k.kun, sec: false }; }; }
   function once(key, fn) { if (busy[key]) return; busy[key] = true; var done = function () { delete busy[key]; }; var r = fn(); if (r && r.then) r.then(done, done); else done(); }
   function merge(st) { if (st) Object.keys(st).forEach(function (k) { D[k] = st[k]; }); }
   function writable() { return D.plan.yozish !== false; }
@@ -115,9 +118,9 @@
         DEMO ? h('p', { class: 'muted xd-hint', text: 'Demo: 90 111 22 33 · parol 123456' }) : h('p', { class: 'muted xd-hint', text: 'Parolni unutdingizmi? HR xodimiga murojaat qiling.' }))));
     setTimeout(function () { try { pass.value ? null : tel.focus(); } catch (e) { } }, 50);
   }
-  function logoutLocal() { store(SKEY, null); VIA_SESSION = false; TOKEN = ''; D = null; }
+  function logoutLocal() { store(SKEY, null); VIA_SESSION = false; TOKEN = ''; D = null; FROM = null; DRAFT = {}; TQ.q.length = 0; }
   function logout() {
-    var t = TOKEN; api('obLogout', {}).then(function () { }, function () { }); logoutLocal(); location.hash = ''; showLogin();
+    tickWait().then(function () { api('obLogout', {}).then(function () { }, function () { }); logoutLocal(); location.hash = ''; showLogin(); });
   }
 
   /* ---------- Yuklash ---------- */
@@ -128,7 +131,7 @@
       return api('obMe');
     }).then(function (d) {
       if (!d) return;
-      if (d.eski_rejim) { window.XD_TOKEN = TOKEN; window.XD_DEMO = DEMO; return loadScript('eski.js?v=25').then(function () { window.XodimEski.start(); }); }
+      if (d.eski_rejim) { window.XD_TOKEN = TOKEN; window.XD_DEMO = DEMO; return loadScript('eski.js?v=26').then(function () { window.XodimEski.start(); }); }
       D = d; window.removeEventListener('hashchange', route); window.addEventListener('hashchange', route); route();
     }, fatal);
   }
@@ -138,6 +141,7 @@
   function route() {
     if (!D) return;
     var p = (location.hash || '#/').replace(/^#/, '').split('/').filter(Boolean), a = p[0] || '', id = p[1] || '';
+    if (['o', 'k', 'p', 's', 't'].indexOf(a) < 0) FROM = null;   // bosh sahifa, mundarija, kunlar, nazorat: kelib chiqish yodlanmaydi
     document.body.setAttribute('data-brand', D.plan.kompaniya);
     HRG.clear(app);
     var frame = h('div', null, DEMO ? h('div', { class: 'xd-demo', text: "Demo rejimi — ma'lumotlar xayoliy" }) : null, header()), wrap = h('div', { class: 'xd-wrap' });
@@ -177,14 +181,14 @@
     w.appendChild(h('section', { class: 'xd-hero xd-hero2' }, h('div', { class: 'xd-hero-t' }, h('h1', { text: 'Salom, ' + p.ism }), h('p', { text: p.lavozim + (co ? ' · ' + co.full : '') }),
       h('div', { class: 'xd-facts' }, h('span', null, kun < 1 ? 'Ishga chiqishgacha ' : '', h('b', { text: kun < 1 ? (1 - kun) + ' kun' : kun + '-kun / ' + sinov })), p.mentor ? h('span', null, 'Mentor: ', h('b', { text: p.mentor })) : null)), ring(pr.foiz)));
     if (!writable()) w.appendChild(h('div', { class: 'notice' }, h('b', { text: 'Onboarding yakunlandi. ' }), "Tabriklaymiz! Materiallar faqat ko'rish uchun ochiq."));
-    if (!D.orientatsiya && writable()) w.appendChild(h('div', { class: 'xd-cta' }, h('div', null, h('b', { text: 'Avval Orientation bilan tanishing' }), h('p', { text: "Platforma qanday ishlashini bilib oling. Shundan keyin kunlar ochiladi." })), HRG.btn('Boshlash', 'primary', function () { setHash('/o'); })));
+    if (!D.orientatsiya && writable()) w.appendChild(h('div', { class: 'xd-cta' }, h('div', null, h('b', { text: 'Avval «Kirish qismi» bilan tanishing' }), h('p', { text: "Platforma qanday ishlashini bilib oling. Shundan keyin kunlar ochiladi." })), HRG.btn('Boshlash', 'primary', function () { setHash('/o'); })));
     var open = (D.nazorat && D.nazorat.ochiq) || [];
     open.forEach(function (n) {
       w.appendChild(h('div', { class: 'xd-test-card' }, h('div', null, h('b', { text: n.nomi + ': test ochiq' }), h('p', { text: n.savol_soni + ' savol · ' + n.vaqt_daqiqa + ' daqiqa · bir urinish. Tayyor bo\'lganda boshlang.' })), HRG.btn('Testni boshlash', 'primary', function () { nazTest(n); })));
     });
     var tex = kontBy('texnik'), texLocked = tex.length && tex.every(function (k) { return k.qulf; }), od = tex.reduce(function (m, k) { return k.ochilish_kun ? Math.min(m, k.ochilish_kun) : m; }, 999);
     var grid = h('div', { class: 'xd-grid' });
-    grid.appendChild(tile('orientation', 'Orientation', D.orientatsiya ? 'Tanishilgan' : 'Boshlang', '/o', { done: D.orientatsiya, hot: !D.orientatsiya }));
+    grid.appendChild(tile('orientation', 'Kirish qismi', D.orientatsiya ? 'Tanishilgan' : 'Boshlang', '/o', { done: D.orientatsiya, hot: !D.orientatsiya }));
     grid.appendChild(tile('kompaniya', 'Kompaniya haqida', 'Tuzilma, filiallar', '/k'));
     grid.appendChild(tile('produkt', 'Produkt', kontBy('produkt').length + ' ta mahsulot', '/p'));
     grid.appendChild(tile('skript', 'Sotuv skriptlari', 'Namunalar', '/s'));
@@ -217,9 +221,10 @@
     window.addEventListener('afterprint', after); setTimeout(function () { try { window.print(); } catch (e) { after(); } }, 100); setTimeout(after, 60000);
   }
 
-  /* ---------- Orientation ---------- */
+  /* ---------- Kirish qismi (orientation) ---------- */
   function orient(w) {
-    w.appendChild(back('/')); w.appendChild(h('h1', { class: 'xd-h1', text: 'Orientation' }));
+    var f = fromDay(); if (f) FROM.sec = true;
+    w.appendChild(f ? back('/d/' + f.id, '‹ ' + dayBackLabel(f)) : back('/')); w.appendChild(h('h1', { class: 'xd-h1', text: 'Kirish qismi' }));
     var items = kontBy('orientation'); if (!items.length) w.appendChild(h('div', { class: 'xd-empty', text: "Hozircha material yo'q." }));
     items.forEach(function (k) {
       var c = h('article', { class: 'xd-card xd-mat' }, h('h2', { text: k.nomi })); if (k.matn) c.appendChild(md(k.matn)); var v = videoEl(k.video_url); if (v) c.appendChild(v);
@@ -240,7 +245,8 @@
   var BACK = { kompaniya: '/k', produkt: '/p', skript: '/s', texnik: '/t' };
   function section(w, bolim, id) {
     if (id) { material(w, bolim, id); return; }
-    w.appendChild(back('/')); w.appendChild(h('h1', { class: 'xd-h1', text: SEC[bolim] }));
+    var f = fromDay(); if (f) FROM.sec = true;   // bo'lim kundan ochilgan: material Orqaga -> bo'lim, bo'lim Orqaga -> kun
+    w.appendChild(f ? back('/d/' + f.id, '‹ ' + dayBackLabel(f)) : back('/')); w.appendChild(h('h1', { class: 'xd-h1', text: SEC[bolim] }));
     if (bolim === 'kompaniya') aboutBlock(w);
     var items = kontBy(bolim);
     if (bolim === 'texnik' && items.length && items.every(function (k) { return k.qulf; })) w.appendChild(h('div', { class: 'notice' }, h('b', { text: 'Bu bo\'lim hali yopiq. ' }), 'Texnik materiallar ' + items[0].ochilish_kun + '-kundan ochiladi yoki HR oldinroq ochishi mumkin.'));
@@ -254,7 +260,7 @@
     w.appendChild(cards);
   }
   function material(w, bolim, id) {
-    var k = kont(id); w.appendChild(back(BACK[bolim]));
+    var k = kont(id), f = fromDay(), direct = f && !FROM.sec; w.appendChild(direct ? back('/d/' + f.id, '‹ ' + dayBackLabel(f)) : back(BACK[bolim]));
     if (!k || k.qulf) { w.appendChild(h('div', { class: 'xd-empty', text: k ? k.ochilish_kun + '-kundan ochiladi.' : 'Material topilmadi.' })); return; }
     w.appendChild(h('h1', { class: 'xd-h1', text: k.nomi }));
     if (k.narx || k.davomiylik) w.appendChild(h('div', { class: 'xd-chips big' }, k.narx ? h('span', { class: 'xd-chip price', text: k.narx }) : null, k.davomiylik ? h('span', { class: 'xd-chip', text: k.davomiylik }) : null));
@@ -266,6 +272,7 @@
       w.appendChild(h('h2', { class: 'xd-h2', text: 'Ko\'p beriladigan savollar' }));
       k.faq.forEach(function (f) { w.appendChild(h('details', { class: 'xd-faq' }, h('summary', { text: f.q }), md(f.a))); });
     }
+    if (f) w.appendChild(h('div', { class: 'xd-foot' }, HRG.btn(dayBackLabel(f), 'primary xd-big', function () { setHash('/d/' + f.id); })));
     if (writable() && D.korildi && D.korildi.indexOf(k.id) < 0) { D.korildi.push(k.id); api('obKontSeen', { kontId: k.id }).then(null, function () { }); }
   }
   function aboutBlock(w) {
@@ -283,7 +290,7 @@
   /* ---------- Mundarija va kun ---------- */
   function daysPage(w) {
     w.appendChild(back('/')); w.appendChild(h('h1', { class: 'xd-h1', text: 'Mundarija' }));
-    if (!D.orientatsiya) w.appendChild(h('div', { class: 'notice' }, 'Kunlar ', h('b', { text: 'Orientation' }), ' tugagach ochiladi. ', h('a', { href: '#/o', text: 'Orientation ga o\'tish' })));
+    if (!D.orientatsiya) w.appendChild(h('div', { class: 'notice' }, 'Kunlar ', h('b', { text: 'Kirish qismi' }), ' tugagach ochiladi. ', h('a', { href: '#/o', text: 'Kirish qismiga o\'tish' })));
     w.appendChild(daysList());
   }
   function dayPage(w, id) {
@@ -291,43 +298,95 @@
     if (!k) { w.appendChild(h('div', { class: 'xd-empty', text: 'Kun topilmadi.' })); return; }
     w.appendChild(h('h1', { class: 'xd-h1', text: k.kun + '-kun: ' + k.nomi }));
     if (k.holat === 'qulf') {
-      w.appendChild(h('div', { class: 'notice' }, h('b', { text: 'Bu kun hali ochilmagan. ' }), D.orientatsiya ? "Oldingi kunning barcha vazifalarini belgilab, testini topshiring." : 'Avval Orientation bilan tanishing.'));
+      w.appendChild(h('div', { class: 'notice' }, h('b', { text: 'Bu kun hali ochilmagan. ' }), D.orientatsiya ? "Oldingi kunning barcha vazifalarini belgilab, testini topshiring." : 'Avval «Kirish qismi» bilan tanishing.'));
       w.appendChild(h('div', { class: 'xd-card xd-lockl' }, h('h2', { text: 'Bu kunning vazifalari' }), h('ul', { class: 'xd-ul' }, k.vazifalar.map(function (v) { return h('li', { text: v.nomi }); }))));
       return;
     }
     if (k.tavsif) w.appendChild(h('p', { class: 'muted', text: k.tavsif }));
     w.appendChild(h('h2', { class: 'xd-h2', text: "Bugun siz quyidagilarni o'rganishingiz kerak" }));
-    var list = h('div', { class: 'xd-checks' });
+    var list = h('div', { class: 'xd-checks' }), ui = DAYUI = { kid: k.id, rows: {}, tb: null, hint: null };
     k.vazifalar.forEach(function (v) {
-      var cb = h('input', { type: 'checkbox', checked: v.bajarildi ? true : null, disabled: writable() ? null : true, 'aria-label': v.nomi, onchange: function () { tick(k, v, cb); } });
-      var links = h('div', { class: 'xd-vl' });
-      if (v.kont_id && /^bolim:/.test(v.kont_id)) { var sec = v.kont_id.slice(6), to = { kompaniya: '/k', produkt: '/p', skript: '/s', texnik: '/t', orientation: '/o' }[sec]; if (to) links.appendChild(h('a', { class: 'btn sm', href: '#' + to, text: (SEC[sec] || 'Bo\'lim') + ' ›' })); }
-      else if (v.kont_id) { var m = kont(v.kont_id); if (m) { var to2 = { kompaniya: '/k/', produkt: '/p/', skript: '/s/', texnik: '/t/' }[m.bolim]; if (to2 && !m.qulf) links.appendChild(h('a', { class: 'btn sm', href: '#' + to2 + m.id, text: m.nomi + ' ›' })); else if (m.qulf) links.appendChild(h('span', { class: 'muted', text: m.nomi + ': ' + m.ochilish_kun + '-kundan' })); } }
+      var links = h('div', { class: 'xd-vl' }), mk = markFrom(k);
+      if (v.kont_id && /^bolim:/.test(v.kont_id)) { var sec = v.kont_id.slice(6), to = { kompaniya: '/k', produkt: '/p', skript: '/s', texnik: '/t', orientation: '/o' }[sec]; if (to) links.appendChild(h('a', { class: 'btn sm', href: '#' + to, onclick: mk, text: (SEC[sec] || 'Bo\'lim') + ' ›' })); }
+      else if (v.kont_id) { var m = kont(v.kont_id); if (m) { var to2 = { kompaniya: '/k/', produkt: '/p/', skript: '/s/', texnik: '/t/' }[m.bolim]; if (to2 && !m.qulf) links.appendChild(h('a', { class: 'btn sm', href: '#' + to2 + m.id, onclick: mk, text: m.nomi + ' ›' })); else if (m.qulf) links.appendChild(h('span', { class: 'muted', text: m.nomi + ': ' + m.ochilish_kun + '-kundan' })); } }
       if (HRG.safeUrl(v.havola)) links.appendChild(h('a', { class: 'btn sm', href: v.havola, target: '_blank', rel: 'noopener noreferrer', text: 'Havola ↗' }));
-      list.appendChild(h('label', { class: 'xd-chk' + (v.bajarildi ? ' done' : '') }, cb, h('span', { class: 'xd-chk-b' }, h('b', { text: v.nomi }), v.tavsif ? h('small', { text: v.tavsif }) : null, links.childNodes.length ? links : null)));
+      if (v.javob) { list.appendChild(answerRow(k, v, links, ui)); return; }
+      var cb = h('input', { type: 'checkbox', checked: v.bajarildi ? true : null, disabled: writable() ? null : true, 'aria-label': v.nomi, onchange: function () { if (!writable()) { cb.checked = !!v.bajarildi; return; } tickAdd(k.id, v.id, cb.checked); } });
+      var row = h('label', { class: 'xd-chk' + (v.bajarildi ? ' done' : '') }, cb, h('span', { class: 'xd-chk-b' }, h('b', { text: v.nomi }), v.tavsif ? h('small', { text: v.tavsif }) : null, links.childNodes.length ? links : null));
+      ui.rows[v.id] = { row: row, cb: cb, btn: null }; list.appendChild(row);
     });
     if (!k.vazifalar.length) list.appendChild(h('div', { class: 'xd-empty', text: "Bu kunda vazifa yo'q." }));
     w.appendChild(list);
     if (k.test) {
       var all = k.vazifalar.every(function (v) { return v.bajarildi; });
       var tb = HRG.btn(k.test.topshirilgan ? 'Testni qayta topshirish' : 'Kun testini boshlash', 'primary xd-big', function () { dayTest(k); }); tb.disabled = !all;
+      var hint = h('p', { class: 'xd-hint2', text: 'Test uchun avval hamma vazifani belgilang.' }); hint.hidden = all; ui.tb = tb; ui.hint = hint;
       w.appendChild(h('div', { class: 'xd-card xd-testbox' }, h('h2', { text: 'Kun oxiri testi' }), h('p', { class: 'muted', text: k.test.nomi + ' · ' + k.test.savol_soni + ' savol. Bu o\'rganish uchun: topshirgach to\'g\'ri javoblar ko\'rsatiladi, istagancha qayta urinishingiz mumkin.' }),
-        k.test.ball != null ? h('p', null, 'Eng yaxshi natija: ', h('b', { text: k.test.ball + '%' }), ' · urinishlar: ' + k.test.urinish) : null, tb, all ? null : h('p', { class: 'xd-hint2', text: 'Test uchun avval hamma vazifani belgilang.' })));
+        k.test.ball != null ? h('p', null, 'Eng yaxshi natija: ', h('b', { text: k.test.ball + '%' }), ' · urinishlar: ' + k.test.urinish) : null, tb, hint));
     }
     if (k.holat === 'bajarildi') w.appendChild(h('div', { class: 'notice ok' }, h('b', { text: '✓ Kun tugadi. ' }), 'Keyingi kun ochilgan.'));
   }
-  function tick(k, v, cb) {
-    if (!writable()) { cb.checked = v.bajarildi; return; }
-    var want = cb.checked; v.bajarildi = want; cb.closest('.xd-chk').classList.toggle('done', want);
-    api('obTaskTick', { kunId: k.id, vazifaId: v.id, done: want }).then(function (st) { merge(st); route(); }, function (e) { v.bajarildi = !want; cb.checked = !want; cb.closest('.xd-chk').classList.toggle('done', !want); soft(e); });
+  function answerRow(k, v, links, ui) {   // yozma javobli vazifa: matn maydoni + saqlash tugmasi (belgi faqat holatni ko'rsatadi)
+    var key = k.id + ':' + v.id, W = writable();
+    var cb = h('input', { type: 'checkbox', checked: v.bajarildi ? true : null, disabled: true, 'aria-label': v.nomi });
+    var ta = h('textarea', { rows: 4, maxlength: 3000, 'data-draft': key, 'aria-label': 'Yozma javob: ' + v.nomi, placeholder: 'Javobingizni shu yerga yozing…', readonly: W ? null : true });
+    ta.value = DRAFT[key] != null ? DRAFT[key] : (v.javob_matn || '');
+    ta.addEventListener('input', function () { DRAFT[key] = ta.value; });
+    var btn = W ? HRG.btn(v.bajarildi ? 'Javobni yangilash' : 'Javobni saqlash', 'primary', function () {
+      var t = ta.value.trim(); if (t.length < 10) { HRG.toast('Javob kamida 10 ta belgidan iborat bo\'lsin.', 'warn'); ta.focus(); return; }
+      delete DRAFT[key]; tickAdd(k.id, v.id, true, t);
+    }) : null;
+    var row = h('div', { class: 'xd-chk xd-ans' + (v.bajarildi ? ' done' : '') }, cb, h('span', { class: 'xd-chk-b' }, h('b', { text: v.nomi }), v.tavsif ? h('small', { text: v.tavsif }) : null, links.childNodes.length ? links : null,
+      ta, h('small', { class: 'xd-hint2', text: "Yozma javob. HR va rahbaringiz o'qiydi." }), btn));
+    ui.rows[v.id] = { row: row, cb: cb, btn: btn }; return row;
   }
+  /* Vazifa belgilari: optimistik (UI darrov o'zgaradi) va ketma-ket (bir vaqtda bitta so'rov). Navbat global: sahifa almashsa ham yo'qolmaydi.
+     Serverdan qaytgan holat faqat navbat bo'shaganda qo'shiladi — yangi mahalliy belgilarni bekor qilmaydi. */
+  var TQ = { q: [], run: false, fail: 0, last: null, w: [] }, DRAFT = {}, DAYUI = null;
+  function taskOf(kid, vid) { var k = D && (D.kunlar || []).filter(function (x) { return x.id === kid; })[0]; return k ? (k.vazifalar || []).filter(function (t) { return t.id === vid; })[0] : null; }
+  function dayRefresh(kid) {   // joriy kun sahifasini qayta chizmasdan yangilash
+    var u = DAYUI, k = D && (D.kunlar || []).filter(function (x) { return x.id === kid; })[0]; if (!u || u.kid !== kid || !k) return;
+    Object.keys(u.rows).forEach(function (vid) { var r = u.rows[vid], v = taskOf(kid, vid); if (!v) return; r.row.classList.toggle('done', !!v.bajarildi); r.cb.checked = !!v.bajarildi; if (r.btn) r.btn.textContent = v.bajarildi ? 'Javobni yangilash' : 'Javobni saqlash'; });
+    var all = k.vazifalar.every(function (v) { return v.bajarildi; }); if (u.tb) u.tb.disabled = !all; if (u.hint) u.hint.hidden = all;
+  }
+  function tickAdd(kid, vid, done, javob) {
+    var v = taskOf(kid, vid); if (!v) return;
+    TQ.q.push({ kid: kid, vid: vid, done: done, javob: javob, prev: !!v.bajarildi, prevText: v.javob_matn || '' });
+    v.bajarildi = done; if (javob != null) v.javob_matn = javob;
+    dayRefresh(kid); tickRun();
+  }
+  function tickRun() {
+    if (TQ.run) return; var it = TQ.q.shift(); if (!it) { tickDone(); return; }
+    TQ.run = true; var pl = { kunId: it.kid, vazifaId: it.vid, done: it.done }; if (it.javob != null) pl.javob = it.javob;
+    api('obTaskTick', pl).then(function (st) { TQ.run = false; TQ.last = st; tickRun(); }, function (e) {
+      TQ.run = false; TQ.fail++;
+      var c = e && e.code; if (c === 'UNAUTH' || c === 'BAD_LINK' || c === 'REVOKED') TQ.q.length = 0;
+      if (D && !TQ.q.some(function (x) { return x.kid === it.kid && x.vid === it.vid; })) {   // faqat shu vazifa qaytariladi
+        var v = taskOf(it.kid, it.vid); if (v) { v.bajarildi = it.prev; v.javob_matn = it.prevText; if (it.javob != null) DRAFT[it.kid + ':' + it.vid] = it.javob; dayRefresh(it.kid); }
+      }
+      soft(e); tickRun();
+    });
+  }
+  function rerender() {   // sahifani qayta chizadi: aylantirish joyi va yozilayotgan matn saqlanadi
+    var y = window.scrollY, ae = document.activeElement, key = ae && ae.getAttribute && ae.getAttribute('data-draft'), s0 = key ? ae.selectionStart : 0, s1 = key ? ae.selectionEnd : 0;
+    route(); window.scrollTo(0, y);
+    if (key) HRG.$$('textarea[data-draft]', app).forEach(function (t) { if (t.getAttribute('data-draft') === key) { t.focus(); try { t.setSelectionRange(s0, s1); } catch (e) { } } });
+  }
+  function tickDone() {
+    var st = TQ.last; TQ.last = null;
+    if (st && D) { merge(st); var a = (location.hash || '#/').replace(/^#/, '').split('/').filter(Boolean)[0] || ''; if (a === '' || a === 'd') rerender(); }
+    var w = TQ.w; TQ.w = []; w.forEach(function (f) { f(); });
+  }
+  function tickWait() { return (TQ.run || TQ.q.length) ? new Promise(function (res) { TQ.w.push(res); }) : Promise.resolve(); }
+  window.addEventListener('beforeunload', function (e) { if (TQ.run || TQ.q.length) { e.preventDefault(); e.returnValue = ''; } });
 
   /* ---------- Kun testi (o'rganish) ---------- */
   function overlay() { var ov = h('div', { class: 'xd-test', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Test' }); document.body.appendChild(ov); document.body.style.overflow = 'hidden'; ov.close = function () { ov.remove(); document.body.style.overflow = ''; }; return ov; }
   function dayTest(k) {
     var ov = overlay(); ov.appendChild(h('div', { class: 'xd-test-in' }, HRG.skeleton(2)));
     function fail2(e) { ov.close(); soft(e); }
-    api('obDayTestStart', { kunId: k.id }).then(function (r) {
+    var f0 = TQ.fail;   // navbatdagi belgilar saqlanguncha kutamiz; biri xato bo'lsa test boshlanmaydi
+    tickWait().then(function () { if (TQ.fail !== f0 || !D) { ov.close(); return null; } return api('obDayTestStart', { kunId: k.id }).then(function (r) {
       var ans = r.savollar.map(function () { return null; });
       function draw() {
         HRG.clear(ov);
@@ -362,7 +421,7 @@
         ov.appendChild(body);
       }
       draw();
-    }, fail2);
+    }, fail2); });
   }
 
   /* ---------- Nazorat ---------- */

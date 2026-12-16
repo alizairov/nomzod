@@ -2341,7 +2341,7 @@ function obKontOut_(r) {
 }
 function obVazOut_(s) {
   var a = obJson_(s, []); if (!Array.isArray(a)) return [];
-  return a.map(function (v) { return { id: String(v && v.id || ''), nomi: String(v && v.nomi || ''), tavsif: String(v && v.tavsif || ''), kont_id: String(v && v.kont_id || ''), havola: String(v && v.havola || '') }; });
+  return a.map(function (v) { return { id: String(v && v.id || ''), nomi: String(v && v.nomi || ''), tavsif: String(v && v.tavsif || ''), kont_id: String(v && v.kont_id || ''), havola: String(v && v.havola || ''), javob: !!v && v.javob === true }; });
 }
 function obKunOut_(r) { return { id: r.id, shablon_id: r.shablon_id, kun: num_(r.kun), nomi: r.nomi, tavsif: r.tavsif, vazifalar: obVazOut_(r.vazifalar), test_id: r.test_id, tartib: num_(r.tartib) }; }
 function obMezOut_(s) {
@@ -2429,11 +2429,11 @@ function aObLogout_(u, req) { var t = String(req.token || ''); if (/^obs_/.test(
 
 // ----- Progress, kunlar, qulf qoidalari -----
 function obProgMap_(planId) {
-  var m = { orient: false, tasks: {}, tests: {}, kont: {} };
+  var m = { orient: false, tasks: {}, tests: {}, kont: {}, javob: {} };
   rows_('obprog').forEach(function (r) {
     if (r.reja_id !== planId) return;
     if (r.tur === 'orientation') m.orient = true;
-    else if (r.tur === 'vazifa') m.tasks[r.ref] = r;
+    else if (r.tur === 'vazifa') { m.tasks[r.ref] = r; if (r.qoshimcha && String(r.qoshimcha).charAt(0) === '{') m.javob[r.ref] = String(obJson_(r.qoshimcha, {}).javob || ''); }
     else if (r.tur === 'kuntest') m.tests[r.ref] = r;
     else if (r.tur === 'kont') m.kont[r.ref] = r;
   });
@@ -2461,10 +2461,10 @@ function obStateOut_(plan) {
     done += d.tasks.filter(function (t) { return t.done; }).length + (d.testId && d.testDone ? 1 : 0);
     if (!cur && st === 'ochiq') cur = k.id;
     var o = { id: k.id, kun: num_(k.kun), nomi: k.nomi, holat: st, test_bor: !!d.testId };
-    if (st === 'qulf') o.vazifalar = d.tasks.map(function (t) { return { id: t.id, nomi: t.nomi, bajarildi: false }; });
+    if (st === 'qulf') o.vazifalar = d.tasks.map(function (t) { return { id: t.id, nomi: t.nomi, bajarildi: false, javob: t.javob }; });
     else {
       o.tavsif = k.tavsif;
-      o.vazifalar = d.tasks.map(function (t) { return { id: t.id, nomi: t.nomi, tavsif: t.tavsif, kont_id: t.kont_id, havola: t.havola, bajarildi: t.done }; });
+      o.vazifalar = d.tasks.map(function (t) { return { id: t.id, nomi: t.nomi, tavsif: t.tavsif, kont_id: t.kont_id, havola: t.havola, bajarildi: t.done, javob: t.javob, javob_matn: t.javob ? String(pm.javob[k.id + ':' + t.id] || '') : '' }; });
       if (d.testId) o.test = { nomi: d.test.nomi, savol_soni: obQuestions_(d.test).length, ball: d.prog && d.prog.ball !== '' ? num_(d.prog.ball) : null, topshirilgan: !!d.prog, urinish: d.prog ? num_(obJson_(d.prog.qoshimcha, {}).urinish) : 0, faol: d.allTasks };
     }
     return o;
@@ -2584,12 +2584,18 @@ function obDayOf_(plan, kunId) {
 }
 function aObTaskTick_(u, req) {
   var plan = obAuth_(req, true), d = obDayOf_(plan, req.kunId), vid = String(req.vazifaId || '');
-  if (!d.tasks.some(function (t) { return t.id === vid; })) fail_('NOT_FOUND', 'Vazifa topilmadi.');
-  var rows = rowsW_('obprog'), ref = d.row.id + ':' + vid, cur = obProgFind_(rows, plan.id, 'vazifa', ref);
+  var task = d.tasks.filter(function (t) { return t.id === vid; })[0];
+  if (!task) fail_('NOT_FOUND', 'Vazifa topilmadi.');
+  var rows = rowsW_('obprog'), ref = d.row.id + ':' + vid, cur = obProgFind_(rows, plan.id, 'vazifa', ref), jv = '';
+  if (task.javob && req.done !== false) {   // yozma javobli vazifa: matn majburiy (jadval yacheykalari matn formatida yoziladi, shuning uchun formula sifatida bajarilmaydi)
+    jv = txt_(req.javob, 3000);
+    if (jv.length < 10) bad_('Javobni yozing (kamida 10 ta belgi).');
+  }
   if (req.done === false) {
     if (d.testDone && d.testId) bad_("Bu kunning testi topshirilgan: belgini olib bo'lmaydi.");
     if (cur) dropRow_('obprog', cur);
-  } else if (!cur) obProgAdd_(plan, 'vazifa', ref);
+  } else if (!cur) obProgAdd_(plan, 'vazifa', ref, jv ? { qoshimcha: JSON.stringify({ javob: jv }) } : null);
+  else if (jv) { var meta = obJson_(cur.qoshimcha, {}); if (!meta || typeof meta !== 'object') meta = {}; meta.javob = jv; cur.qoshimcha = JSON.stringify(meta); cur.sana = todayIso_(); obSave_('obprog', cur); }
   return obStateOut_(plan);
 }
 function aObKontSeen_(u, req) {
@@ -2796,7 +2802,7 @@ function obVazClean_(arr) {
     var nomi = str_(v && v.nomi, 300); if (nomi.length < 2) bad_((i + 1) + '-vazifa nomini kiriting.');
     var id = String(v && v.id || ''); if (!/^v\d+$/.test(id) || used[id]) id = 'v' + (++mx); used[id] = true;
     var kid = str_(v && v.kont_id, 20); if (kid && !obFind_(kont, kid)) kid = '';
-    return { id: id, nomi: nomi, tavsif: txt_(v && v.tavsif, 1000), kont_id: kid, havola: obBaseCheckUrl_(v && v.havola) };
+    return { id: id, nomi: nomi, tavsif: txt_(v && v.tavsif, 1000), kont_id: kid, havola: obBaseCheckUrl_(v && v.havola), javob: !!v && v.javob === true };
   });
 }
 function aObKunSave_(user, req) {
@@ -3454,7 +3460,7 @@ function ob2SeedData_(ctx) {
     { id: 'NZ-0004', shablon_id: 'kompaniya:avto', kun: '0', nomi: "Qo'ng'iroq chek-listi", test_id: '', savol_soni: '10', vaqt_daqiqa: '15', otish_foiz: '75', suhbat_otish_foiz: '75', info: '',
       mezonlar: mz([['Salomlashish va tanishtirish'], ["Ehtiyojni aniqlash", "Toifa, yosh, filial, vaqt."], ["Produkt bo'yicha to'g'ri ma'lumot"], ["E'tirozga javob"], ["Kelishuv bilan yakunlash", "Filialga taklif."], ['Telegram olish'], ['Bitrixga kiritish', 'Izoh, Дело.'], ['Ohang va odob']]) }
   ];
-  return { tests: tests, kont: kontent, kun: kun, naz: naz, eski_testlar: ['TS-0102', 'TS-0103', 'TS-0104', 'TS-0105', 'TS-0106'] };
+  return ob4Avto_({ tests: tests, kont: kontent, kun: kun, naz: naz, eski_testlar: ['TS-0102', 'TS-0103', 'TS-0104', 'TS-0105', 'TS-0106'] }, TPL, stamp);   // 2026-12-16: yangi reja
 }
 
 // Muharrirdan, bir marta (2026-12-14): kunlik reja va testlarning metodik qayta tuzilgan versiyasini jonli jadvalga yozadi.
@@ -4013,7 +4019,7 @@ function ob3SavodSeedData_(ctx) {
     ["«To'lov qoidalari»ning asosli sabab bilan ketish qismini mentor bilan muhokama qiling", 'KN-0134', "Qaytarishni o'zingiz hal qilmaysiz va va'da bermaysiz."], ["TL yoki mentor bilan 10 daqiqalik suhbat", '', '']]);
   da(26, 'Haftalik hisobot', "Bugungi maqsad: " + MA + "haftalik hisobot. ⚠️ Tekshiring: hisobot shakli manbada yozilmagan — HR/mentor ko'rsatadi.", [
     ["Mentor bilan haftalik hisobot shaklini ko'rib chiqing", '', "Raqam bilan yozing."]]);
-  da(27, 'Sinov darsi: to\'liq tsikl', "Bugungi maqsad: " + MA + "Sinov darsining to'liq tsikli.", [
+  da(27, 'Sinov darsi: to\'liq tsikl', "Bugungi maqsad: " + MA + "Sinov darsining to'liq sikli.", [
     ["Sinov darsini boshidan oxirigacha o'zingiz yuriting", 'KN-0136', "Kelganini belgilash, davomat, yuzma-yuz suhbat."]]);
   da(28, "E'tirozlar: rol o'yini", "Bugungi maqsad: " + MA + "E'tirozlar.", [
     ["Mentor bilan rol o'yini: norozi ota-ona", 'KN-0141', "10 daqiqa."]]);
@@ -4049,7 +4055,540 @@ function ob3SavodSeedData_(ctx) {
   ];
 
   var tpl = [{ id: CC, kompaniya: 'savod', lavozim: 'Sotuvchi operator', nomi: 'Savod — Sotuvchi operator (call centre)', sinov_kun: '30', faol: 'ha', yaratilgan: stamp }];
-  return { tpl: tpl, tests: tests, kont: kontent, kun: kun, naz: naz };
+  return ob4Savod_({ tpl: tpl, tests: tests, kont: kontent, kun: kun, naz: naz }, CC, AD, stamp);   // 2026-12-16: yangi reja
+}
+
+// ---------- Onboarding: 15 kunlik reja (2026-12-16 suhbatlari asosida) ----------
+// Manba: Oliyabonu (HR) ning Mustafo va Gulchehra (Avto Akbar call centre), Diyorbek (Savod call centre), Asrorbek (Savod administratorlari)
+// bilan suhbatlari. ob2SeedData_ va ob3SavodSeedData_ eski 30 kunlik rejani tuzadi; ob4Avto_ va ob4Savod_ uni yangi rejaga aylantirib qaytaradi:
+// kunlar birlashtiriladi, savollar eski testlardan olinadi (yangi savollar faqat suhbatda yoki Notion'da bor faktlardan).
+// Kunlar: avto KU-03xx, Savod call centre KU-04xx, Savod administrator KU-05xx. Testlar: TS-05xx, TS-06xx, TS-07xx.
+function ob4Kit_(d, stamp) {
+  var byId = {}; d.tests.forEach(function (t) { byId[t.id] = JSON.parse(t.savollar); });
+  var kit = { kun: [], tests: [] };
+  kit.Q = function (q, right, wrong, izoh) {
+    var x = 7, i; for (i = 0; i < q.length; i++) x = (x * 31 + q.charCodeAt(i)) % 100003;
+    var pos = x % (wrong.length + 1), opts = wrong.slice(); opts.splice(pos, 0, right);
+    var o = { q: q, options: opts, correct: pos }; if (izoh) o.izoh = izoh; return o;
+  };
+  kit.take = function (spec) {   // 'TS-0201:1,2;TS-0202:0' yoki 'TS-0215' (hammasi); takror savol bir marta olinadi
+    var out = [], seen = {};
+    (Array.isArray(spec) ? spec : [spec]).forEach(function (s) {
+      if (typeof s !== 'string') { if (!seen[s.q]) { seen[s.q] = true; out.push(s); } return; }
+      s.split(';').forEach(function (p) {
+        var a = p.trim().split(':'), list = byId[a[0]]; if (!list) throw new Error('Test topilmadi: ' + a[0]);
+        (a[1] ? a[1].split(',').map(Number) : list.map(function (_, i) { return i; })).forEach(function (i) {
+          var q = list[i]; if (!q) throw new Error('Savol topilmadi: ' + p + ' #' + i);
+          if (/^To'lov rangi/.test(q.q) || seen[q.q]) return;   // ranglar ta'rifi reglament va amaliyotda farq qiladi — tasdiqlanmaguncha testga kirmaydi
+          seen[q.q] = true; out.push(q);
+        });
+      });
+    });
+    return out;
+  };
+  kit.days = function (kuBase, tsBase, tpl) {
+    function z(n) { var s = String(n); while (s.length < 4) s = '0' + s; return s; }
+    return function (n, nomi, tavsif, tasks, spec) {
+      var vn = 0, tid = '';
+      if (spec) {
+        tid = 'TS-' + z(tsBase + n);
+        kit.tests.push({ id: tid, nomi: n + '-kun testi: ' + nomi, otish_bali: '50', vaqt_daqiqa: '15', max_urinish: '99', savollar: JSON.stringify(kit.take(spec)) });
+      }
+      kit.kun.push({ id: 'KU-' + z(kuBase + n), shablon_id: tpl, kun: String(n), nomi: nomi, tavsif: tavsif,
+        vazifalar: JSON.stringify(tasks.map(function (t) { var o = { id: 'v' + (++vn), nomi: t[0], tavsif: t[2] || '', kont_id: t[1] || '', havola: t[3] || '' }; if (t[4]) o.javob = true; return o; })), test_id: tid, tartib: String(n) });
+    };
+  };
+  kit.mz = function (arr) { return JSON.stringify(arr.map(function (x, i) { return { id: 'm' + (i + 1), mezon: x[0], savollar: x[1] || '' }; })); };
+  kit.info = function (k, extra) { return k + "-kunda nazorat bo'ladi: (1) test — bazadan tasodifiy savollar, vaqt chegarasi, 1 urinish; to'g'ri javoblar ko'rsatilmaydi; (2) HR va rahbar bilan yuzma-yuz suhbat. O'tish mezoni: test ham, suhbat ham kamida 75%. " + extra + " HR siz bilan gaplashgach testni ochadi — bosh sahifada «Test» bo'limi paydo bo'ladi."; };
+  kit.kont = function (id, o) {   // mavjud kontentni o'zgartirish yoki yangi qo'shish
+    var cur = d.kont.filter(function (k) { return k.id === id; })[0];
+    if (!cur) { cur = { id: id, kompaniya: '', shablon_id: '', bolim: '', nomi: '', qisqa: '', matn: '', video_url: '', havola: '', narx: '', davomiylik: '', faq: '[]', ochilish_kun: '0', tartib: '1', faol: 'ha', yangilangan: stamp, yangilagan: 'seed' }; d.kont.push(cur); }
+    for (var k in o) cur[k] = o[k];
+  };
+  kit.naz = function (id, o) { var n = d.naz.filter(function (x) { return x.id === id; })[0]; if (!n) throw new Error('Nazorat topilmadi: ' + id); for (var k in o) n[k] = o[k]; };
+  kit.done = function (tpls, extraOld) {   // eski kunlar va kunlik testlar o'rniga yangilari
+    var dayTests = {}; d.kun.forEach(function (k) { if (tpls.indexOf(k.shablon_id) >= 0 && k.test_id) dayTests[k.test_id] = true; });
+    d.eski_kunlar = d.kun.filter(function (k) { return tpls.indexOf(k.shablon_id) >= 0; }).map(function (k) { return k.id; });
+    d.eski_testlar = (d.eski_testlar || []).concat(Object.keys(dayTests)).concat(extraOld || []);
+    d.kun = d.kun.filter(function (k) { return tpls.indexOf(k.shablon_id) < 0; }).concat(kit.kun);
+    d.tests = d.tests.filter(function (t) { return !dayTests[t.id]; }).concat(kit.tests);
+    return d;
+  };
+  return kit;
+}
+function ob4Plat_(co) {
+  return "**Platforma qanday ishlaydi**\n- Kunlar ketma-ket ochiladi: Kirish qismi → 1-kun → 2-kun → …\n- Har kunda «Bugun siz quyidagilarni o'rganishingiz kerak» ro'yxati bor. Vazifani bajargach, belgi (tik) qo'ying.\n- Ba'zi vazifalarda javobni o'z so'zingiz bilan yozasiz. Uni HR va rahbaringiz o'qiydi.\n- Kun oxirida qisqa test bor. U yiqitish uchun emas, o'rganish uchun: topshirgach to'g'ri javoblar va izoh ko'rsatiladi, istagancha qayta urinishingiz mumkin.\n- Oldingi kunning hamma vazifasi belgilanib, testi topshirilmaguncha keyingi kun ochilmaydi. Tez o'rgansangiz, bir kunda bir nechta kunni ochishingiz mumkin.\n- Asosiy o'quv dasturi — 15 kun. 16-kundan mustaqil ishlaysiz.\n- 7, 15 va 30-kunlarda nazorat bo'ladi: test va suhbat. O'tish mezoni — 75%. Nazorat testida to'g'ri javoblar ko'rsatilmaydi.\n" +
+    (co === 'avto' ? "- Texnik materiallar (Bitrix24) 8-kundan ochiladi.\n" : "") +
+    "- Materiallar bo'limlarda turadi: «Kompaniya haqida», «Produkt», «Sotuv skriptlari», «Texnik materiallar». Kunlik vazifadan ularga to'g'ridan-to'g'ri o'tasiz va o'sha kunga qaytasiz.\n\nTayyor bo'lsangiz, «Tanishdim» tugmasini bosing.";
+}
+
+function ob4Avto_(d, TPL, stamp) {
+  var K = ob4Kit_(d, stamp), Q = K.Q, day = K.days(300, 500, TPL);
+  var NOTION_TG = 'https://island-rule-8c8.notion.site/Telegram-orqali-ishlash-32ea997bd37780b8af71d32b9b3e84b2';
+
+  // ----- Kontent -----
+  K.kont('KN-0001', { qisqa: 'Platforma qoidalari: kunlar, vazifalar, testlar va nazorat', matn: ob4Plat_('avto') });
+  K.kont('KN-0018', { matn: d.kont.filter(function (k) { return k.id === 'KN-0018'; })[0].matn.replace("Bugun faqat nomlarini va kim uchun ekanini biling. Narx va tafsilotlarni keyingi kunlarda bittadan o'rganasiz.", "Avval nomlarini va kim uchun ekanini biling. Narx va tafsilotlar har kursning o'z kartasida.") });
+  K.kont('KN-0013', { nomi: 'Sotuv videolari (6 ta)', qisqa: "Har kuni bittadan: 1–6-kunlar",
+    matn: "Videolar 1–6-kunlarda bittadan ko'riladi, hammasini bir kunda ko'rish shart emas.\n\n**Ko'rish tartibi**\n- 1-kun: sotuv texnikasi, 1-dars\n- 2-kun: sotuv texnikasi, 2-dars\n- 3-kun: taqdimot, 1-dars\n- 4-kun: taqdimot, 2-dars\n- 5-kun: e'tiroz bilan ishlash\n- 6-kun: sotuv ssenariylari\n\n⚠️ HR qo'shadi: video havolalari (Gulchehra opa yuborgan 6 ta video). Havola qo'shilguncha videoni Team Leader beradi." });
+  K.kont('KN-0022', { kompaniya: 'avto', bolim: 'skript', nomi: "«Qimmat» e'tiroziga javob", qisqa: "Mijoz «qimmat» yoki «narxini ayt» desa", tartib: '2', faq: '[]',
+    matn: "**B toifada mijoz «qimmat» desa**\n- Avval narx ichida nima borligini ayting: nazariya, 20 ta vojdeniya, avtodrom to'lovi va benzin. Yashirin to'lov yo'q.\n- Ichki imtihondan o'ta olmasa, bepul qo'shimcha vojdeniya berilishini ayting.\n- Bonus: Express kurs bepul. Buni suhbat boshida aytmang, faqat mijoz «qimmat» desa ayting.\n\n**Dalil bo'ladigan kuchli takliflar**\n- O'zimizning 2 gektarlik avtodromimiz bor, sharoiti imtihon poligoniga o'xshaydi.\n- Instruktorlar 15–20 yillik tajribaga ega, erkak va ayol instruktor tanlovi bor.\n- Kurslar o'zbek va rus tillarida.\n\n⚠️ Tekshiring (Gulchehra opa tasdiqlaydi): ichki imtihon, davlat nazariy imtihoni va davlat amaliy imtihonidan o'ta olmagan o'quvchiga nima taklif qilinishi uch xil. Aniq qoida yozilguncha mijozga faqat ichki imtihon haqidagi va'dani ayting." });
+  K.kont('KN-0014', { havola: NOTION_TG, qisqa: 'Filialga olib kelishning asosiy kanallaridan biri',
+    matn: "Telegram — mijozni filialga olib kelishning asosiy kanallaridan biri. ROP tajribasiga ko'ra, 10 ta mijozdan taxminan 2 tasi telefon orqali, 4–5 tasi Telegram orqali keladi. Telefonda ma'lumot berasiz, Telegramda ko'rsatib ishontirasiz.\n\n**Oltin qoida**\n- Mijozning Telegram'i suhbat oxirida — narx va shartlar aytilgach, xayrlashishdan oldin — telefon qo'yilmasdan topiladi. Keyin mijoz telefon ko'tarmay qo'yishi mumkin.\n\n**Qanday so'raladi**\n- «[Ism] aka/opa, men sizga Telegramdan avtodromimiz, darslarimiz va o'quvchilarimiz fikrlari bo'yicha videolarni tashlab beraman. Shu raqamingizda Telegram bormi?»\n\n**1-qadam. Raqam orqali topish (asosiy yo'l)**\n- Raqamni ish telefoniga kontakt qilib saqlang.\n- Telegram'da darhol qisqa salom yuboring.\n- Mijozdan telefonda tasdiqlating: «Hozir Telegram'dan salom yubordim, ko'rinyaptimi?»\n\n**2-qadam. Raqam orqali chiqmasa**\n- Mijozning o'zi Telegram qidiruvida username'ingizni topib, «+» yozadi. Username'ni harflab, sekin ayting va mijoz yozguncha telefonni qo'ymay kuting.\n\n**3-qadam. Shunda ham bo'lmasa**\n- SMS bilan Telegram havolangizni yuboring.\n\n**Telegram umuman yo'q bo'lsa**\n- Lokatsiya va narxni SMS orqali yuboring.\n- Uyida Telegram ishlatadigan yaqini bormi, so'rang va raqamini kartochkaga qo'shimcha kontakt qilib yozing.\n- «Дело» qo'yishni unutmang.\n\n**Saqlash va qayd etish**\n- Kontakt nomi: Ism | Toifa | Filial | Sana. Masalan: Anvar | B | Chilonzor | 24.11.\n- Bitrix24'dagi sdelka izohiga yozing: «Telegram: bor (raqam orqali)», «Telegram: @username» yoki «Telegram: yo'q».\n\nTo'liq va eng yangi varianti Notion sahifasida: pastdagi havola." });
+  ['KN-0015', 'KN-0016', 'KN-0017', 'KN-0020', 'KN-0021'].forEach(function (id) { K.kont(id, { ochilish_kun: '8' }); });
+
+  // ----- Kunlar -----
+  var LIN = ["«Bog'lanib bo'lmadi» lidlari bilan ishlang", '', "Boshqa operatorning lidlari bilan, TL yonida. Kimning lidlari bilan ishlashni TL aytadi."];
+  var V = function (n, nomi) { return ["Sotuv videosi: " + nomi, 'KN-0013', "Obeddan keyin. " + n + "-video."]; };
+  day(1, 'Tanishuv, B, B-C va C toifa, saralash', "Bugungi maqsad: jamoa bilan tanishish, B, B-C va C kurslarini va qo'ng'iroq tuzilishini bilish. O'qish taxminan 1,5 soat, qolgan vaqt tinglash. Charchasangiz tanaffus qiling, savol berishdan tortinmang.", [
+    ["ROP, Team Leader va sizga biriktirilgan operator bilan tanishing", '', "Yuzma-yuz. Savol bo'lsa kimga murojaat qilishni biling."],
+    ["Ish vaqti, tanaffus va davomat tartibini Team Leaderdan bilib oling", ''],
+    ["«Kuchli takliflar»ni o'qing", 'KN-0004', '5 daqiqa.'],
+    ["«Produktlar xaritasi»ni o'qing", 'KN-0018', '7 ta kurs: nomi va kim uchun. 10 daqiqa.'],
+    ["B toifa kartasini va savol-javoblarini o'qing", 'KN-0006', "Narx, davomiylik, jadval, narx ichiga nima kiradi. 20 daqiqa."],
+    ["«Qo'ng'iroq tuzilishi va saralash»ni o'qing", 'KN-0019', '15 daqiqa.'],
+    ["C toifa kartasini o'qing", 'KN-0008', '10 daqiqa.'],
+    ["B-C toifa kartasini o'qing", 'KN-0007', '10 daqiqa.'],
+    ["Tajribali operator yonida 2 soat tinglang", '', "Har suhbatda saralash savollarini belgilang: toifa, yosh, filial, qulay vaqt."],
+    V(1, 'sotuv texnikasi, 1-dars'),
+    ["B, B-C va C ni taqqoslab yozing: narx, muddat, vojdeniya", '', "Kartaga qaramay, o'z so'zingiz bilan yozing.", '', true]],
+    'TS-0201:1,2;TS-0202:0,1,2;TS-0203:0,1;TS-0204:0,2;TS-0205:0,1,3');
+  day(2, "«Qimmat» e'tirozi", "Bugungi maqsad: B toifani mijozga tushuntira olish va «qimmat», «narxini ayt» holatlarida javob berish.", [
+    ["«Qimmat» e'tiroziga javob", 'KN-0022', '10 daqiqa.'],
+    ["«Kuchli takliflar»ni qayta o'qing", 'KN-0004', "E'tirozga javobda dalil bo'ladi. 5 daqiqa."],
+    ["5 ta B toifa qo'ng'iroq zapisini tinglang", '', "Operator narx ichidagilarni qanday aytayotganiga e'tibor bering."],
+    ["B toifani biriktirilgan operatorga 1 daqiqada tushuntirib bering", '', 'Mijozga gapirayotgandek.'],
+    ["«Narxini ayt» holati: Team Leader bilan rol o'yini, 1-marta", '', '15 daqiqa.'],
+    V(2, 'sotuv texnikasi, 2-dars')],
+    'TS-0206:0,1,2;TS-0204:1;TS-0203:2;TS-0205:2');
+  day(3, 'A toifa va 3-kun suhbati', "Bugungi maqsad: A toifa va o'tgan ikki kunni mustahkamlash. Bugun Team Leader bilan qisqa suhbat bor, qaror chiqarilmaydi.", [
+    ["A toifa kartasini o'qing", 'KN-0009', '10 daqiqa.'],
+    ["Tajribali operator yonida 1 soat tinglang", '', "Mijoz e'tiroz bildirganda operator nima deyishini yozib boring."],
+    ["Yozma savol: B toifa mijozi «qimmat ekan» dedi. Unga nima deysiz?", '', "Mijozga aytadigan gaplaringizni yozing, materialga qaramang.", '', true],
+    V(3, 'taqdimot, 1-dars'),
+    ["3-kun suhbati: Team Leader bilan 15 daqiqa", '', "Nima tushunarli, nima qiyin. Qaror chiqarilmaydi."]],
+    'TS-0208:0,1,2;TS-0206:1;TS-0204:2;TS-0205:1');
+  day(4, 'Express, avtodrom va avtomat', "Bugungi maqsad: uchta qisqa kurs. Hamma narxni yodlash shart emas, asosiysi: qaysi vaziyatda nima taklif qilinadi.", [
+    ["Express kurs kartasini o'qing", 'KN-0010', '10 daqiqa.'],
+    ["Express amaliy (avtodrom) kartasini o'qing", 'KN-0011', "Ayniqsa «Qaysi vaziyatda nima taklif qilinadi» qismi. 15 daqiqa."],
+    ["Avtomat kartasini o'qing", 'KN-0012', '10 daqiqa.'],
+    ["2 ta hisoblash mashqi: mashina × soat", '', 'Masalan: Cobalt, 3 soat; Malibu, 2 soat.'],
+    ["Express kimga mosligiga 2 ta misol yozing", '', 'Masalan: imtihondan yiqilgan mijoz.', '', true],
+    V(4, 'taqdimot, 2-dars')],
+    'TS-0209:0,1,2;TS-0210:0,1,2;TS-0211:0,1,2');
+  day(5, 'Telegram orqali ishlash', "Bugun to'liq bitta mavzu: Telegram. Mijozlarning katta qismi filialga aynan Telegram orqali keladi.", [
+    ["«Telegram orqali ishlash»ni o'qing", 'KN-0014', "Oxiridagi havolada Notion'dagi to'liq varianti bor. 30 daqiqa."],
+    ["Team Leader bilan mashq: raqam orqali chiqdi va chiqmadi", '', "Ikkala holatni rol o'yinida ko'rsating. 20 daqiqa."],
+    ["Tajribali operator yonida kuzating: 3 ta mijozning Telegram'i qanday topildi", '', 'Har biri qaysi qadamda topilganini yozib boring.'],
+    ["Mijozga yuboriladigan birinchi Telegram xabaringizni yozing", '', "Salomlashish, o'zingizni tanishtirish va nima yuborishingiz.", '', true],
+    V(5, "e'tiroz bilan ishlash")],
+    ['TS-0212', Q("Mijozda Telegram umuman yo'q bo'lsa, nima qilinadi?", "Ma'lumot SMS orqali yuboriladi va Telegram ishlatadigan yaqinining raqami so'raladi", ["Lid darhol yopiladi", "Hech narsa yuborilmaydi", "Mijozga Telegram ochish buyuriladi"], "SMS bilan lokatsiya va narx yuboriladi, yaqini raqami qo'shimcha kontakt qilib yoziladi."),
+      Q("Telegram topilgani qayerga yozib qo'yiladi?", "Bitrix24'dagi sdelka izohiga", ["Shaxsiy daftarga", "Hech qayerga", "Telegram guruhga"], "Izohga «Telegram: bor», «@username» yoki «yo'q» deb yoziladi.")]);
+  day(6, "Qaysi mijozga qaysi kurs, narxlar va o'z skriptingiz", "Yangi kurs yo'q. 7 ta kursni vaziyatga qarab tanlaysiz, narxlarni bir varaqqa jamlaysiz va ertangi nazorat uchun o'z skriptingizni tayyorlaysiz.", [
+    ["«Produktlar xaritasi»ni qayta o'qing", 'KN-0018', '5 daqiqa.'],
+    ["7 ta kartaning narx va muddat qismini takrorlang", 'bolim:produkt'],
+    ["Bir sahifalik «narxlar varag'i»ni qog'ozga yozing", '', "Liniyada qo'lingiz ostida turadi: mijoz go'shakni ko'tarsa, narxni darhol ayta olasiz."],
+    ["Team Leader bilan 5 ta vaziyat: mijoz nima desa, qaysi kursni taklif qilasiz", '', '20 daqiqa.'],
+    V(6, 'sotuv ssenariylari'),
+    ["O'zingiz uchun sotuv skriptini yozing", '', "Salomlashish, saralash savollari, taqdimot, narx, e'tirozga javob, kelishuv. Ertaga shu skript bilan gapirib berasiz.", '', true]],
+    'TS-0213;TS-0214');
+  day(7, 'Takrorlash va 7-kun nazorati', "Yangi mavzu yo'q. Bugun 7-kun nazorati: barcha 7 ta kurs, saralash, «qimmat» e'tirozi va Telegram. Testdan tashqari o'z skriptingiz bilan mijoz bilan gaplashib ko'rsatasiz.", [
+    ["Barcha kurslarning savol-javoblarini takrorlang", 'bolim:produkt'],
+    ["«Narxini ayt» holati: Team Leader bilan rol o'yini, 2-marta", '', '10 daqiqa.'],
+    ["O'z skriptingiz bilan Team Leader oldida gapirib bering", '', "Sotib olish xohishi bor va «qimmat» degan mijoz rolida Team Leader bo'ladi."],
+    ["7-kun nazoratiga tayyorgarlik", '', "Test va yuzma-yuz suhbat bo'ladi (mezon 75%)."]],
+    'TS-0207;TS-0215:2,3,5;TS-0210:0');
+  day(8, "Bitrix24: lid stadiyalari, «Bog'lanib bo'lmadi»", "Bugundan liniyaga o'tirasiz. Bugungi maqsad: lid qaysi stadiyalardan o'tishi va 6 urinish qoidasi.", [
+    ["«Bitrix24: lidlar, stadiyalar va voronkalar» materialini o'qing", 'KN-0015', "«Umumiy yo'l», «Lid stadiyalari», «Bog'lanib bo'lmadi» va «Qo'ng'iroqdan oldin kartochka» qismlari. 25 daqiqa."],
+    ["Team Leader yonida 3 ta lid kartochkasini ko'rib chiqing", '', "Yangi lid qayerga qo'yiladi: «bog'lanib bo'lmadi»gami, qayta aloqagami yoki sdelkagami? Sababini ayting."],
+    LIN,
+    ["Bugun ishlagan 5 ta lidning raqami va «Название лида»sini to'g'rilang", '', 'TL tekshiradi.'],
+    ["Kun oxirida Team Leader bilan 10 daqiqa", '', "Nima yaxshi bo'ldi, nima qiyin bo'ldi."]],
+    'TS-0216;TS-0217:0,1,2');
+  day(9, 'Sifatli lid va voronkalar', "Bugungi maqsad: lid qachon sdelkaga aylanadi va qaysi voronkaga tushadi.", [
+    ["«Bitrix24» materialidagi «Voronkalar» qismini o'qing", 'KN-0015', '10 daqiqa.'],
+    ["Team Leader yonida 1 ta lidni sdelkaga o'tkazing", '', "Izohga toifa, filial, qulay vaqt va e'tirozlarni yozing."],
+    LIN],
+    'TS-0218;TS-0216:2');
+  day(10, 'Amaliyot: stadiyalar va voronkalar', "Yangi mavzu yo'q. 8–9-kunlarni liniyada mustahkamlaysiz.", [
+    ["Bugungi lidlarni stadiyalar bo'yicha to'g'ri yuriting", '', 'TL kun oxirida tekshiradi.'],
+    LIN,
+    ["Bugungi qo'ng'iroqlarda kamida 3 ta mijozning Telegram'ini toping", 'KN-0014', "Sdelka izohiga yozib qo'ying."]],
+    'TS-0219;TS-0212:0,1');
+  day(11, '«Дела» bilan ishlash', "Bugungi maqsad: har mijozga keyingi qadam qo'yish.", [
+    ["«Дела» qismini o'qing", 'KN-0016', '10 daqiqa.'],
+    LIN,
+    ["Kun oxirida «Просрочены» va «Без дел» ni 0 ga tushiring", '', 'TL bilan tekshiring.']],
+    'TS-0220;TS-0218:0');
+  day(12, 'Muvaffaqiyatsiz yopilish sabablari', "Bugungi maqsad: lidni to'g'ri sabab bilan yopish va yopishdan oldin nima qilish.", [
+    ["«Muvaffaqiyatsiz yopilish sabablari»ni o'qing", 'KN-0021', '15 daqiqa.'],
+    ["Bugun yopilgan lidlaringiz sababini Team Leader bilan tekshiring", ''],
+    LIN],
+    'TS-0223;TS-0206:0;TS-0220:1');
+  day(13, "O'z qo'ng'iroqlarini tahlil qilish", "Bugungi maqsad: o'z xatolaringizni o'zingiz eshitib topish.", [
+    ["O'zingizning 3 ta qo'ng'iroq zapisingizni Team Leader bilan eshiting", '', "Sotib olmagan mijozni nima ushlab qoldi? TL fikr beradi."],
+    ["Xulosangizni yozing: 2 ta yaxshi tomon va 2 ta xato", '', '', '', true],
+    LIN],
+    'TS-0215:0,1,4;TS-0213:0,3;TS-0217:1');
+  day(14, 'Takrorlash va 2 soat liniya', "Yangi mavzu yo'q. Bugungi me'yor: liniyada jami 2 soat suhbat. Bajarilmasa, sababi ertaga suhbatda ko'rib chiqiladi.", [
+    ["Barcha kurslarning savol-javoblarini takrorlang", 'bolim:produkt'],
+    ["Liniyada jami 2 soat gaplashing", '', 'Hisobni Team Leader telefoniyadan ko\'radi.'],
+    ["Ertangi suhbatga tayyorlaning: nechta tashrif qildirdingiz, yozing", '', "8-kundan bugungacha: tashriflar soni va mijozlar nega kelmagani.", '', true]],
+    'TS-0214:0,1,2,3;TS-0215:2,3;TS-0220:1');
+  day(15, '15-kun nazorati va kunlik majburiy ishlar', "Bugun 15-kun nazorati: barcha kurslar, Telegram, Bitrix24 asoslari va liniyadagi natija. Mezon: test va suhbat 75%, 8–14-kunlarda 25 ta tashrif.", [
+    ["«Kunlik majburiy ishlar» ro'yxatini Team Leader bilan kelishib oling", 'KN-0016', "16-kundan har kuni shu ro'yxat bo'yicha ishlaysiz."],
+    ["15-kun nazoratiga tayyorgarlik", '', "Test va HR, ROP, Team Leader bilan suhbat bo'ladi."]],
+    'TS-0221;TS-0217:0');
+  day(16, "Kiruvchi qo'ng'iroqlar", "Bugungi maqsad: kiruvchi qo'ng'iroqni tinglashdan mustaqil qabul qilishgacha.", [
+    ["Team Leader yonida 1 soat kiruvchi qo'ng'iroqlarni tinglang", ''],
+    ["Team Leader nazoratida kiruvchi qo'ng'iroqlarni qabul qiling", '', "Har qo'ng'iroqdan keyin TL qisqa fikr beradi."],
+    ["Kiruvchi qo'ng'iroqlarni mustaqil qabul qiling", '', "Savol bo'lsa, TL yordam beradi."]],
+    'TS-0225:1,2;TS-0216:0;TS-0217:0');
+  day(17, 'Asosiy voronka bosqichlari', "Bugungi maqsad: sdelka filialga kelishgacha va to'lovgacha qaysi bosqichlardan o'tadi.", [
+    ["«Bitrix24» materialidagi «Asosiy voronka bosqichlari»ni o'qing", 'KN-0015', '10 daqiqa.'],
+    ["O'z sdelkalaringizni bosqichlar bo'yicha tekshiring", '', 'TL bilan.']],
+    'TS-0222');
+  day(18, 'Telefoniya, «Ответственный» va dublikatlar', "Bugungi maqsad: DND, kartochka egasi qoidalari va dublikat ochmaslik.", [
+    ["«Telefoniya va DND»ni o'qing", 'KN-0017', '5 daqiqa.'],
+    ["«Ответственный» va dublikatlar haqida o'qing", 'KN-0020', '10 daqiqa.'],
+    ["Har yangi kartochkadan oldin raqam bo'yicha qidirishni odat qiling", '', 'Bugun hammasida.']],
+    'TS-0225:0;TS-0224');
+  day(19, 'Mustaqil ish (19–30-kunlar)', "O'quv dasturi tugadi. 30-kungacha mustaqil ishlaysiz va o'z natijangizni kuzatib borasiz. 30-kunda yakuniy nazorat bor. Konversiya 2-oydan hisoblanadi.", [
+    ["Texnik materiallarni takrorlang", 'bolim:texnik', "Qaysi mavzu esdan chiqqan bo'lsa, o'shani."],
+    ["Har 5 kunda Team Leader bilan 10 daqiqalik suhbat", '', '20 va 25-kunlar atrofida.'],
+    ["HR taqdimoti: korporativ madaniyat", '', "Sanasini HR aytadi."],
+    ["30-kun nazoratiga tayyorlaning: nimada qiynaldingiz, nimani yaxshilash kerak", '', 'Yozing, suhbatda shu haqida gaplashiladi.', '', true]],
+    'TS-0230:0,1,2,3;TS-0229');
+
+  // ----- Nazorat -----
+  var INT = ['Intizom', 'Kechikish, davomat, kunlik vazifalar.'];
+  K.naz('NZ-0001', { test_id: 'TS-0110,TS-0101', savol_soni: '12', vaqt_daqiqa: '20',
+    mezonlar: K.mz([['Kurslarni bilish', "Har kurs: kimga mos, narx, muddat, narx ichida nima bor?"], ["O'z skripti bilan gaplashish", "Rol o'yini: yozgan skripti bilan mijozga sotib ko'rsatsin. Test yaxshi bo'lsa ham, gaplasha olmasa, bu mezon past qo'yiladi."],
+      ['Saralash', "Mijozdan qaysi savollarni so'raysiz? Sifatli lid kim?"], ["«Qimmat» va «narxini ayt»", "Mijoz «qimmat» desa nima deysiz?"], ['Telegram', "Raqam orqali chiqmasa nima qilasiz?"], INT]),
+    info: K.info(7, "Mavzu: barcha 7 ta kurs, saralash, «qimmat» e'tirozi, Telegram va o'zingiz yozgan skript.") });
+  K.naz('NZ-0002', {
+    mezonlar: K.mz([['Natija: tashriflar', "8–14-kunlarda nechta tashrif? Mezon: 25 ta (ROP taklifi). Lid kam bo'lgan bo'lsa, TL izohini yozing."], ['Barcha 7 ta kursni bilish', "Har kurs: kimga mos, narx, muddat."], ["Vaziyatga qarab kurs tanlash va e'tiroz", "«Imtihondan yiqildim», «pravam bor», «qimmat» desa nima deysiz?"],
+      ['Bitrix24 bilan ishlash', "Yangi lidni qayerga qo'yasiz? «Дела» va «Просрочены» holati qanday?"], ['Kelishuv va Telegram', "Qo'ng'iroq oxirida filialga taklif va Telegram topish."], ['Liniyadagi vaqt', "14-kunda 2 soat suhbat bajarildimi?"], INT]),
+    info: K.info(15, "Mavzu: barcha 7 ta kurs, «qimmat», Telegram, Bitrix24 asoslari va liniyadagi natija (8–14-kunlarda 25 ta tashrif).") });
+  K.naz('NZ-0003', {
+    mezonlar: K.mz([['Bitrix (stadiya, voronka, «Дела»)', "Lid stadiyalari, voronkalar, «Дела» bilan ishlash."], ['Mustaqil ishlash', 'Kunlik majburiy ishlarni eslatmasiz bajarish.'], ["Kiruvchi qo'ng'iroqlar", "Kiruvchi qo'ng'iroqlarni mustaqil qabul qilish."], ['Jamoaga moslashish', "Jamoa va TL bilan ishlash. Nimada qiynaldi, nimani taklif qiladi?"], INT]),
+    info: K.info(30, "Mavzu: Bitrix24, «Дела», telefoniya va mustaqil ishlash.") });
+  return K.done([TPL]);
+}
+
+function ob4Savod_(d, CC, AD, stamp) {
+  var K = ob4Kit_(d, stamp), Q = K.Q, dc = K.days(400, 600, CC), da = K.days(500, 700, AD);
+  var byK = function (id) { return d.kont.filter(function (k) { return k.id === id; })[0]; };
+
+  // ----- Kontent: umumiy va call centre -----
+  K.kont('KN-0003', { matn: ob4Plat_('savod') });
+  K.kont('KN-0119', { matn: byK('KN-0119').matn.replace("⚠️ Tekshiring: ROP/TL tasdiqlaydi; video havolasi qo'shiladi.\n\n", "") + "\n\n⚠️ HR qo'shadi: Diyorbek akaning Bitrix24 bo'yicha video darslari havolasi. Havola qo'shilguncha videoni Team Leader beradi." });
+  K.kont('KN-0126', { matn: "Sotuv bosqichlari va skript bilan ishlash bo'yicha video darslar.\n\n⚠️ HR qo'shadi: Diyorbek akaning video darslari havolasi. Havola qo'shilguncha videoni Team Leader beradi." });
+
+  // ----- Savod call centre: kunlar -----
+  dc(1, 'Savod, jamoa va kattalar arab tili', "Bugungi maqsad: jamoa va ish tartibi bilan tanishish, birinchi mahsulotni bilish. O'qish taxminan 1,5 soat, qolgan vaqt tajribali operator yonida tinglash.", [
+    ["«Savod o'quv markazi haqida»ni o'qing", 'KN-0102', '10 daqiqa.'],
+    ["«Call centre: jamoa, grafik va tanaffus»ni o'qing", 'KN-0110', "Kim kimga bo'ysunadi, smenalar, tanaffus. 10 daqiqa."],
+    ["«Ichki qoidalar va etika»ni o'qing", 'KN-0112', '15 daqiqa.'],
+    ["«Arab tili (kattalar)» kartasining «Kurs tavsifi» va «Narx» qismlarini o'qing", 'KN-0104', '15 daqiqa.'],
+    ["Sizga biriktirilgan tajribali operator yonida liniyani tinglang", '', "Yarim kun. Arab tili bo'yicha suhbatlarda narx qaysi bosqichda aytilishiga e'tibor bering."],
+    ["5 ta namunaviy zapisni tinglang", ''],
+    ["Narx, davomiylik va guruh hajmini o'z so'zingiz bilan yozing", '', 'Kartaga qaramay yozing.', '', true]],
+    'TS-0321;TS-0322:0,1,2,3,4');
+  dc(2, 'Sinov darsiga yozish, Bitrix24 va grammatika', "Bugungi maqsad: mijoz qayerga va qanday yoziladi, Bitrix24'da ishlash, arab tilining ikkinchi qismi.", [
+    ["«Bitrix24 minimumi»ni o'qing", 'KN-0119', 'Lid kartasi, bosqich, izoh, zadacha. 15 daqiqa.'],
+    ["Bitrix24 video darsini ko'ring va Team Leader yonida 3 ta lid kartasini to'ldiring", 'KN-0119', "Bitrixni yaxshi o'rganish bugungi asosiy ish."],
+    ["«Sinov darsiga yozish: Google Sheets va ERP»ni o'qing", 'KN-0118', '10 daqiqa.'],
+    ["«Onlayn PBX va DND»ni o'qing", 'KN-0120', '5 daqiqa.'],
+    ["«Arab tili (kattalar)» kartasining «Natija» qismini o'qing", 'KN-0104', "Fonetika, grammatika, qabul sanalari, ayollar guruhi. 10 daqiqa."],
+    ["«Qur'on o'qitasizlarmi?» savoliga javobni Team Leader bilan mashq qiling", '', '10 daqiqa.']],
+    'TS-0323:0,1,2,3,4;TS-0324:0,1,2,3,4');
+  dc(3, 'Sotuv bosqichlari va bolalar arab tili', "Bugungi maqsad: suhbatni 6 bosqich bo'yicha qurish va o'z skriptingizni yozish. Bugundan birinchi qo'ng'iroqlarni qilasiz.", [
+    ["«Sotuv bosqichlari (6 bosqich)»ni o'qing", 'KN-0113', '10 daqiqa.'],
+    ["«Salomlashish va filtr»ni o'qing", 'KN-0114', '10 daqiqa.'],
+    ["«SPIN va kurs taqdimoti (FAB)»ni o'qing", 'KN-0124', '15 daqiqa.'],
+    ["«Kelishuv: bepul sinov darsi»ni o'qing", 'KN-0125', '5 daqiqa.'],
+    ["Sotuv va skript bo'yicha video darslarni ko'ring", 'KN-0126'],
+    ["«Bolalar arab tili» kartasini o'qing", 'KN-0105', '15 daqiqa.'],
+    ["O'z skriptingizni yozing", '', "Tayyor skriptni o'zingizga moslang va ovoz chiqarib gapirib ko'ring.", '', true],
+    ["3-kun suhbati: Team Leader bilan 15 daqiqa", '', "Qanday ketyapti, nima qiyin. Qaror chiqarilmaydi."],
+    ["Team Leader yonida birinchi qo'ng'iroqlaringizni qiling", '', "Moslashguncha kuniga 4–5 ta lid beriladi."]],
+    'TS-0325:0,1,2,3,4;TS-0326:0,1,2,3,4');
+  var LID = ["Bugungi 4–5 ta lid bilan ishlang", '', "Skriptdan chiqmang, har lidga izoh va zadacha yozing. Team Leader tekshiradi."];
+  dc(4, "Hamshiralik va massaj, e'tirozlar", "Bugungi maqsad: oson mahsulot va qiyin mavzu birga. Hamshiralik tez o'rganiladi, asosiy vaqtni e'tirozlarga bering.", [
+    ["«Hamshiralik va massaj» kartasini o'qing", 'KN-0106', '15 daqiqa.'],
+    ["Hamshiralik bo'yicha 2 ta namunaviy zapisni tinglang", ''],
+    ["«E'tirozlar bilan ishlash»ni o'qing", 'KN-0115', '20 daqiqa.'],
+    ["Team Leader bilan rol o'yini: 3 ta e'tiroz", '', "«Qimmat», «o'ylab ko'raman», «maslahatlashishim kerak». 20 daqiqa."],
+    LID],
+    'TS-0328:0,1,2,3,4;TS-0329:0,1,2,3,4');
+  dc(5, 'Qiyin mijoz va raqobatchilar', "Bugungi maqsad: qo'pol mijoz bilan vazmin gaplashish va raqobatchilarni amalda o'rganish.", [
+    ["«Qo'pol mijoz va shikoyat»ni o'qing", 'KN-0116', '10 daqiqa.'],
+    ["Qiyin mijoz bilan simulyatsiya: 2 ta holat", '', 'Team Leader qiyin mijoz rolida. 20 daqiqa.'],
+    ["«Raqobatchilar»ni o'qing", 'KN-0117', '10 daqiqa.'],
+    ["«Mijoz bilan muloqot: «qilmang» ro'yxati»ni o'qing", 'KN-0107', '10 daqiqa.'],
+    ["4 ta raqobatchi markazga mijoz sifatida telefon qiling va xulosangizni yozing", '', "Narxi, muddati, operatorning gaplashishi: ularda nima yaxshi, bizda nima yaxshi.", '', true],
+    LID],
+    'TS-0330:0,1,2;TS-0331:0,1,2,3');
+  dc(6, 'Lid tezligi, Telegram madaniyati va nabor', "Bugungi maqsad: yangi lidga tez bog'lanish, Telegramda to'g'ri yozish va guruhlar qanday ochilishi.", [
+    ["«Kunlik protokol va yangi lid qoidasi»ni o'qing", 'KN-0122', '15 daqiqa.'],
+    ["«Telegram orqali yozishish»ni o'qing", 'KN-0127', '10 daqiqa.'],
+    ["«Nabor va guruh ochilishi»ni o'qing", 'KN-0121', '10 daqiqa.'],
+    ["Team Leader bilan ERPda naborni ko'rib chiqing", '', "Qaysi guruhda nechta joy borligini topib ko'rsating. 15 daqiqa."],
+    LID],
+    'TS-0332:0,1,2,3,4;TS-0333:0,1,2');
+  dc(7, 'Takrorlash, oylik va KPI, 7-kun nazorati', "Yangi mahsulot yo'q. Bugun 7-kun nazorati: mahsulotlar, Bitrix24, nabor va barcha dasturlar, skript bo'yicha gaplashish. Maqsad: shu kundan jamoa bilan bir xil tartibda ishlay olish.", [
+    ["Barcha mahsulot kartalarining savol-javoblarini takrorlang", 'bolim:produkt'],
+    ["Sotuv bosqichlari va skriptni qayta ko'zdan kechiring", 'KN-0113', '10 daqiqa.'],
+    ["«Oylik, KPI va intizomiy choralar»ni o'qing", 'KN-0111', "Tushunmaganingizni bugungi suhbatda so'rang. 10 daqiqa."],
+    ["«Oylik va imtiyozlar»ni o'qing", 'KN-0103', '5 daqiqa.'],
+    ["7-kun nazoratiga tayyorgarlik", '', "Test va suhbat bo'ladi (mezon 75%)."]],
+    'TS-0327;TS-0328:2;TS-0329:0;TS-0344:0;TS-0347:0');
+  dc(8, "O'z qo'ng'iroqlarini tahlil qilish", "Bugungi maqsad: o'z qo'ng'iroqlaringizni AI bahosi va chek-list bo'yicha tekshirish.", [
+    ["«Qo'ng'iroq sifati: AI baho, chek-list, «Call Center Upgrade»»ni o'qing", 'KN-0123', '15 daqiqa.'],
+    ["O'zingizning 2 ta qo'ng'irog'ingizni Team Leader bilan eshiting", '', "Chek-list bo'yicha avval o'zingiz baholang."],
+    ["«Call Center Upgrade» kanalidagi umumiy xatolarni o'qing", ''],
+    ["Xulosangizni yozing: nimani saqlaysiz, nimani o'zgartirasiz", '', '', '', true]],
+    'TS-0334');
+  dc(9, 'Mustaqil ish: barcha mahsulotlar', "Mustaqil ish kuni. Lidlar bilan ishlaysiz, orada uchala mahsulotni takrorlaysiz.", [
+    ["«Arab tili (kattalar)» kartasini qayta o'qing", 'KN-0104'],
+    ["«Bolalar arab tili» kartasini qayta o'qing", 'KN-0105'],
+    ["«Hamshiralik va massaj» kartasini qayta o'qing", 'KN-0106'],
+    ["Bugungi lidlarni yuriting", '', "Har lidda zadacha bo'lsin. Team Leader kun oxirida tekshiradi."]],
+    'TS-0336;TS-0337;TS-0338');
+  dc(10, "Mustaqil ish: sotuv bosqichlari, e'tirozlar, qiyin mijoz", "Mustaqil ish kuni. O'rganganlaringizni qo'ng'iroqda ishlatasiz.", [
+    ["O'z qo'ng'iroqlaringizdan 1–2 tasini AI baho bo'yicha tekshiring", 'KN-0113', 'Qaysi bosqichni tashlab ketdingiz?'],
+    ["«E'tirozlar bilan ishlash»ni qayta o'qing", 'KN-0115'],
+    ["Team Leader bilan 10 daqiqalik savol-javob", '', "Qaysi e'tiroz eng ko'p uchradi, nima qiyin bo'ldi."]],
+    'TS-0339;TS-0340;TS-0341');
+  dc(11, 'Mustaqil ish: Bitrix24 va intizom', "Bitrixda tartibli ishlash ham intizomning bir qismi: zadacha vaqtida, izoh yozilgan, yangi lidga tez bog'lanilgan.", [
+    ["Bugungi barcha lidlarni to'liq yuriting", 'KN-0119', 'Kartochka, bosqich, izoh, zadacha. Team Leader tekshiradi.'],
+    ["«Ichki qoidalar va etika»ni qayta o'qing", 'KN-0112', 'Zadachasiz lid qolmadimi?']],
+    'TS-0342;TS-0343');
+  dc(12, 'Mustaqil ish: nabor, qabul sanalari, sifat', "Mijozga to'g'ri guruh va to'g'ri sanani aytish kuni.", [
+    ["Nabor va qabul sanalarini takrorlang", 'KN-0121', "Kattalar: 5–20-sana; hamshiralik: 5–25-sana."],
+    ["O'z qo'ng'iroqlaringizdan 1–2 tasini tekshiring", 'KN-0123', "«Call Center Upgrade»dagi xatolar sizda bormi?"],
+    ["Bugungi lidlarni yuriting", '']],
+    'TS-0345;TS-0346');
+  dc(13, 'Mustaqil ish: Savod haqida va skript', "Skriptni to'liq takrorlash kuni.", [
+    ["Skript materiallarini qayta o'qing", 'bolim:skript'],
+    ["Savod haqida 1 daqiqada hikoya qilib bering", 'KN-0102', 'Biriktirilgan operator yoki Team Leaderga.'],
+    ["Bugungi lidlarni yuriting", '', 'Barcha suhbatlarda bosqichlarga amal qiling.']],
+    'TS-0348;TS-0349');
+  dc(14, 'Umumiy takrorlash', "Yangi mavzu yo'q. Ertaga 15-kun nazorati.", [
+    ["Barcha mahsulot kartalarining savol-javoblarini takrorlang", 'bolim:produkt'],
+    ["Natijangizni hisoblab yozing: nechta lid oldingiz, nechtasi tashrif buyurdi", '', "Tashrif ÷ olingan lid × 100. Ertangi suhbatda shu raqam ko'riladi.", '', true],
+    ["Bugungi lidlarni yuriting", '']],
+    'TS-0335');
+  dc(15, '15-kun nazorati', "Bugun 15-kun nazorati: barcha mahsulotlar, skript, e'tirozlar, dasturlar va natija. Mezon: test va suhbat 75%, sizga berilgan lidlarning kamida 15% i tashrif buyurgan.", [
+    ["E'tirozlar va skriptni ko'zdan kechiring", 'bolim:skript'],
+    ["15-kun nazoratiga tayyorgarlik", '', "Test va suhbat bo'ladi."]],
+    'TS-0350');
+  dc(16, 'Mustaqil ish (16–30-kunlar)', "O'quv dasturi tugadi. Endi rejangiz jamoadagi boshqa operatorlar bilan bir xil. 30-kunda yakuniy nazorat: oy bo'yicha konversiya kamida 15%.", [
+    ["Har kuni o'z qo'ng'iroqlaringizdan 1–2 tasini AI baho bo'yicha tekshiring", 'KN-0123'],
+    ["Har 5 kunda Team Leader bilan 10 daqiqalik suhbat", '', '20 va 25-kunlar atrofida.'],
+    ["30-kun nazoratiga tayyorlaning: natijangiz va nimada yordam kerakligini yozing", '', '', '', true]]);
+
+  K.naz('NZ-0101', { test_id: 'TS-0310,TS-0311', savol_soni: '12', vaqt_daqiqa: '20',
+    mezonlar: K.mz([['Mahsulotlarni bilish', "Uchala mahsulot: kimga mos, narx, muddat, qabul sanalari."], ['Skript bo\'yicha gaplashish', "Rol o'yini: 6 bosqichni skriptdan chiqmasdan o'tsin."], ['Bitrix24 va boshqa dasturlar', "Lid kartasi, bosqich, izoh, zadacha; Sheets, ERP, PBX'da mustaqil ishlay oladimi?"],
+      ['Nabor', "Bugun qaysi guruhlarga qabul bor? Mijozga qaysi sanani aytasiz?"], ['Oylik va KPI', "Xodim oylik va KPI qanday hisoblanishini tushunganmi? Savollariga javob bering."], ['Intizom', "Kechikish, davomat, ichki qoidalar."]]),
+    info: K.info(7, "Mavzu: 1–6-kunlarda o'rganganlaringiz — uchala mahsulot, sotuv bosqichlari, e'tirozlar, Bitrix24, nabor. Tashrif rejasi bu kunda so'ralmaydi.") });
+  K.naz('NZ-0102', {
+    mezonlar: K.mz([['Natija: lid → tashrif', "Berilgan lidlarning kamida 15% i tashrif buyurganmi? Sonda emas, foizda: lid soni har xil bo'ladi."], ['Barcha mahsulotlarni bilish', "Kattalar arab tili, bolalar arab tili, hamshiralik va massaj."], ["Sotuv va e'tirozlar", "Rol o'yini: «qimmat», «o'ylab ko'raman», «maslahatlashishim kerak»."],
+      ["Qo'pol mijoz", "Mijoz qo'pol gapirsa nima qilasiz?"], ['Bitrix24 intizomi', "Zadacha vaqtida, izoh yozilgan, yangi lidga 15 daqiqada bog'langan."], ['Intizom', "Kechikish, davomat, kunlik vazifalar."]]),
+    info: K.info(15, "Mavzu: barcha mahsulotlar, sotuv bosqichlari, e'tirozlar, qo'pol mijoz, Bitrix24. Natija mezoni: berilgan lidlarning kamida 15% i tashrif buyurgan.") });
+  K.naz('NZ-0103', {
+    mezonlar: K.mz([['Natija: konversiya', "Oy bo'yicha konversiya kamida 15%."], ['Jamoa rejasi', "Rejani boshqa operatorlar bilan teng bajaryaptimi?"], ['Mustaqillik', "Bitrix24 va zadachalarni eslatmasiz yuritish."], ['Intizom', "Kechikish, davomat, ichki qoidalar."], ['Jamoaga moslashish', 'Jamoa, TL va ROP bilan ishlash. Nimada yordam kerak?']]),
+    info: K.info(30, "Asosiy mezon — konversiya (kamida 15%) va intizom.") });
+
+  // ----- Savod administrator: kontent -----
+  K.kont('KN-0130', { matn: byK('KN-0130').matn.replace("- Filiallar 7/0: haftada 7 kun ishlaydi.\n- Haftada 1 dam olish kuni; ikki admin o'zaro kelishadi.", "- Filial haftada 7 kun ochiq. Siz esa haftada 1 kun dam olasiz: kunini ikki admin o'zaro kelishadi.")
+    .replace("- 1–7-kunlarda Chorsu filialida mentor yonida o'qiysiz.", "- 1–7-kunlarda Chorsu filialida mentor yonida o'qiysiz. Chorsu markaziy filial, shuning uchun orada kichik topshiriqlar ham bo'ladi.") });
+  K.kont('KN-0134', { matn: "**Oylik paket**\n- To'lov oylik paket bo'yicha olinadi.\n- Narx oyiga 8 (haftada 2 marta) yoki 12 (haftada 3 marta) dars uchun. Oyda dars ko'p bo'lsa, qo'shimcha darslar bepul.\n- Shartnoma bo'yicha to'lov har oyning 5-sanasigacha. Buni yangi o'quvchiga shartnoma paytida aniq tushuntiring.\n\n**Oy o'rtasida kelgan o'quvchi**\n- Faqat qolgan darslar uchun to'laydi: oylik narx ÷ darslar soni × qolgan darslar.\n- Misol: 560 000 ÷ 8 = 70 000 so'm bitta dars. Oy oxirigacha 3 ta dars qolgan: 3 × 70 000 = 210 000 so'm.\n- O'quvchi to'liq 560 000 to'lasa, 210 000 shu oyga olinadi, 350 000 keyingi oyga o'tadi.\n\n**Muzlatish**\n- Uzrli sabab bo'lsa (sog'liq, to'y, motam) ko'pi bilan 20 kunga muzlatiladi.\n- O'tgan sana bilan muzlatish mumkin emas.\n\n**Kitob**\n- Kitob qarzga berilmaydi: avval to'lov, keyin kitob.\n\n**To'lovni qaytarish**\n- Administrator o'zi hal qilmaydi va va'da bermaydi. Sababini va hujjatini (masalan, tibbiy ma'lumotnoma) olib, rahbarga murojaat qiladi.\n\n⚠️ Tekshiring: to'lovni qaytarish tartibi rahbariyat tomonidan qayta ishlanmoqda. Muzlatishga kim ruxsat berishi yozma belgilanmagan." });
+  K.kont('KN-0135', { matn: byK('KN-0135').matn + "\n\n**Keys: o'quvchi «ketaman» dedi**\n- O'quvchi: «Keyingi oydan kelmayman».\n- Siz avval sababini so'raysiz: ustozmi, to'lovmi, vaqtmi, yo'l uzoqmi?\n- Ustoz yoqmagan: boshqa ustoz guruhini taklif qiling.\n- Yo'l uzoq: yashash joyiga yaqin filialdagi guruhni topib taklif qiling.\n- To'lov og'ir: sababini yozib, menejerga ayting. Chegirmani o'zingiz va'da qilmang.\n- Vaqtincha kela olmaydi: aniq sana bilan muzlatishni taklif qiling." });
+  K.kont('KN-0137', { qisqa: 'Qizil, sariq, yashil nimani bildiradi', matn: "**ERPdagi ranglar**\n- **Yashil** — to'lovi joyida yoki odatda vaqtida to'laydigan o'quvchi.\n- **Sariq** — shu oyning to'lovini hali qilmagan.\n- **Qizil** — qarzi ko'p yoki uzoq vaqtdan beri to'lamagan.\n\n**Qarzdorga qo'ng'iroq vazifasi**\n- Vazifa ERPda o'zi paydo bo'ladi, gaplashgach yopiladi.\n- Natijani aniq sana va summa bilan yozing. Va'da qilingan kuni vazifa yana chiqadi.\n\n⚠️ Tekshiring: ranglarning aniq sanalari reglament (1–10, 25-sana) va amaldagi ishlatilishda farq qiladi. Hikmatulloh aka va Asrorbek aka bittaga keltiradi.\n\nTo'liq tartib 13-kunda: «Qarzdorlik bilan ishlash tartibi»." });
+  K.kont('KN-0141', { matn: byK('KN-0141').matn + "\n\n**Mashq uchun keyslar (mentor mijoz rolida)**\n- Narx: «Sizlarda qimmat ekan, falon joyda arzonroq».\n- Hisob-kitob: «O'tgan oy shuncha to'lagandim, bu oy ham endi shuncha to'laymanmi?»\n- Norozi ota-ona: «Bolam bir oydan beri kelyapti, hech narsa o'rganmadi».\n- Norozi o'quvchi: «O'qituvchi ikki marta darsga kelmadi».\n- To'xtatmoqchi: «Oy o'rtasida to'xtatsam, qancha to'lashim kerak?»" });
+  K.kont('KN-0142', { kompaniya: 'savod', shablon_id: AD, bolim: 'texnik', nomi: 'Qarzdorlik bilan ishlash tartibi', qisqa: 'Oy davomida kim bilan, qachon va qanday gaplashiladi', tartib: '8',
+    matn: "**Oy davomida**\n- **Oy oxiri (29–31-sana).** Keyingi oy to'lovi haqida avtomatik SMS ketadi. Bu hali qarz emas: qo'ng'iroq qilmaysiz, «qarzdorsiz» demaysiz.\n- **1–5-sana.** To'lov muddati. Kelgan to'lovlarni qabul qilasiz, to'lamaganlarga xushmuomala eslatasiz: «Bugun 3-sana, keyingi darsingiz 6-sanada. To'lovni bugun qilib qo'yasizmi?»\n- **5-sana kechqurun.** Sinfga bir marta kirib, umumiy eslatasiz.\n- **6-sanadan.** To'lamagan har bir o'quvchiga qo'ng'iroq qilasiz. Shartnomadagi 5-sanani eslatasiz.\n- **10-sanadan oy oxirigacha.** Har kuni ishlaysiz. Telefonni ko'tarmasa, darsga kelganda yuzma-yuz gaplashasiz.\n- SMSlar avtomatik ketadi, administrator SMS yozmaydi.\n\n**Gaplashishning 5 qoidasi**\n1. Xushmuomala bo'ling va o'zingizni tanishtiring.\n2. Aniq summani ayting. «600–700 ming» emas, hisoblangan raqam: «650 000 so'm».\n3. Aniq sana va soatni kelishing. «Keyinroq» degan javobni qabul qilmang: «18-sana, soat 16:00, darsdan oldin, to'g'rimi?»\n4. Va'da qilingan kuni o'zingiz xabar oling.\n5. Yangi o'quvchiga shartnoma paytidayoq 5-sana muddatini tushuntiring. Boshida kelishilmasa, har oy orqasidan yurasiz.\n\n**2 ta darsga kelmagan o'quvchi**\n- Qo'ng'iroqni qarzdan boshlamang. Avval hol-ahvol so'rang va nega kelmayotganini bilib oling, keyin to'lovni eslating.\n\n**Vakolat**\n- To'lov kunini kelishishni administrator o'zi hal qiladi.\n- Chegirma hujjatini (mahalla yoki my.gov ma'lumotnomasi) qabul qilib, menejerga yuborasiz.\n- 10–15 kun bog'lanib bo'lmagan, o'qishni tashlagan o'quvchini rahbarga bildirasiz.\n\n⚠️ Tekshiring:\n- Guruhga ism va summa yozmang. Guruhga umumiy eslatma, qarzni esa o'quvchining o'ziga ayting. Rahbariyat qarori kutilmoqda.\n- «Darsga kiritmaymiz» degan gap shartnomada borligi tekshirilmoqda. Aniq javob bo'lguncha «shartnoma bo'yicha to'lov 5-sanagacha» deng." });
+  K.kont('KN-0143', { kompaniya: 'savod', shablon_id: AD, bolim: 'texnik', nomi: 'Yangi guruh ochish tartibi', qisqa: "Ustoz, call centre, o'quvchilar, ERP", tartib: '9',
+    matn: "**Tartib**\n1. O'qituvchiga telefon qilib, kun va vaqtni tasdiqlating.\n2. Call centrega telefon qiling: nechta o'quvchi yig'ilgan?\n3. Shu kun va vaqtga o'quvchilarni chaqirtiring. O'zingizdagi ro'yxatda turgan o'quvchilarni o'zingiz chaqirasiz.\n4. Hamma tasdiqlagach, guruhni ERPda oching va o'quvchilarni qo'shing.\n\n**Eslatma**\n- Dars kuni xona bo'shligini kalendardan oldindan tekshiring.\n\n⚠️ Tekshiring: guruh kamida necha kishi bilan ochilishi yozma belgilanmagan. Menejerdan so'rang." });
+  K.kont('KN-0144', { kompaniya: 'savod', shablon_id: AD, bolim: 'texnik', nomi: 'Bitiruv va sertifikatlar', qisqa: "Guruh tugaganda nima qilinadi", tartib: '10',
+    matn: "**Tartib**\n1. Guruhdagi har o'quvchining to'lovini ERPda tekshiring. Qarzi bor o'quvchi bilan avval to'lovni yakunlang.\n2. Sertifikatlarni tayyorlab, printerdan chiqaring.\n3. Sertifikatlarni o'qituvchiga topshiring.\n4. Guruhni ERPda yoping.\n\n**Eslatma**\n- Amaldagi qoida: sertifikat to'lov to'liq bo'lgach beriladi.\n\n⚠️ Tekshiring: sertifikat namunasi va kim imzolashi HR tomonidan qo'shiladi." });
+  K.kont('KN-0145', { kompaniya: 'savod', shablon_id: AD, bolim: 'texnik', nomi: "Ketgan o'quvchini qaytarish", qisqa: "Avval sabab, keyin taklif", tartib: '11',
+    matn: "Qo'ng'iroq qilishdan oldin ERPda o'quvchi nega ketganini ko'ring. Taklif sababga qarab bo'ladi.\n\n**Sabab va taklif**\n- **Ustoz yoqmagan:** o'sha ustozning guruhiga qayta chaqirmang. Boshqa ustoz guruhini toping.\n- **To'lov og'ir bo'lgan:** chegirma bilan qaytarish mumkin. Chegirmani menejer tasdiqlaydi, o'zingiz va'da qilmang.\n- **Filial uzoq:** yashash joyiga yaqin filialdagi mos guruhni telefon qilishdan oldin topib qo'ying.\n- **Vaqti to'g'ri kelmagan:** boshqa vaqtdagi guruhlarni tayyorlab qo'ying.\n\n**Qo'ng'iroqdan keyin**\n- Natijani va kelishilgan sanani ERPga yozing." });
+
+  // ----- Savod administrator: kunlar -----
+  da(1, 'Tanishuv: Savod, Chorsu va jamoa', "Bugungi maqsad: Savod, Chorsu filiali, jamoa va tuzilma bilan tanishish. O'qish taxminan 1 soat.", [
+    ["«Savod o'quv markazi haqida»ni o'qing", 'KN-0102', '10 daqiqa.'],
+    ["«Administrator: ish joyi, grafik va qoidalar»ni o'qing", 'KN-0130', '10 daqiqa.'],
+    ["Tashkiliy tuzilma va filiallar ro'yxatini ko'rib chiqing", 'bolim:kompaniya', "Bo'limlar, rahbarlar, kim kimga bo'ysunadi. 10 daqiqa."],
+    ["O'z filialingizni ko'rib chiqing va call centre bilan tanishing", '', "Ishlashga hali chiqmaysiz, faqat ko'rasiz."],
+    ["Mentor, rahbarlar va jamoa bilan tanishing", '', "Chorsu'da mentor yonida o'qiysiz."]],
+    'TS-0421');
+  da(2, 'Kassa minimumi', "Bugungi maqsad: to'lov qanday qabul qilinadi, qaysi turda kiritiladi va nimani qila olmaysiz.", [
+    ["«Kassa minimumi»ni o'qing", 'KN-0133', '15 daqiqa.'],
+    ["Mentor yonida 2–3 ta to'lov qabul qilishni kuzating", '', "To'lov turi va chekka e'tibor bering."],
+    ["«Qila olaman / qila olmayman» ro'yxatini yozing", '', "O'z so'zingiz bilan.", '', true]],
+    'TS-0422');
+  da(3, 'ERP asoslari: sinov darsi va davomat', "Bugungi maqsad: ERPda o'quvchini topish, sinov darsi va davomat.", [
+    ["«Sinov darsi jarayoni»ni o'qing", 'KN-0136', '10 daqiqa.'],
+    ["«ERP video darslari (1-qism)» ro'yxati bilan tanishing", 'KN-0138', "Video qo'shilguncha mentor ko'rsatadi."],
+    ["Mentor bilan ERPda o'quvchini qidiring va davomat belgilang", '', '20 daqiqa.'],
+    ["3-kun suhbati", '', "Qaror chiqarilmaydi: faqat qanday ketayotganini gaplashasiz."]],
+    'TS-0423');
+  da(4, 'Arab tili (kattalar)', "Bugungi maqsad: bitta mahsulot. Orada filialdagi kichik ishlar ham bo'ladi, shuning uchun hajm ko'paytirilmagan.", [
+    ["«Arab tili (kattalar)» kartasini o'qing", 'KN-0104', '15 daqiqa.'],
+    ["Mentor yonida mijoz bilan suhbatni kuzating", '', "Narxni qanday aytilishiga e'tibor bering."],
+    ["Narx, davomiylik, guruh va qabul sanalarini qog'ozga yozing", '', '5 daqiqa.']],
+    'TS-0424');
+  da(5, 'Bolalar arab tili va Kids ota-onalari', "Bugungi maqsad: bolalar arab tili va ota-onalarning ko'p beradigan savollari.", [
+    ["«Bolalar arab tili» kartasini o'qing", 'KN-0105', '15 daqiqa.'],
+    ["«Mijozni kutib olish va Kids ota-onalari»ni o'qing", 'KN-0140', '10 daqiqa.'],
+    ["Ota-ona savoliga javobni mentor bilan mashq qiling", '', "«Bolam nimani o'rganyapti?» 10 daqiqa."]],
+    'TS-0425');
+  da(6, "To'lov qoidalari va o'quvchi ketishi", "Bugungi maqsad: oylik paket, oy o'rtasida kelish hisobi, muzlatish va o'quvchi ketmoqchi bo'lsa nima qilish.", [
+    ["«To'lov qoidalari»ni o'qing", 'KN-0134', 'Hisob misoliga e\'tibor bering. 15 daqiqa.'],
+    ["«O'quvchi ketmoqchi bo'lsa»ni va undagi keysni o'qing", 'KN-0135', '10 daqiqa.'],
+    ["Mentor bilan 2 ta holat: oy o'rtasida kelgan va ketmoqchi bo'lgan o'quvchi", '', '20 daqiqa.'],
+    ["Hisoblab yozing: oylik 720 000, haftada 3 marta, oy oxirigacha 5 ta dars qolgan. O'quvchi qancha to'laydi?", '', "Hisobni qadamlari bilan yozing.", '', true]],
+    ['TS-0426', Q("Oylik narx 560 000 so'm, 8 ta dars. Oy oxirigacha 3 ta dars qolgan. Yangi o'quvchi qancha to'laydi?", "210 000 so'm", ["560 000 so'm", "280 000 so'm", "350 000 so'm"], "560 000 ÷ 8 = 70 000; 70 000 × 3 = 210 000 so'm."),
+      Q("O'quvchi ko'pi bilan necha kunga muzlatiladi?", "20 kun", ["5 kun", "2 oy", "Cheklov yo'q"], "Uzrli sabab bo'lsa, ko'pi bilan 20 kun.")]);
+  da(7, 'Takrorlash va 7-kun nazorati', "Yangi mavzu yo'q. Bugun 7-kun nazorati: kassa, to'lov qoidalari, ERP asoslari, arab tili mahsulotlari. Nazoratdan keyin o'z filialingizga chiqasiz.", [
+    ["Kassa, to'lov qoidalari va ERP materiallarini takrorlang", 'bolim:texnik', "To'lov usullari ko'p, shunga vaqt ajrating."],
+    ["Arab tili mahsulot kartalarini takrorlang", 'bolim:produkt'],
+    ["7-kun nazoratiga tayyorgarlik", '', "Test va suhbat bo'ladi (mezon 75%)."]],
+    'TS-0427');
+  da(8, "Hamshiralik, mijozni kutib olish va muzlatish", "O'z filialingizdagi birinchi kun. Bugundan har kuni bitta ERP amalini o'zingiz bajarasiz.", [
+    ["«Hamshiralik va massaj» kartasini o'qing", 'KN-0106', '15 daqiqa.'],
+    ["«Ideal administrator va karyera yo'li»ni o'qing", 'KN-0131', '10 daqiqa.'],
+    ["Filial kunini mentor bilan birga o'tkazing", 'KN-0140', "Mijozni o'rnidan turib kutib oling va salomlashing."],
+    ["Narx, muddat va chegirmalarni qog'ozga yozing", '', '5 daqiqa.'],
+    ["ERP amali: muzlatish", 'KN-0138', "Mentor bilan. Faqat bugungi yoki kelgusi sana bilan."]],
+    'TS-0428:0,1,2,3,4;TS-0429;TS-0436');
+  da(9, "E'tirozlar va Kids ota-onasi", "Bugungi maqsad: narx, hisob-kitob va norozi ota-ona bilan gaplashish.", [
+    ["«E'tirozlar va qiyin vaziyatlar»ni o'qing", 'KN-0141', 'Oxirida mashq uchun 5 ta keys bor. 20 daqiqa.'],
+    ["Mentor bilan rol o'yini: keyslardan 3 tasi", '', 'Bittasi albatta norozi ota-ona. 20 daqiqa.'],
+    ["Yozma savol: ota-ona «O'tgan oy kam to'lagandim, nega bu oy ko'p?» dedi. Nima deysiz va nimani tekshirasiz?", '', '', '', true],
+    ["ERP amali: guruhga qo'shish va ko'chirish", 'KN-0139', "Mentor bilan. 4-darsgacha qo'shish mumkin."]],
+    'TS-0430;TS-0437');
+  da(10, "Qarzdorlik ranglari va kassani yopish", "Bugungi maqsad: qarzdorlar ro'yxatini o'qiy olish va kun oxirida kassani topshirish.", [
+    ["«Qarzdorlik va to'lov ranglari»ni o'qing", 'KN-0137', '10 daqiqa.'],
+    ["Mentor bilan qarzdorlar ro'yxatini ko'rib chiqing", '', "Har rangdan bittadan o'quvchini oching. 15 daqiqa."],
+    ["Mentor bilan kun yakunida kassani yoping", 'KN-0133', "Naqd, karta, terminal alohida; kirim va chiqim qayerga yozilishini bilib oling."],
+    ["ERP amali: oy o'rtasida kelgan o'quvchi to'lovini kiritish", 'KN-0134', 'Mentor bilan.']],
+    'TS-0431;TS-0441;TS-0443');
+  da(11, "Sinov darsi: to'liq sikl", "Bugungi maqsad: sinov darsini boshidan oxirigacha o'zingiz yuritish.", [
+    ["«Sinov darsi jarayoni»ni qayta o'qing", 'KN-0136', '10 daqiqa.'],
+    ["Mentor yonida sinov darsidan keyingi suhbatni kuzating", '', "To'lov qanday taklif qilinishiga e'tibor bering."],
+    ["Sinov darsini boshidan oxirigacha o'zingiz yuriting", '', "Kelganini belgilash, davomat, darsdan keyin yuzma-yuz suhbat. Mentor nazorat qiladi."],
+    ["ERP amali: nabor yozish", 'KN-0139', "Qabul sanalarini hisobga oling."]],
+    'TS-0432;TS-0447;TS-0438');
+  da(12, 'Qiyin vaziyatlar va guruhdan chiqarish', "Bugungi maqsad: admin qila olmaydigan so'rovlarga to'g'ri javob va ERPning qolgan amallari.", [
+    ["«E'tirozlar va qiyin vaziyatlar»ni qayta o'qing", 'KN-0141', '10 daqiqa.'],
+    ["Mentor bilan 2 ta qiyin vaziyatni muhokama qiling", '', "Chegirma so'rash; o'tgan sanaga muzlatish."],
+    ["ERP amali: guruhdan chiqarish va sababni yozish", 'KN-0135', "Sababni yozish shart."],
+    ["ERP amali: xonalar kalendari va davomat", 'KN-0139']],
+    'TS-0433;TS-0440;TS-0442');
+  da(13, "Qarzdorlik bilan ishlash tartibi", "Bugun to'liq bitta mavzu: oyning qaysi kunida kim bilan va qanday gaplashiladi.", [
+    ["«Qarzdorlik bilan ishlash tartibi»ni o'qing", 'KN-0142', '20 daqiqa.'],
+    ["Mentor yonida 3 ta qarzdorga qo'ng'iroqni tinglang", ''],
+    ["Mentor nazoratida 3 ta qarzdorga o'zingiz qo'ng'iroq qiling", '', "Aniq summa, aniq sana va soat. Natijani ERPga yozing."],
+    ["Yozing: 2 ta darsga kelmagan va to'lovi yo'q o'quvchiga qo'ng'iroqni qanday boshlaysiz?", '', '', '', true]],
+    ['TS-0439',
+      Q("Shartnoma bo'yicha oylik to'lov qachongacha qilinadi?", "Oyning 5-sanasigacha", ["Oyning 15-sanasigacha", "Oy oxirigacha", "O'quvchi xohlagan kuni"], "Shartnomada to'lov har oyning 5-sanasigacha deb yozilgan."),
+      Q("O'quvchi 2 ta darsga kelmagan va to'lovi ham yo'q. Qo'ng'iroq nimadan boshlanadi?", "Hol-ahvol so'rash va nega kelmayotganini bilishdan", ["Qarz summasini aytishdan", "Guruhdan chiqarilganini aytishdan", "Chegirma taklif qilishdan"], "Avval sabab: kasallik yoki oilaviy holat bo'lishi mumkin. To'lov keyin eslatiladi."),
+      Q("O'quvchi «keyinroq to'layman» desa, nima qilinadi?", "Aniq sana va soat kelishiladi va ERPga yoziladi", ["«Yaxshi» deb xayrlashiladi", "Darhol guruhdan chiqariladi", "Ertaga yana so'raladi, yozilmaydi"], "«Keyinroq» mavhum. Masalan: «18-sana, soat 16:00, darsdan oldin»."),
+      Q("Qarz summasi o'quvchiga qanday aytiladi?", "Aniq hisoblangan raqam bilan, masalan 650 000 so'm", ["Taxminan: 600–700 ming", "Summani aytmasdan", "Faqat SMS orqali"], "Noaniq summa keyin tushunmovchilik keltiradi."),
+      Q("29–31-sanada to'lov haqidagi SMS kelgan o'quvchi qarzdormi?", "Yo'q, bu keyingi oy uchun eslatma", ["Ha, darhol qo'ng'iroq qilinadi", "Ha, darsga kiritilmaydi", "Faqat Kids guruhida"], "Oy boshlanmaguncha qarz emas, «qarzdorsiz» deyilmaydi.")]);
+  da(14, 'Takrorlash: mahsulotlar va qoidalar', "Yangi mavzu yo'q. Ertaga 15-kun nazorati.", [
+    ["Barcha mahsulot kartalarini takrorlang", 'bolim:produkt'],
+    ["Kassa, to'lov va qarzdorlik materiallarini takrorlang", 'bolim:texnik'],
+    ["ERP amallarini mentorsiz bajarib ko'ring", '', "Yangi tashrif, to'lov, muzlatish, guruhga qo'shish, chiqarish, nabor, ustoz biriktirish. Qaysi birida to'xtab qoldingiz?"]],
+    'TS-0434');
+  da(15, '15-kun nazorati', "Bugun 15-kun nazorati. Suhbatni filialingiz menejeri o'tkazadi: rol o'yini, ERP va bir kunlik kassa. O'tsangiz, yolg'iz ishlashga ruxsat beriladi.", [
+    ["Barcha mahsulotlarning savol-javoblarini takrorlang", 'bolim:produkt'],
+    ["15-kun nazoratiga tayyorgarlik", '', "Test, rol o'yini va amaliy topshiriq bo'ladi."]],
+    'TS-0435');
+  da(16, "O'z filialida mustaqil ish", "Bugundan filialda mustaqil ishlaysiz. Mentor va menejer telefon orqali yordam beradi.", [
+    ["Filialni ko'zdan kechiring", '', "Xonalar, kompyuter, printer, kalit, internet. Kamchiligini menejerga yozing."],
+    ["Kunni mustaqil boshqaring", 'KN-0131', 'Kunlik vazifalarni eslatmasiz bajaring.'],
+    ["Kun yakunida kassani o'zingiz yoping", 'KN-0133']],
+    'TS-0449');
+  da(17, 'Yangi guruh ochish', "Bugungi maqsad: guruh ochilishining amaliy tartibi. ERP qismini bilasiz, bugun tashkiliy qismi.", [
+    ["«Yangi guruh ochish tartibi»ni o'qing", 'KN-0143', '10 daqiqa.'],
+    ["Yaqin kunda ochiladigan guruh bo'yicha ustoz va call centre bilan gaplashing", '', "Guruh bo'lmasa, menejer bilan mashq qiling."]],
+    [Q("Yangi guruh ochishda birinchi kimga xabar beriladi?", "O'qituvchiga: kun va vaqt tasdiqlanadi", ["Hech kimga, ERPda ochiladi", "Faqat o'quvchilarga", "Marketing bo'limiga"], "Avval ustoz, keyin call centre va o'quvchilar, oxirida ERP."),
+      Q("Guruh ERPda qachon ochiladi?", "Ustoz va o'quvchilar tasdiqlagandan keyin", ["Eng birinchi qadamda", "Birinchi dars tugagach", "Oy oxirida"], "ERP — oxirgi qadam.")]);
+  da(18, 'Bitiruv va sertifikatlar', "Bugungi maqsad: guruh tugaganda nima qilinadi.", [
+    ["«Bitiruv va sertifikatlar»ni o'qing", 'KN-0144', '10 daqiqa.'],
+    ["Tugashiga yaqin guruhni toping va to'lovlar holatini tekshiring", '', "Bunday guruh bo'lmasa, menejerdan oxirgi bitiruv misolini so'rang."]],
+    [Q("Sertifikat topshirishdan oldin nima tekshiriladi?", "O'quvchining to'lovi to'liq ekani", ["O'quvchining yoshi", "Ustozning maoshi", "Hech narsa"], "Avval to'lov holati ERPda tekshiriladi."),
+      Q("Sertifikatlar tayyor bo'lgach kimga beriladi?", "O'qituvchiga", ["Call centrega", "Buxgalterga", "Hech kimga, arxivga"], "O'qituvchi bitiruvda topshiradi."),
+      Q("Guruh tugagach ERPda nima qilinadi?", "Guruh yopiladi", ["Nomi o'zgartiriladi", "Muzlatiladi", "Hech narsa"], "Bitgan guruh yopib qo'yiladi.")]);
+  da(19, "Ketgan o'quvchini qaytarish", "Bugungi maqsad: ketish sababini bilib, shunga mos taklif bilan qo'ng'iroq qilish.", [
+    ["«Ketgan o'quvchini qaytarish»ni o'qing", 'KN-0145', '10 daqiqa.'],
+    ["ERPdan ketgan 3 ta o'quvchini tanlab, har biriga taklif yozing", '', "Sababi va siz tayyorlagan taklif.", '', true],
+    ["Shu o'quvchilarga qo'ng'iroq qiling", '', 'Natijasini ERPga yozing.']],
+    [Q("O'quvchi ustozdan norozi bo'lib ketgan. Qaytarishda nima taklif qilinadi?", "Boshqa ustozning guruhi", ["O'sha ustozning guruhi", "Faqat chegirma", "Hech narsa"], "O'sha ustoz guruhiga qayta chaqirilmaydi."),
+      Q("O'quvchi filial uzoqligi uchun ketgan. Qo'ng'iroqdan oldin nima qilinadi?", "Uyiga yaqin filialdagi mos guruh topib qo'yiladi", ["Darhol qo'ng'iroq qilinadi", "Chegirma va'da qilinadi", "O'quvchi ro'yxatdan o'chiriladi"], "Tayyor taklif bilan qo'ng'iroq qilinadi."),
+      Q("Qaytarish uchun chegirmani kim tasdiqlaydi?", "Menejer", ["Administratorning o'zi", "Mentor", "Call centre"], "Administrator chegirma va'da qilmaydi.")]);
+  da(20, 'Mustaqil ish (20–30-kunlar)', "O'quv dasturi tugadi. 30-kunda filial menejeri va HR bilan yakuniy suhbat bor: natija, qiyinchiliklar va takliflaringiz.", [
+    ["Qarzdorlar va sinov darsidan keyingi mijozlar bilan har kuni ishlang", 'KN-0142', "30-kunda aynan shu natijalar ko'riladi."],
+    ["Har 5 kunda menejer bilan 10 daqiqalik suhbat", '', '25-kun atrofida.'],
+    ["30-kunga tayyorlaning: nimada qiynaldingiz, filialda nimani yaxshilash mumkin?", '', "Yangi ko'z bilan ko'rganlaringiz filial uchun foydali.", '', true]]);
+
+  // Nazorat bazasidan tortishuvli «to'lov rangi» savollari olinadi (ta'rifi tasdiqlanmagan), qarzdorlik tartibi savollari qo'shiladi
+  var base = d.tests.filter(function (t) { return t.id === 'TS-0411'; })[0], debt = JSON.parse(K.tests.filter(function (t) { return t.id === 'TS-0713'; })[0].savollar);
+  var baseQ = JSON.parse(base.savollar).filter(function (q) { return !/^To'lov rangi/.test(q.q); }), have = {};
+  baseQ.forEach(function (q) { have[q.q] = true; });
+  base.savollar = JSON.stringify(baseQ.concat(debt.filter(function (q) { return !have[q.q] && !/^To'lov rangi/.test(q.q); })));
+
+  var IA = ['Intizom', "Kechikish, kiyinish, kunlik vazifalar."];
+  K.naz('NZ-0106', {
+    mezonlar: K.mz([['Barcha kurslarni bilish', "Kattalar arab tili, bolalar arab tili, hamshiralik va massaj: to'liq ma'lumot."], ['ERP amallari', "To'lov kiritish, muzlatish, guruhga qo'shish va chiqarish, nabor, ustoz biriktirish, yangi tashrif: ekranda ko'rsatsin."], ['Kassa: bir kunlik hisob', "Naqd, karta, terminal; chiqim qayerga yoziladi; kun oxirida qanday topshiradi?"],
+      ["Rol o'yini: o'qishni to'xtatmoqchi o'quvchi", "«Mana shu paytda to'xtatmoqchiman, qancha to'lashim kerak?» Menejer o'quvchi rolida."], ["Rol o'yini: norozi ota-ona", "Menejer e'tiroz bildirayotgan ota-ona rolida."], IA]),
+    info: K.info(15, "Suhbatni filialingiz menejeri o'tkazadi: rol o'yini, ERP amallari va bir kunlik kassa hisobi. Nazoratdan keyin yolg'iz ishlashga ruxsat beriladi.") });
+  K.naz('NZ-0107', {
+    mezonlar: K.mz([['Natija: qarzdorlik', "To'lovlar undirilganmi? Qolgan bo'lsa, sababi nima, tartib bo'yicha ishladimi?"], ['Natija: sinov darsidan keyin', "Sinovdan keyin nechta o'quvchi qoldi, nechtasi ketdi va nega?"], ['Mijozni kutib olish', "O'rnidan turib kutib oladimi? (kuzatuv yoki kamera)"], ['Mustaqillik', "Yolg'iz ishlaganda nimada qiynaldi? ERP va kassani o'zi yurityaptimi?"], ['Takliflar', "Filialda nimani yaxshilash mumkin?"], IA]),
+    info: K.info(30, "Asosiy mavzu: 16–30-kunlardagi natijangiz, qiyinchiliklar va takliflaringiz.") });
+  return K.done([CC, AD]);
+}
+
+// Muharrirdan, bir marta (2026-12-16): yangi 15 kunlik rejalarni jonli jadvalga yozadi (Avto Akbar va Savod).
+// obkun: shu uch shablonning eski seed kunlari o'chiriladi (HR o'zi qo'shgan kunlarga tegilmaydi), yangilari yoziladi; obtest — eski kunlik testlar o'chadi;
+// obkont — faqat yangilagan === 'seed' bo'lganlari yangilanadi; obnaz — id bo'yicha. Progress qatorlariga tegilmaydi. Qayta ishga tushirish xavfsiz.
+function ob4YangiReja() {
+  MEMO = {};
+  var tpl = obFindSeedTpl_(); if (!tpl) throw new Error('Avto Akbar sotuv/operator shabloni topilmadi.');
+  var a = ob2SeedData_({ tpl: tpl.id, stamp: nowIso_() }), s = ob3Data_(true), rep = {};
+  if (!s.tplInfo.ad || !s.tplInfo.cc) throw new Error('Savod shablonlari topilmadi.');
+  function merge(k) { var ids = {}; s[k].forEach(function (x) { ids[x.id] = true; }); return a[k].filter(function (x) { return !ids[x.id]; }).concat(s[k]); }
+  function upsert(table, list, guard) {
+    var rows = rowsW_(table), n = { yangilandi: 0, qoshildi: 0, otkazildi: 0 }, add = [];
+    list.forEach(function (x) {
+      var cur = obFind_(rows, x.id);
+      if (!cur) { add.push(x); n.qoshildi++; return; }
+      if (guard && !guard(cur)) { n.otkazildi++; return; }
+      var same = true, k; for (k in x) if (k !== 'yangilangan' && String(cur[k] == null ? '' : cur[k]) !== String(x[k])) { same = false; break; }
+      if (same) return;
+      for (k in x) cur[k] = x[k];
+      obSave_(table, cur); n.yangilandi++;
+    });
+    if (add.length) addRows_(table, add);
+    rep[table] = n;
+  }
+  function drop(table, ids, keep) { var n = 0; ids.forEach(function (id) { if (keep && keep[id]) return; var cur = obFind_(rowsW_(table), id); if (cur) { dropRow_(table, cur); n++; } }); return n; }
+  upsert('obtest', merge('tests'));
+  upsert('obkont', merge('kont'), function (cur) { return !cur.yangilagan || cur.yangilagan === 'seed'; });
+  upsert('obkun', merge('kun'));
+  upsert('obnaz', merge('naz'));
+  rep.ochirilgan_kunlar = drop('obkun', a.eski_kunlar.concat(s.eski_kunlar));
+  var used = {}; rowsFresh_('obkun').concat(rowsFresh_('obnaz')).forEach(function (r) { String(r.test_id || '').split(',').forEach(function (x) { used[x.trim()] = true; }); });
+  rep.ochirilgan_testlar = drop('obtest', a.eski_testlar.concat(s.eski_testlar), used);
+  flush_(true); bumpUver_();
+  log_({ login: 'ob4YangiReja' }, 'ob4YangiReja', JSON.stringify(rep));
+  Logger.log('Yangi onboarding rejasi yozildi. ' + JSON.stringify(rep));
+  return rep;
 }
 
 // Savod shablonlarini topadi (call centre: kompaniya savod + lavozim «operator»; administrator: TP-0006 yoki savod + «administrator»).
