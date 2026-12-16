@@ -3,8 +3,8 @@
 // Ishlatish (faqat ob2SeedData_ yoki ob3SavodSeedData_ o'zgargandan keyin kerak):  node apps-script/make-ob2-seed.js
 const fs = require('fs'), path = require('path');
 const src = fs.readFileSync(path.join(__dirname, 'HRGroup.gs'), 'utf8');
-function grab(name) { const m = new RegExp('function ' + name + '\\(ctx\\) \\{[\\s\\S]*?\\n\\}\\n').exec(src); if (!m) throw new Error(name + ' topilmadi'); return m[0]; }
-const both = new Function(grab('ob2SeedData_') + '\n' + grab('ob3SavodSeedData_') +
+function grab(name) { const m = new RegExp('function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n\\}\\n').exec(src); if (!m) throw new Error(name + ' topilmadi'); return m[0]; }
+const both = new Function(['ob4Kit_', 'ob4Plat_', 'ob4Avto_', 'ob4Savod_'].map(grab).join('\n') + '\n' + grab('ob2SeedData_') + '\n' + grab('ob3SavodSeedData_') +
   '\nreturn { a: ob2SeedData_({ tpl: "TP-0001", test: { yoriqnoma: "TS-0001", mahsulot: "TS-0002" }, stamp: "" }), s: ob3SavodSeedData_({ tplCC: "TP-0007", tplAdmin: "TP-0006", stamp: "" }) };')();
 const data = both.a, sav = both.s;
 data.tpl = sav.tpl;

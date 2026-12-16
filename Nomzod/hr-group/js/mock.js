@@ -1539,10 +1539,10 @@
     return p;
   }
   function obPm(p) {
-    var pm = { orient: false, tasks: {}, tests: {}, kont: {} };
+    var pm = { orient: false, tasks: {}, tests: {}, kont: {}, javob: {} };
     S.ob.prog.forEach(function (r) {
       if (r.reja_id !== p.id) return;
-      if (r.tur === 'orientation') pm.orient = true; else if (r.tur === 'vazifa') pm.tasks[r.ref] = true; else if (r.tur === 'kuntest') pm.tests[r.ref] = r; else if (r.tur === 'kont') pm.kont[r.ref] = true;
+      if (r.tur === 'orientation') pm.orient = true; else if (r.tur === 'vazifa') { pm.tasks[r.ref] = true; if (String(r.qoshimcha || '').charAt(0) === '{') pm.javob[r.ref] = String(obJ(r.qoshimcha, {}).javob || ''); } else if (r.tur === 'kuntest') pm.tests[r.ref] = r; else if (r.tur === 'kont') pm.kont[r.ref] = true;
     });
     return pm;
   }
@@ -1563,9 +1563,9 @@
       total += d.tasks.length + (d.test ? 1 : 0); done += d.tasks.filter(function (t) { return t.done; }).length + (d.test && d.prog ? 1 : 0);
       if (!cur && st === 'ochiq') cur = k.id;
       var o = { id: k.id, kun: k.kun, nomi: k.nomi, holat: st, test_bor: !!d.test };
-      if (st === 'qulf') o.vazifalar = d.tasks.map(function (t) { return { id: t.id, nomi: t.nomi, bajarildi: false }; });
+      if (st === 'qulf') o.vazifalar = d.tasks.map(function (t) { return { id: t.id, nomi: t.nomi, bajarildi: false, javob: t.javob === true }; });
       else {
-        o.tavsif = k.tavsif; o.vazifalar = d.tasks.map(function (t) { return { id: t.id, nomi: t.nomi, tavsif: t.tavsif, kont_id: t.kont_id, havola: t.havola, bajarildi: t.done }; });
+        o.tavsif = k.tavsif; o.vazifalar = d.tasks.map(function (t) { return { id: t.id, nomi: t.nomi, tavsif: t.tavsif, kont_id: t.kont_id, havola: t.havola, bajarildi: t.done, javob: t.javob === true, javob_matn: t.javob === true ? String(pm.javob[k.id + ':' + t.id] || '') : '' }; });
         if (d.test) o.test = { nomi: d.test.nomi, savol_soni: d.test.savollar.length, ball: d.prog ? d.prog.ball : null, topshirilgan: !!d.prog, urinish: d.prog ? obJ(d.prog.qoshimcha, {}).urinish || 0 : 0, faol: d.allTasks };
       }
       return o;
@@ -1707,8 +1707,11 @@
     obOrientDone: function (u, p) { var pl = obAuth(p.token, true); if (!obPm(pl).orient) obProgAdd(pl, 'orientation', ''); return obState(pl); },
     obTaskTick: function (u, p) {
       var pl = obAuth(p.token, true), d = obDayOf(pl, String(p.kunId || '')), v = d.tasks.filter(function (t) { return t.id === p.vazifaId; })[0]; if (!v) fail('NOT_FOUND', 'Vazifa topilmadi.');
-      var ref = d.row.id + ':' + v.id, at = S.ob.prog.filter(function (r) { return r.reja_id === pl.id && r.tur === 'vazifa' && r.ref === ref; })[0];
-      if (p.done && !at) obProgAdd(pl, 'vazifa', ref); else if (!p.done && at) S.ob.prog.splice(S.ob.prog.indexOf(at), 1);
+      var ref = d.row.id + ':' + v.id, at = S.ob.prog.filter(function (r) { return r.reja_id === pl.id && r.tur === 'vazifa' && r.ref === ref; })[0], jv = '';
+      if (v.javob === true && p.done !== false) { jv = String(p.javob || '').trim().slice(0, 3000); if (jv.length < 10) fail('BAD_REQUEST', 'Javobni yozing (kamida 10 ta belgi).'); }
+      if (p.done === false) { if (at) S.ob.prog.splice(S.ob.prog.indexOf(at), 1); }
+      else if (!at) obProgAdd(pl, 'vazifa', ref, jv ? { qoshimcha: JSON.stringify({ javob: jv }) } : null);
+      else if (jv) { at.qoshimcha = JSON.stringify(Object.assign(obJ(at.qoshimcha, {}) || {}, { javob: jv })); at.sana = HRG.today(); }
       return obState(pl);
     },
     obKontSeen: function (u, p) {
@@ -1810,7 +1813,7 @@
     obKunSave: function (u, p) {
       var it = p.item || {}, tp = obFind(S.ob.tpls, it.shablon_id); if (!tp) fail('BAD_REQUEST', 'Shablonni tanlang.'); var kun = Math.floor(+it.kun); if (!(kun >= 1 && kun <= 365)) fail('BAD_REQUEST', "Kun raqami 1 dan 365 gacha bo'lsin.");
       var nomi = String(it.nomi || '').trim(); if (!nomi) fail('BAD_REQUEST', 'Kun nomini kiriting.'); var n = 0, seen = {};
-      var vaz = (Array.isArray(it.vazifalar) ? it.vazifalar : []).map(function (v) { var nm = String(v.nomi || '').trim(); if (!nm) return null; var id = String(v.id || ''); if (!/^v\d+$/.test(id) || seen[id]) { do { id = 'v' + (++n); } while (seen[id]); } seen[id] = true; return { id: id, nomi: nm.slice(0, 200), tavsif: String(v.tavsif || '').trim().slice(0, 500), kont_id: String(v.kont_id || ''), havola: String(v.havola || '').trim() }; }).filter(Boolean);
+      var vaz = (Array.isArray(it.vazifalar) ? it.vazifalar : []).map(function (v) { var nm = String(v.nomi || '').trim(); if (!nm) return null; var id = String(v.id || ''); if (!/^v\d+$/.test(id) || seen[id]) { do { id = 'v' + (++n); } while (seen[id]); } seen[id] = true; return { id: id, nomi: nm.slice(0, 200), tavsif: String(v.tavsif || '').trim().slice(0, 500), kont_id: String(v.kont_id || ''), havola: String(v.havola || '').trim(), javob: v.javob === true }; }).filter(Boolean);
       if (S.ob.kun.some(function (k) { return k.shablon_id === tp.id && k.kun === kun && k.id !== it.id; })) fail('BAD_REQUEST', 'Bu kun allaqachon bor.');
       var f = { shablon_id: tp.id, kun: kun, nomi: nomi.slice(0, 160), tavsif: String(it.tavsif || '').trim().slice(0, 1000), vazifalar: vaz, test_id: String(it.test_id || ''), tartib: kun }, r;
       if (f.test_id && !obFind(S.ob.tests, f.test_id)) fail('BAD_REQUEST', 'Test topilmadi.');
