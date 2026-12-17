@@ -1,4 +1,4 @@
-/* HR Group — Onboarding 2.0: kanban (Jarayonda · 7/15/30-kun nazorati · Qabul · Rad). HRG.board (kanban.js) dan foydalanadi.
+/* HR Group — Onboarding 2.0: kanban (Jarayonda · 7 · 15 · yakuniy nazorat (25–26-kun) · Qabul · Rad). HRG.board (kanban.js) dan foydalanadi.
    Karta bosqichga olib o'tilsa: nazorat bosqichlarida test ochiladi (server obMove), «Qabul» da holat «Yakunlandi», «Rad» da «Xayrlashildi». */
 (function () {
   'use strict';
@@ -26,14 +26,15 @@
     return HRG.badge('Test yopiq', '');
   }
   function card(p) {
-    var late = OBX.overdue(p), st = OBX.dayState(p), pct = st.has ? st.pct : OBX.stats(p).pct, cal = OBX.calDay(p);
+    var late = OBX.overdue(p), after = p.bosqich === 'qabul' ? OBX.afterWarn(p) : '', st = OBX.dayState(p), pct = st.has ? st.pct : OBX.stats(p).pct, cal = OBX.calDay(p);
     var el = h('article', { class: 'k-card ob-kc' + (late ? ' late' : ''), 'aria-label': p.ism },
       h('div', { class: 'kc-top' }, h('b', { class: 'kc-name', text: p.ism }), HRG.coDot(p.kompaniya)),
       h('div', { class: 'kc-pos', text: p.lavozim }),
       h('div', { class: 'kc-meta muted', text: [p.bolim, p.filial].filter(Boolean).join(' · ') || '—' }),
       h('div', { class: 'ob-bar sm', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': pct, 'aria-label': 'Progress' }, h('i', { style: { width: pct + '%' } })),
       h('div', { class: 'kc-foot' }, h('span', { class: 'muted kc-days', text: (cal < 1 ? 'boshlanmagan' : cal + '-kun') + ' · ' + pct + '%' }), natBadge(p)),
-      late ? h('div', { class: 'kc-warn', role: 'status', text: '⚠ ' + late }) : null);
+      late ? h('div', { class: 'kc-warn', role: 'status', text: '⚠ ' + late }) : null,
+      after ? h('div', { class: 'kc-warn', role: 'status', text: '⚠ ' + after }) : null);
     return el;
   }
   function refresh() { if (api) api.refresh(plansShown()); var c = document.getElementById('obk-count'); if (c) c.textContent = plansShown().length + ' ta'; }
@@ -49,7 +50,7 @@
       HRG.mutate('obMove', { id: p.id, bosqich: to }).then(function (r) {
         if (loc) HRG.data.remove('obNat', loc.id);
         HRG.data.upsert('obPlans', r.plan); if (r.nat) HRG.data.upsert('obNat', r.nat);
-        if (k) HRG.toast(k + '-kun nazorati: test xodimga ochildi'); refresh();
+        if (k) HRG.toast(OBX.nazLabel(k) + ': test xodimga ochildi'); refresh();
       }, function (e) { HRG.data.restore(snap); Object.assign(p, prev); refresh(); HRG.toast(err(e), 'err'); });
     }
     if (to === 'rad') HRG.confirm('Hamkorlikni tugatish', "«" + p.ism + "» rad etildi deb belgilanadi va xodimning kirishi o'chiriladi. Davom etasizmi?", 'Tasdiqlash', true).then(function (ok) { if (ok) go(); else refresh(); });

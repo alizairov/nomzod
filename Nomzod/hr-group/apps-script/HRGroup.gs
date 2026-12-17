@@ -1252,7 +1252,7 @@ function rkRec_(vacs, cands, events, T, stages) {
 
 function rkOb_(plans, tasks, T) {
   var d90 = rkAddDays_(T, -90), by = {};
-  tasks.forEach(function (t) { var b = by[t.reja_id] || (by[t.reja_id] = { n: 0, d: 0 }); b.n++; if (t.holat === 'Bajarildi') b.d++; });
+  tasks.forEach(function (t) { if (t.bosqich === 5) return; var b = by[t.reja_id] || (by[t.reja_id] = { n: 0, d: 0 }); b.n++; if (t.holat === 'Bajarildi') b.d++; });   // 5-bosqich (60/90-kun uchrashuvlari) sinov davri bajarilishiga kirmaydi
   var act = plans.filter(function (p) { return p.holat === 'Jarayonda'; });
   var pc = act.map(function (p) { return by[p.id] && by[p.id].n ? by[p.id].d / by[p.id].n * 100 : null; }).filter(function (x) { return x != null; });
   var recent = function (p) { return p.sinov_tugash && p.sinov_tugash >= d90; };
@@ -1410,7 +1410,7 @@ function aRahbar_(user) {
   });
   var plans = rows_('obplan').filter(function (p) { return !co || p.kompaniya === co; }).map(obPlanOut_), pid = {};
   plans.forEach(function (p) { pid[p.id] = true; });
-  var obTasks = rows_('obtask').filter(function (t) { return pid[t.reja_id]; }).map(function (t) { return { reja_id: t.reja_id, holat: t.holat || 'Kutilmoqda' }; });
+  var obTasks = rows_('obtask').filter(function (t) { return pid[t.reja_id]; }).map(function (t) { return { reja_id: t.reja_id, holat: t.holat || 'Kutilmoqda', bosqich: num_(t.bosqich) }; });
   var D = {
     today: todayIso_(), cos: co ? [co] : COMPANIES.slice(), withAll: !co,
     emps: emps, cands: aCandList_(user), events: aCandEvents_(user), vacs: aVacList_(user),
@@ -1928,7 +1928,7 @@ function obSeedData_(stamp) {
 }
 
 // ---------- Onboarding ----------
-var OB_STAGES = ['Ishga kelishdan oldin', 'Birinchi kun', 'Birinchi hafta', 'Mustaqil ish', 'Sinov yakuni'];
+var OB_STAGES = ['Ishga kelishdan oldin', 'Birinchi kun', 'Birinchi hafta', 'Mustaqil ish', 'Sinov yakuni', 'Sinovdan keyin'];   // 5 — qabuldan keyingi (60/90-kun) vazifalar: sinov tugamaguncha kechikish va progressga kirmaydi
 var OB_MASUL = ['HR', 'Rahbar', 'Mentor', 'Xodim'];
 var OB_YOPILISH = ['belgi', 'test', 'mentor'];
 var OB_PLAN_ST = ['Jarayonda', 'Yakunlandi', 'Uzaytirildi', 'Xayrlashildi'];
@@ -2043,7 +2043,7 @@ function aObEmployeeView_(u, req) {
       ism: plan.ism, kompaniya: plan.kompaniya, lavozim: plan.lavozim, mentor: plan.mentor, boshlanish: normDate_(plan.boshlanish),
       sinov_tugash: normDate_(plan.sinov_tugash), sinov_kun: tpl ? num_(tpl.sinov_kun) : daysDiff_(normDate_(plan.boshlanish), normDate_(plan.sinov_tugash)), holat: plan.holat
     },
-    tasks: tasks.map(function (t) { return obTaskOut_(t, true); }).sort(function (a, b) { return a.bosqich - b.bosqich || a.tartib - b.tartib; }),
+    tasks: tasks.filter(function (t) { return num_(t.bosqich) < 5; }).map(function (t) { return obTaskOut_(t, true); }).sort(function (a, b) { return a.bosqich - b.bosqich || a.tartib - b.tartib; }),   // 5-bosqich (60/90-kun uchrashuvlari) — HR ichki ishi: xodimga ko'rsatilmaydi
     tests: meta, sorovnoma_soni: obSurveyCount_(plan.id)
   };
 }
@@ -2098,11 +2098,44 @@ function aObTestSubmit_(u, req) {
   // To'g'ri javoblar qaytarilmaydi
   return { ball: ball, otdi: passed, kech: late, otish_bali: pass, urinish: used + 1, max_urinish: max, qolgan_urinish: max - used - 1, togri: late ? 0 : right, jami: qs.length, task: obTaskOut_(t, true) };
 }
+// Davrli so'rovnomalar (yangi kabinet): '8' — 8-kundan; '30' (yakuniy) — 25-kundan, qabuldan keyin ham 45-kungacha. Javob obfb da, turi 'sorovnoma', matn sarlavha qatori bilan boshlanadi.
+var OB_SORO = [{ davr: '8', nomi: "8-kun so'rovnomasi", sarlavha: "8-kun so'rovnomasi", dan: 8 }, { davr: '30', nomi: "Yakuniy so'rovnoma", sarlavha: "30-kun so'rovnomasi", dan: 25, qabulgacha: 45 }];
+var OB_SORO_Q = [['kutilma', "Kutilma to'g'ri keldimi"], ['yordam', 'Kim yordam berdi'], ['tushunarsiz', 'Nima tushunarsiz qoldi']];
+function obKunLabel_(kun, nomi) {   // nazorat kunining ko'rinadigan nomi: kalit (kun30) o'zgarmaydi, yakuniy nazorat 25–26-kunlarda o'tadi
+  kun = num_(kun); nomi = String(nomi || '');
+  if (kun === 30 && (!nomi || /^30-kun nazorati$/i.test(nomi))) return 'Yakuniy nazorat (25–26-kun)';
+  return nomi || (kun + '-kun nazorati');
+}
+function obSoroDone_(planId, davr) {
+  var head = '';
+  OB_SORO.forEach(function (x) { if (x.davr === davr) head = x.sarlavha; });
+  return !!head && rows_('obfb').some(function (f) { return f.reja_id === planId && f.turi === 'sorovnoma' && String(f.matn || '').split('\n')[0] === head; });
+}
+function obSoroOpen_(plan, x) {   // xodimga ochiqmi (topshirilganligi alohida)
+  var b = obBosqich_(plan), cal = obCalDay_(plan);
+  if (b === 'rad' || plan.holat === 'Xayrlashildi' || cal < x.dan) return false;
+  return b === 'qabul' ? !!x.qabulgacha && cal <= x.qabulgacha : true;
+}
+function obSoroList_(plan) {
+  return OB_SORO.map(function (x) { return { davr: x.davr, nomi: x.nomi, ochiq: obSoroOpen_(plan, x), topshirilgan: obSoroDone_(plan.id, x.davr) }; });
+}
 function aObEmployeeSurvey_(u, req) {
-  var plan = obPlanByToken_(req.token), ball = Math.round(num_(req.ball)), matn = txt_(req.matn, 1000);
+  var plan = obPlanByToken_(req.token), ball = Math.round(num_(req.ball)), matn = txt_(req.matn, 1000), davr = req.davr == null ? '' : String(req.davr);
   if (ball < 1 || ball > 5) bad_("Bahoni 1 dan 5 gacha tanlang.");
-  var start = normDate_(plan.boshlanish);
-  if (daysDiff_(start, todayIso_()) < 7) bad_("So'rovnoma ishga chiqqaningizdan 7 kun o'tgach ochiladi.");
+  var start = normDate_(plan.boshlanish), cfg = null;
+  if (davr) {
+    OB_SORO.forEach(function (x) { if (x.davr === davr) cfg = x; });
+    if (!cfg) bad_("So'rovnoma davri noto'g'ri.");
+    if (obBosqich_(plan) === 'rad' || plan.holat === 'Xayrlashildi') fail_('REVOKED', "Bu so'rovnoma endi ochiq emas.");
+    var cal = obCalDay_(plan);
+    if (cal < cfg.dan) bad_(cfg.davr === '8' ? "So'rovnoma ishga chiqqaningizning 8-kunidan ochiladi." : "Yakuniy so'rovnoma 25-kundan ochiladi.");
+    if (!obSoroOpen_(plan, cfg)) bad_("Bu so'rovnoma endi ochiq emas.");
+    rowsW_('obfb');   // keshni varaq bilan tekshirib oladi: takroriy javob aniq aniqlansin
+    if (obSoroDone_(plan.id, davr)) bad_("Bu so'rovnomani allaqachon topshirgansiz. Rahmat!");
+    var jv = req.javoblar && typeof req.javoblar === 'object' ? req.javoblar : {}, lines = [cfg.sarlavha];
+    OB_SORO_Q.forEach(function (q) { var v = str_(jv[q[0]], 500); if (v) lines.push(q[1] + ': ' + v); });
+    matn = lines.join('\n');
+  } else if (daysDiff_(start, todayIso_()) < 7) bad_("So'rovnoma ishga chiqqaningizdan 7 kun o'tgach ochiladi.");
   if (obSurveyCount_(plan.id) >= 10) fail_('RATE_LIMIT', "So'rovnomalar soni chegaraga yetdi.");
   var fbs = rowsW_('obfb');
   var made = addRow_('obfb', { id: obId_('OF-', obMaxNum_(fbs, 'OF-') + 1, 4), reja_id: plan.id, turi: 'sorovnoma', muallif: plan.ism, sana: todayIso_(), ball: String(ball), matn: matn });
@@ -2110,7 +2143,7 @@ function aObEmployeeSurvey_(u, req) {
     var t = obFind_(rowsW_('obtask'), req.taskId);
     if (t && t.reja_id === plan.id && t.masul === 'Xodim' && t.yopilish === 'belgi' && t.holat !== 'Bajarildi') obMarkDone_(t, 'xodim');
   }
-  log_(null, 'obEmployeeSurvey', plan.id + ' ball=' + ball);
+  log_(null, 'obEmployeeSurvey', plan.id + ' ball=' + ball + (davr ? ' davr=' + davr : ''));
   return { ok: true, fikr: obFbOut_(made) };
 }
 
@@ -2233,10 +2266,10 @@ function aObDeleteTemplate_(user, req) {
 function aObSaveTemplateTask_(user, req) {
   var tpl = obFind_(rows_('obtpl'), req.shablon_id); if (!tpl) fail_('NOT_FOUND', 'Shablon topilmadi.');
   var nomi = str_(req.nomi, 200); if (nomi.length < 2) bad_('Vazifa nomini kiriting.');
-  var bosqich = Math.floor(num_(req.bosqich)); if (bosqich < 0 || bosqich > 4) bad_("Bosqich noto'g'ri.");
+  var bosqich = Math.floor(num_(req.bosqich)); if (bosqich < 0 || bosqich >= OB_STAGES.length) bad_("Bosqich noto'g'ri.");
   var masul = String(req.masul || ''); if (OB_MASUL.indexOf(masul) < 0) bad_("Mas'ul noto'g'ri.");
   var yop = String(req.yopilish || ''); if (OB_YOPILISH.indexOf(yop) < 0) bad_("Yopilish turi noto'g'ri.");
-  var kun = Math.floor(num_(req.kun)); if (kun < 0 || kun > 365) bad_("Kun 0 dan 365 gacha bo'lishi kerak.");
+  var kun = Math.floor(num_(req.kun)); if (kun < -30 || kun > 365) bad_("Kun -30 (boshlanishidan 30 kun oldin) dan 365 gacha bo'lishi kerak.");
   var url = str_(req.material_url, 500); if (url && !isHttp_(url)) bad_("Material havolasi http:// yoki https:// bilan boshlanishi kerak.");
   var testId = str_(req.test_id, 20);
   if (yop === 'test') { if (!obFind_(rows_('obtest'), testId)) bad_('Test turi uchun testni tanlang.'); } else testId = '';
@@ -2542,7 +2575,7 @@ function obNazEmp_(plan) {
   var nats = rows_('obnat').filter(function (r) { return r.reja_id === plan.id; }), qabul = obBosqich_(plan) === 'qabul';
   var info = cfgs.map(function (c) {
     var n = obNatFind_(nats, plan.id, num_(c.kun)), pool = obNazPool_(c).length, cnt = Math.min(num_(c.savol_soni) || 10, pool);
-    var o = { kun: num_(c.kun), nomi: c.nomi, info: c.info, vaqt_daqiqa: num_(c.vaqt_daqiqa) || 15, savol_soni: cnt, otish_foiz: num_(c.otish_foiz) || 75, suhbat_otish_foiz: num_(c.suhbat_otish_foiz) || 75, holat: n ? n.holat : 'yopiq' };
+    var o = { kun: num_(c.kun), nomi: obKunLabel_(c.kun, c.nomi), info: c.info, vaqt_daqiqa: num_(c.vaqt_daqiqa) || 15, savol_soni: cnt, otish_foiz: num_(c.otish_foiz) || 75, suhbat_otish_foiz: num_(c.suhbat_otish_foiz) || 75, holat: n ? n.holat : 'yopiq' };
     if (qabul && n) { o.test_ball = n.test_ball === '' ? null : num_(n.test_ball); o.suhbat_foiz = n.suhbat_foiz === '' ? null : num_(n.suhbat_foiz); o.qaror = n.qaror; }
     return o;
   });
@@ -2559,7 +2592,7 @@ function aObMe_(u, req) {
     today: todayIso_(), kun: cal, eski_rejim: eski,
     plan: { ism: plan.ism, kompaniya: plan.kompaniya, lavozim: plan.lavozim, bolim: plan.bolim, filial: plan.filial, mentor: plan.mentor, boshlanish: normDate_(plan.boshlanish), sinov_kun: sinov, holat: plan.holat, bosqich: obBosqich_(plan), yozish: obBosqich_(plan) !== 'qabul', texnik_ochiq: plan.texnik_ochiq === 'ha' },
     kontent: obKontFor_(plan).map(function (k) { return obKontEmp_(k, plan, cal); }),
-    nazorat: obNazEmp_(plan), about: obAbout_(plan)
+    nazorat: obNazEmp_(plan), about: obAbout_(plan), sorovnoma: obSoroList_(plan)
   };
   Object.keys(st).forEach(function (k) { out[k] = st[k]; });
   return out;
@@ -3570,7 +3603,7 @@ function ob3SavodSeedData_(ctx) {
     conv15: Q("1-oyda minimal natija qanday?", "Konversiya kamida 15%", ["Konversiya kamida 5%", "Konversiya kamida 30%", "Talab yo'q"], "1-oyda minimal natija: konversiya kamida 15%."),
     fiks: Q("Operatorning oylik fiks qismi qancha?", "2 500 000 so'm", ["1 500 000 so'm", "3 500 000 so'm", "5 000 000 so'm"], "Fiks 2 500 000 so'm — ishga kelib, vaqt va kuch ajratgani uchun."),
     kpi2oy: Q("Minimal KPI ikki oy ketma-ket bajarilmasa, nima bo'lishi mumkin?", "Shartnoma bekor qilinishi mumkin", ["Hech narsa", "Fiks oshadi", "Qo'shimcha dam kuni beriladi"], "Minimal KPI ikki oy ketma-ket bajarilmasa, operator bilan shartnoma bekor qilinishi mumkin."),
-    nazk: Q("Nazorat qaysi kunlarda bo'ladi?", "7, 15 va 30-kunlarda", ["3, 10 va 20-kunlarda", "Faqat 30-kunda", "Har kuni"], "Nazorat 7, 15 va 30-kunlarda: test va suhbat."),
+    nazk: Q("Nazorat qaysi kunlarda bo'ladi?", "7 va 15-kunlarda, yakuniy nazorat 25–26-kunlarda", ["3, 10 va 20-kunlarda", "Faqat 30-kunda", "Har kuni"], "Nazorat 7 va 15-kunlarda, yakuniy nazorat 25–26-kunlarda: test va suhbat."),
     dastur15: Q("O'quv dasturi necha kun davom etadi?", "15 kun; 16–30-kunlar mustaqil ish va takrorlash", ["7 kun", "30 kun, har kuni yangi mavzu", "3 kun"], "O'quv dasturi 15 kun, 16–30-kunlar — mustaqil ish va takrorlash."),
     crm: Q("Call centrening asosiy CRM tizimi qaysi?", "Bitrix24", ["ERP", "Google Sheets", "Telegram"], "Asosiy CRM — Bitrix24."),
     sheets: Q("Sinov darsiga yozilganlar qayerda yuritiladi?", "Google Sheets'da", ["Qog'ozda", "Telegram guruhda", "ERPda"], "Sinov darsiga yozilganlar Google Sheets'ga yoziladi."),
@@ -4099,7 +4132,7 @@ function ob4Kit_(d, stamp) {
     };
   };
   kit.mz = function (arr) { return JSON.stringify(arr.map(function (x, i) { return { id: 'm' + (i + 1), mezon: x[0], savollar: x[1] || '' }; })); };
-  kit.info = function (k, extra) { return k + "-kunda nazorat bo'ladi: (1) test — bazadan tasodifiy savollar, vaqt chegarasi, 1 urinish; to'g'ri javoblar ko'rsatilmaydi; (2) HR va rahbar bilan yuzma-yuz suhbat. O'tish mezoni: test ham, suhbat ham kamida 75%. " + extra + " HR siz bilan gaplashgach testni ochadi — bosh sahifada «Test» bo'limi paydo bo'ladi."; };
+  kit.info = function (k, extra) { return (k === 30 ? "Yakuniy nazorat 25–26-kunlarda" : k + "-kunda nazorat") + " bo'ladi: (1) test — bazadan tasodifiy savollar, vaqt chegarasi, 1 urinish; to'g'ri javoblar ko'rsatilmaydi; (2) HR va rahbar bilan yuzma-yuz suhbat. O'tish mezoni: test ham, suhbat ham kamida 75%. " + extra + " HR siz bilan gaplashgach testni ochadi — bosh sahifada «Test» bo'limi paydo bo'ladi."; };
   kit.kont = function (id, o) {   // mavjud kontentni o'zgartirish yoki yangi qo'shish
     var cur = d.kont.filter(function (k) { return k.id === id; })[0];
     if (!cur) { cur = { id: id, kompaniya: '', shablon_id: '', bolim: '', nomi: '', qisqa: '', matn: '', video_url: '', havola: '', narx: '', davomiylik: '', faq: '[]', ochilish_kun: '0', tartib: '1', faol: 'ha', yangilangan: stamp, yangilagan: 'seed' }; d.kont.push(cur); }
@@ -4117,7 +4150,7 @@ function ob4Kit_(d, stamp) {
   return kit;
 }
 function ob4Plat_(co) {
-  return "**Platforma qanday ishlaydi**\n- Kunlar ketma-ket ochiladi: Kirish qismi → 1-kun → 2-kun → …\n- Har kunda «Bugun siz quyidagilarni o'rganishingiz kerak» ro'yxati bor. Vazifani bajargach, belgi (tik) qo'ying.\n- Ba'zi vazifalarda javobni o'z so'zingiz bilan yozasiz. Uni HR va rahbaringiz o'qiydi.\n- Kun oxirida qisqa test bor. U yiqitish uchun emas, o'rganish uchun: topshirgach to'g'ri javoblar va izoh ko'rsatiladi, istagancha qayta urinishingiz mumkin.\n- Oldingi kunning hamma vazifasi belgilanib, testi topshirilmaguncha keyingi kun ochilmaydi. Tez o'rgansangiz, bir kunda bir nechta kunni ochishingiz mumkin.\n- Asosiy o'quv dasturi — 15 kun. 16-kundan mustaqil ishlaysiz.\n- 7, 15 va 30-kunlarda nazorat bo'ladi: test va suhbat. O'tish mezoni — 75%. Nazorat testida to'g'ri javoblar ko'rsatilmaydi.\n" +
+  return "**Platforma qanday ishlaydi**\n- Kunlar ketma-ket ochiladi: Kirish qismi → 1-kun → 2-kun → …\n- Har kunda «Bugun siz quyidagilarni o'rganishingiz kerak» ro'yxati bor. Vazifani bajargach, belgi (tik) qo'ying.\n- Ba'zi vazifalarda javobni o'z so'zingiz bilan yozasiz. Uni HR va rahbaringiz o'qiydi.\n- Kun oxirida qisqa test bor. U yiqitish uchun emas, o'rganish uchun: topshirgach to'g'ri javoblar va izoh ko'rsatiladi, istagancha qayta urinishingiz mumkin.\n- Oldingi kunning hamma vazifasi belgilanib, testi topshirilmaguncha keyingi kun ochilmaydi. Tez o'rgansangiz, bir kunda bir nechta kunni ochishingiz mumkin.\n- Asosiy o'quv dasturi — 15 kun. 16-kundan mustaqil ishlaysiz.\n- 7 va 15-kunlarda nazorat bo'ladi, yakuniy nazorat esa 25–26-kunlarda: test va suhbat. O'tish mezoni — 75%. Nazorat testida to'g'ri javoblar ko'rsatilmaydi.\n- 8-kunda va yakuniy nazoratda onboarding haqida qisqa so'rovnoma to'ldirasiz: HR javoblarni ismingiz bilan ko'radi.\n" +
     (co === 'avto' ? "- Texnik materiallar (Bitrix24) 8-kundan ochiladi.\n" : "") +
     "- Materiallar bo'limlarda turadi: «Kompaniya haqida», «Produkt», «Sotuv skriptlari», «Texnik materiallar». Kunlik vazifadan ularga to'g'ridan-to'g'ri o'tasiz va o'sha kunga qaytasiz.\n\nTayyor bo'lsangiz, «Tanishdim» tugmasini bosing.";
 }
@@ -4253,11 +4286,11 @@ function ob4Avto_(d, TPL, stamp) {
     ["«Ответственный» va dublikatlar haqida o'qing", 'KN-0020', '10 daqiqa.'],
     ["Har yangi kartochkadan oldin raqam bo'yicha qidirishni odat qiling", '', 'Bugun hammasida.']],
     'TS-0225:0;TS-0224');
-  day(19, 'Mustaqil ish (19–30-kunlar)', "O'quv dasturi tugadi. 30-kungacha mustaqil ishlaysiz va o'z natijangizni kuzatib borasiz. 30-kunda yakuniy nazorat bor. Konversiya 2-oydan hisoblanadi.", [
+  day(19, 'Mustaqil ish (19–30-kunlar)', "O'quv dasturi tugadi. Sinov muddati 30-kunda tugaydi: shu kungacha mustaqil ishlaysiz va o'z natijangizni kuzatib borasiz. Yakuniy nazorat 25–26-kunlarda bo'ladi. Konversiya 2-oydan hisoblanadi.", [
     ["Texnik materiallarni takrorlang", 'bolim:texnik', "Qaysi mavzu esdan chiqqan bo'lsa, o'shani."],
     ["Har 5 kunda Team Leader bilan 10 daqiqalik suhbat", '', '20 va 25-kunlar atrofida.'],
     ["HR taqdimoti: korporativ madaniyat", '', "Sanasini HR aytadi."],
-    ["30-kun nazoratiga tayyorlaning: nimada qiynaldingiz, nimani yaxshilash kerak", '', 'Yozing, suhbatda shu haqida gaplashiladi.', '', true]],
+    ["Yakuniy nazoratga (25–26-kun) tayyorlaning: nimada qiynaldingiz, nimani yaxshilash kerak", '', 'Yozing, suhbatda shu haqida gaplashiladi.', '', true]],
     'TS-0230:0,1,2,3;TS-0229');
 
   // ----- Nazorat -----
@@ -4270,7 +4303,7 @@ function ob4Avto_(d, TPL, stamp) {
     mezonlar: K.mz([['Natija: tashriflar', "8–14-kunlarda nechta tashrif? Mezon: 25 ta (ROP taklifi). Lid kam bo'lgan bo'lsa, TL izohini yozing."], ['Barcha 7 ta kursni bilish', "Har kurs: kimga mos, narx, muddat."], ["Vaziyatga qarab kurs tanlash va e'tiroz", "«Imtihondan yiqildim», «pravam bor», «qimmat» desa nima deysiz?"],
       ['Bitrix24 bilan ishlash', "Yangi lidni qayerga qo'yasiz? «Дела» va «Просрочены» holati qanday?"], ['Kelishuv va Telegram', "Qo'ng'iroq oxirida filialga taklif va Telegram topish."], ['Liniyadagi vaqt', "14-kunda 2 soat suhbat bajarildimi?"], INT]),
     info: K.info(15, "Mavzu: barcha 7 ta kurs, «qimmat», Telegram, Bitrix24 asoslari va liniyadagi natija (8–14-kunlarda 25 ta tashrif).") });
-  K.naz('NZ-0003', {
+  K.naz('NZ-0003', { nomi: 'Yakuniy nazorat (25–26-kun)',
     mezonlar: K.mz([['Bitrix (stadiya, voronka, «Дела»)', "Lid stadiyalari, voronkalar, «Дела» bilan ishlash."], ['Mustaqil ishlash', 'Kunlik majburiy ishlarni eslatmasiz bajarish.'], ["Kiruvchi qo'ng'iroqlar", "Kiruvchi qo'ng'iroqlarni mustaqil qabul qilish."], ['Jamoaga moslashish', "Jamoa va TL bilan ishlash. Nimada qiynaldi, nimani taklif qiladi?"], INT]),
     info: K.info(30, "Mavzu: Bitrix24, «Дела», telefoniya va mustaqil ishlash.") });
   return K.done([TPL]);
@@ -4384,10 +4417,10 @@ function ob4Savod_(d, CC, AD, stamp) {
     ["E'tirozlar va skriptni ko'zdan kechiring", 'bolim:skript'],
     ["15-kun nazoratiga tayyorgarlik", '', "Test va suhbat bo'ladi."]],
     'TS-0350');
-  dc(16, 'Mustaqil ish (16–30-kunlar)', "O'quv dasturi tugadi. Endi rejangiz jamoadagi boshqa operatorlar bilan bir xil. 30-kunda yakuniy nazorat: oy bo'yicha konversiya kamida 15%.", [
+  dc(16, 'Mustaqil ish (16–30-kunlar)', "O'quv dasturi tugadi. Endi rejangiz jamoadagi boshqa operatorlar bilan bir xil. 25–26-kunlarda yakuniy nazorat: oy bo'yicha konversiya kamida 15%, shu kungacha bo'lgan natija bo'yicha hisoblanadi.", [
     ["Har kuni o'z qo'ng'iroqlaringizdan 1–2 tasini AI baho bo'yicha tekshiring", 'KN-0123'],
     ["Har 5 kunda Team Leader bilan 10 daqiqalik suhbat", '', '20 va 25-kunlar atrofida.'],
-    ["30-kun nazoratiga tayyorlaning: natijangiz va nimada yordam kerakligini yozing", '', '', '', true]]);
+    ["Yakuniy nazoratga (25–26-kun) tayyorlaning: natijangiz va nimada yordam kerakligini yozing", '', '', '', true]]);
 
   K.naz('NZ-0101', { test_id: 'TS-0310,TS-0311', savol_soni: '12', vaqt_daqiqa: '20',
     mezonlar: K.mz([['Mahsulotlarni bilish', "Uchala mahsulot: kimga mos, narx, muddat, qabul sanalari."], ['Skript bo\'yicha gaplashish', "Rol o'yini: 6 bosqichni skriptdan chiqmasdan o'tsin."], ['Bitrix24 va boshqa dasturlar', "Lid kartasi, bosqich, izoh, zadacha; Sheets, ERP, PBX'da mustaqil ishlay oladimi?"],
@@ -4397,9 +4430,9 @@ function ob4Savod_(d, CC, AD, stamp) {
     mezonlar: K.mz([['Natija: lid → tashrif', "Berilgan lidlarning kamida 15% i tashrif buyurganmi? Sonda emas, foizda: lid soni har xil bo'ladi."], ['Barcha mahsulotlarni bilish', "Kattalar arab tili, bolalar arab tili, hamshiralik va massaj."], ["Sotuv va e'tirozlar", "Rol o'yini: «qimmat», «o'ylab ko'raman», «maslahatlashishim kerak»."],
       ["Qo'pol mijoz", "Mijoz qo'pol gapirsa nima qilasiz?"], ['Bitrix24 intizomi', "Zadacha vaqtida, izoh yozilgan, yangi lidga 15 daqiqada bog'langan."], ['Intizom', "Kechikish, davomat, kunlik vazifalar."]]),
     info: K.info(15, "Mavzu: barcha mahsulotlar, sotuv bosqichlari, e'tirozlar, qo'pol mijoz, Bitrix24. Natija mezoni: berilgan lidlarning kamida 15% i tashrif buyurgan.") });
-  K.naz('NZ-0103', {
+  K.naz('NZ-0103', { nomi: 'Yakuniy nazorat (25–26-kun)',
     mezonlar: K.mz([['Natija: konversiya', "Oy bo'yicha konversiya kamida 15%."], ['Jamoa rejasi', "Rejani boshqa operatorlar bilan teng bajaryaptimi?"], ['Mustaqillik', "Bitrix24 va zadachalarni eslatmasiz yuritish."], ['Intizom', "Kechikish, davomat, ichki qoidalar."], ['Jamoaga moslashish', 'Jamoa, TL va ROP bilan ishlash. Nimada yordam kerak?']]),
-    info: K.info(30, "Asosiy mezon — konversiya (kamida 15%) va intizom.") });
+    info: K.info(30, "Asosiy mezon — konversiya (kamida 15%, shu kungacha bo'lgan natija bo'yicha hisoblanadi) va intizom.") });
 
   // ----- Savod administrator: kontent -----
   K.kont('KN-0130', { matn: byK('KN-0130').matn.replace("- Filiallar 7/0: haftada 7 kun ishlaydi.\n- Haftada 1 dam olish kuni; ikki admin o'zaro kelishadi.", "- Filial haftada 7 kun ochiq. Siz esa haftada 1 kun dam olasiz: kunini ikki admin o'zaro kelishadi.")
@@ -4532,10 +4565,10 @@ function ob4Savod_(d, CC, AD, stamp) {
     [Q("O'quvchi ustozdan norozi bo'lib ketgan. Qaytarishda nima taklif qilinadi?", "Boshqa ustozning guruhi", ["O'sha ustozning guruhi", "Faqat chegirma", "Hech narsa"], "O'sha ustoz guruhiga qayta chaqirilmaydi."),
       Q("O'quvchi filial uzoqligi uchun ketgan. Qo'ng'iroqdan oldin nima qilinadi?", "Uyiga yaqin filialdagi mos guruh topib qo'yiladi", ["Darhol qo'ng'iroq qilinadi", "Chegirma va'da qilinadi", "O'quvchi ro'yxatdan o'chiriladi"], "Tayyor taklif bilan qo'ng'iroq qilinadi."),
       Q("Qaytarish uchun chegirmani kim tasdiqlaydi?", "Menejer", ["Administratorning o'zi", "Mentor", "Call centre"], "Administrator chegirma va'da qilmaydi.")]);
-  da(20, 'Mustaqil ish (20–30-kunlar)', "O'quv dasturi tugadi. 30-kunda filial menejeri va HR bilan yakuniy suhbat bor: natija, qiyinchiliklar va takliflaringiz.", [
-    ["Qarzdorlar va sinov darsidan keyingi mijozlar bilan har kuni ishlang", 'KN-0142', "30-kunda aynan shu natijalar ko'riladi."],
+  da(20, 'Mustaqil ish (20–30-kunlar)', "O'quv dasturi tugadi. 25–26-kunlarda filial menejeri va HR bilan yakuniy suhbat bor: natija, qiyinchiliklar va takliflaringiz.", [
+    ["Qarzdorlar va sinov darsidan keyingi mijozlar bilan har kuni ishlang", 'KN-0142', "25–26-kunlarda aynan shu natijalar ko'riladi."],
     ["Har 5 kunda menejer bilan 10 daqiqalik suhbat", '', '25-kun atrofida.'],
-    ["30-kunga tayyorlaning: nimada qiynaldingiz, filialda nimani yaxshilash mumkin?", '', "Yangi ko'z bilan ko'rganlaringiz filial uchun foydali.", '', true]]);
+    ["Yakuniy suhbatga (25–26-kun) tayyorlaning: nimada qiynaldingiz, filialda nimani yaxshilash mumkin?", '', "Yangi ko'z bilan ko'rganlaringiz filial uchun foydali.", '', true]]);
 
   // Nazorat bazasidan tortishuvli «to'lov rangi» savollari olinadi (ta'rifi tasdiqlanmagan), qarzdorlik tartibi savollari qo'shiladi
   var base = d.tests.filter(function (t) { return t.id === 'TS-0411'; })[0], debt = JSON.parse(K.tests.filter(function (t) { return t.id === 'TS-0713'; })[0].savollar);
@@ -4548,9 +4581,9 @@ function ob4Savod_(d, CC, AD, stamp) {
     mezonlar: K.mz([['Barcha kurslarni bilish', "Kattalar arab tili, bolalar arab tili, hamshiralik va massaj: to'liq ma'lumot."], ['ERP amallari', "To'lov kiritish, muzlatish, guruhga qo'shish va chiqarish, nabor, ustoz biriktirish, yangi tashrif: ekranda ko'rsatsin."], ['Kassa: bir kunlik hisob', "Naqd, karta, terminal; chiqim qayerga yoziladi; kun oxirida qanday topshiradi?"],
       ["Rol o'yini: o'qishni to'xtatmoqchi o'quvchi", "«Mana shu paytda to'xtatmoqchiman, qancha to'lashim kerak?» Menejer o'quvchi rolida."], ["Rol o'yini: norozi ota-ona", "Menejer e'tiroz bildirayotgan ota-ona rolida."], IA]),
     info: K.info(15, "Suhbatni filialingiz menejeri o'tkazadi: rol o'yini, ERP amallari va bir kunlik kassa hisobi. Nazoratdan keyin yolg'iz ishlashga ruxsat beriladi.") });
-  K.naz('NZ-0107', {
+  K.naz('NZ-0107', { nomi: 'Yakuniy nazorat (25–26-kun)',
     mezonlar: K.mz([['Natija: qarzdorlik', "To'lovlar undirilganmi? Qolgan bo'lsa, sababi nima, tartib bo'yicha ishladimi?"], ['Natija: sinov darsidan keyin', "Sinovdan keyin nechta o'quvchi qoldi, nechtasi ketdi va nega?"], ['Mijozni kutib olish', "O'rnidan turib kutib oladimi? (kuzatuv yoki kamera)"], ['Mustaqillik', "Yolg'iz ishlaganda nimada qiynaldi? ERP va kassani o'zi yurityaptimi?"], ['Takliflar', "Filialda nimani yaxshilash mumkin?"], IA]),
-    info: K.info(30, "Asosiy mavzu: 16–30-kunlardagi natijangiz, qiyinchiliklar va takliflaringiz.") });
+    info: K.info(30, "Asosiy mavzu: 16-kundan shu kungacha bo'lgan natijangiz, qiyinchiliklar va takliflaringiz.") });
   return K.done([CC, AD]);
 }
 
@@ -4588,6 +4621,130 @@ function ob4YangiReja() {
   flush_(true); bumpUver_();
   log_({ login: 'ob4YangiReja' }, 'ob4YangiReja', JSON.stringify(rep));
   Logger.log('Yangi onboarding rejasi yozildi. ' + JSON.stringify(rep));
+  return rep;
+}
+
+// Yangi shablon vazifalari (2026-12-17) uch shablon uchun: avto (obFindSeedTpl_), cc (Savod call centre), ad (Savod administrator).
+// 0-bosqich, kun -3: ishga chiqishdan 3 kun oldin HR bajaradigan tayyorgarlik ro'yxati (yagona mas'ul — HR);
+// 5-bosqich «Sinovdan keyin»: 60- va 90-kun uchrashuvlari (HR + bo'lim rahbari), qabuldan keyin. Id lar qat'iy: avto TT-0501..06, cc TT-0507..12, ad TT-0513..18.
+// Qaytaradi: [{ id, shablon_id, bosqich, tartib (shu bosqich ichida 1..n), nomi, tavsif, masul, kun, yopilish, material_url, test_id }].
+function ob5Tasks_(tp) {   // tp: { avto: 'TP-…', cc: 'TP-…', ad: 'TP-…' }; bo'sh qiymat — o'sha shablon tashlab ketiladi
+  var DASTUR = { avto: 'Bitrix24, telefoniya (PBX) va Telegram', cc: 'Bitrix24, Google Sheets, ERP va PBX', ad: 'ERP va Telegram guruh' }, BASE = { avto: 1, cc: 7, ad: 13 }, out = [];
+  Object.keys(BASE).forEach(function (k) {
+    if (!tp[k]) return;
+    [[0, 1, -3, 'Taklif xati yuborildi', "Xodimga taklif xati yuboriladi: ish joyi manzili, kelish vaqti, ish jadvali, oylik qanday hisoblanishi (hisob-kitob misol bilan) va nazorat kunlari (7-kun, 15-kun va 25–26-kunlardagi yakuniy nazorat)."],
+      [0, 2, -3, "Ish joyi va kompyuter tayyorligi bo'limdan so'raldi", "Bo'lim rahbaridan xodimning ish joyi va kompyuteri tayyor ekani so'raladi; tasdiq olinadi."],
+      [0, 3, -3, 'Dasturlarga kirish ochildi', "Xodimga quyidagilarga kirish ochiladi: " + DASTUR[k] + ". Login-parollar xodimga yuboriladi."],
+      [0, 4, -3, 'Platforma paroli xodimga yuborildi', "Onboarding platformasi uchun telefon raqami va parol xodimga yuboriladi («Kirish» bo'limida «Yangi parol yaratish»)."],
+      [5, 1, 60, '60-kun uchrashuvi (HR va bo\'lim rahbari)', "Qabuldan keyin HR va bo'lim rahbari xodim bilan uchrashadi: natijalar, qiyinchiliklar, keyingi maqsadlar. Xulosa «Izohlar» bo'limiga yoziladi."],
+      [5, 2, 90, '90-kun uchrashuvi (HR va bo\'lim rahbari)', "Qabuldan keyin HR va bo'lim rahbari xodim bilan uchrashadi: 3 oylik natija, moslashuv, rivojlanish rejasi. Xulosa «Izohlar» bo'limiga yoziladi."]
+    ].forEach(function (r, i) {
+      out.push({ id: 'TT-05' + String(100 + BASE[k] + i).slice(1), shablon_id: tp[k], bosqich: String(r[0]), tartib: String(r[1]), nomi: r[3], tavsif: r[4], masul: 'HR', kun: String(r[2]), yopilish: 'belgi', material_url: '', test_id: '' });
+    });
+  });
+  return out;
+}
+
+// Muharrirdan, bir marta (2026-12-17): avto operator (obFindSeedTpl_), Savod call centre (TP-0007) va administrator (TP-0006) shablonlariga
+// (1) yakuniy nazorat 30-kundan 26-kunga (ichki kalit kun30 o'zgarmaydi), (2) tayyorgarlik ro'yxati (kun -3) va 60/90-kun uchrashuvlari, (3) matnlar.
+// Idempotent. Hech narsa o'chirilmaydi; mavjud rejalar (obplan/obtask/obprog/obnat/obfb) va xodim ma'lumotlariga tegilmaydi.
+// obtpltask: qat'iy id (boshqa qator band bo'lsa — keyingi bo'sh id); qayta ishga tushirilganda shablon_id+nomi bo'yicha topiladi; mavjud qator qayta yozilmaydi.
+//   kun 30 -> 26: faqat shu 3 shablonning bosqich 4 va kun 30 vazifalarida.
+// obnaz/obkun/obkont/obtest: HR tahrirlagan matnga tegilmaydi — faqat joriy qiymat avvalgi seed matniga TENG bo'lgan maydon yangilanadi (obkont: yangilagan bo'sh yoki 'seed').
+function ob5Qoshimcha() {
+  MEMO = {};
+  var tpls = { avto: obFindSeedTpl_(), cc: ob3Tpls_(false).cc, ad: ob3Tpls_(false).ad }, ids = {}, rep = { shablonlar: {}, ogohlantirish: [] };
+  Object.keys(tpls).forEach(function (k) { ids[k] = tpls[k] ? tpls[k].id : ''; rep.shablonlar[k] = ids[k] || '—'; if (!ids[k]) rep.ogohlantirish.push(k + ' shabloni topilmadi: o\'tkazib yuborildi'); });
+  var mine = {}; Object.keys(ids).forEach(function (k) { if (ids[k]) mine[ids[k]] = k; });
+  var seeds = {}; (obSeedData_('').tasks || []).forEach(function (t) { seeds[t.id] = true; });
+  var fixed = ob5Tasks_({ avto: 'x', cc: 'x', ad: 'x' });
+  fixed.forEach(function (t) { if (seeds[t.id]) throw new Error('Qat\'iy id seed bilan to\'qnashadi: ' + t.id); });   // TT-05NN hech qachon boshlang'ich (TT-0001..) idlar bilan ustma-ust tushmaydi
+
+  // ---- 1) obtpltask ----
+  var rows = rowsW_('obtpltask'), n = { qoshildi: 0, mavjud: 0, kun26: 0, boshqa_id: 0 }, add = [], used = {};
+  rows.forEach(function (r) { used[r.id] = true; });
+  var nextN = obMaxNum_(rows, 'TT-');
+  rows.forEach(function (r) { if (mine[r.shablon_id] && num_(r.bosqich) === 4 && num_(r.kun) === 30) { r.kun = '26'; obSave_('obtpltask', r); n.kun26++; } });
+  var mx = {}; rows.forEach(function (r) { if (mine[r.shablon_id] && num_(r.bosqich) === 0) mx[r.shablon_id] = Math.max(mx[r.shablon_id] || 0, num_(r.tartib)); });
+  ob5Tasks_(ids).forEach(function (t) {
+    var same = function (r) { return r.shablon_id === t.shablon_id && (r.nomi === t.nomi || r.id === t.id); };   // HR nomini o'zgartirgan bo'lsa ham qat'iy id bo'yicha topiladi
+    var found = rows.filter(same)[0] || add.filter(same)[0];
+    if (found) { n.mavjud++; return; }
+    var row = {}; for (var k in t) row[k] = t[k];
+    if (used[row.id]) { do { row.id = obId_('TT-', ++nextN, 4); } while (used[row.id]); n.boshqa_id++; }
+    used[row.id] = true;
+    if (t.bosqich === '0') row.tartib = String((mx[t.shablon_id] || 0) + num_(t.tartib));
+    add.push(row); n.qoshildi++;
+  });
+  if (add.length) addRows_('obtpltask', add);
+  rep.obtpltask = n;
+
+  // ---- 2) obnaz / obkun / obkont / obtest: matnlar ----
+  var a = ids.avto ? ob2SeedData_({ tpl: ids.avto, stamp: nowIso_() }) : { naz: [], kun: [], kont: [] }, s = ob3Data_(false);
+  function merge(k) { var have = {}; s[k].forEach(function (x) { have[x.id] = true; }); return a[k].filter(function (x) { return !have[x.id]; }).concat(s[k]); }
+  var OLDI = function (extra) { return "30-kunda nazorat bo'ladi: (1) test — bazadan tasodifiy savollar, vaqt chegarasi, 1 urinish; to'g'ri javoblar ko'rsatilmaydi; (2) HR va rahbar bilan yuzma-yuz suhbat. O'tish mezoni: test ham, suhbat ham kamida 75%. " + extra + " HR siz bilan gaplashgach testni ochadi — bosh sahifada «Test» bo'limi paydo bo'ladi."; };
+  var OLD_INFO = { 'NZ-0003': OLDI("Mavzu: Bitrix24, «Дела», telefoniya va mustaqil ishlash."), 'NZ-0103': OLDI("Asosiy mezon — konversiya (kamida 15%) va intizom."), 'NZ-0107': OLDI("Asosiy mavzu: 16–30-kunlardagi natijangiz, qiyinchiliklar va takliflaringiz.") };
+  var nz = { yangilandi: 0, otkazildi: 0 }, nrows = rowsW_('obnaz');
+  merge('naz').forEach(function (x) {
+    var cur = obFind_(nrows, x.id); if (!cur || !mine[cur.shablon_id] || String(cur.kun) !== '30') return;
+    var ch = false;
+    if (cur.nomi === '30-kun nazorati') { cur.nomi = x.nomi; ch = true; } else if (cur.nomi !== x.nomi) nz.otkazildi++;
+    if (cur.info === OLD_INFO[x.id]) { cur.info = x.info; ch = true; } else if (cur.info !== x.info) nz.otkazildi++;
+    if (ch) { obSave_('obnaz', cur); nz.yangilandi++; }
+  });
+  rep.obnaz = nz;
+
+  var OLD_KUN = {   // tavsif — butun matn; vaz — vazifa id si: [eski nomi, eski tavsifi] (har bir vazifa alohida solishtiriladi, yangisi seeddan olinadi)
+    'KU-0319': { tavsif: "O'quv dasturi tugadi. 30-kungacha mustaqil ishlaysiz va o'z natijangizni kuzatib borasiz. 30-kunda yakuniy nazorat bor. Konversiya 2-oydan hisoblanadi.",
+      vaz: { v4: ["30-kun nazoratiga tayyorlaning: nimada qiynaldingiz, nimani yaxshilash kerak", 'Yozing, suhbatda shu haqida gaplashiladi.'] } },
+    'KU-0416': { tavsif: "O'quv dasturi tugadi. Endi rejangiz jamoadagi boshqa operatorlar bilan bir xil. 30-kunda yakuniy nazorat: oy bo'yicha konversiya kamida 15%.",
+      vaz: { v3: ["30-kun nazoratiga tayyorlaning: natijangiz va nimada yordam kerakligini yozing", ''] } },
+    'KU-0520': { tavsif: "O'quv dasturi tugadi. 30-kunda filial menejeri va HR bilan yakuniy suhbat bor: natija, qiyinchiliklar va takliflaringiz.",
+      vaz: { v1: ["Qarzdorlar va sinov darsidan keyingi mijozlar bilan har kuni ishlang", "30-kunda aynan shu natijalar ko'riladi."], v3: ["30-kunga tayyorlaning: nimada qiynaldingiz, filialda nimani yaxshilash mumkin?", "Yangi ko'z bilan ko'rganlaringiz filial uchun foydali."] } }
+  };
+  var kn = { yangilandi: 0, otkazildi: 0 }, krows = rowsW_('obkun');
+  merge('kun').forEach(function (x) {
+    var old = OLD_KUN[x.id], cur = old && obFind_(krows, x.id); if (!cur || cur.shablon_id !== x.shablon_id || !mine[cur.shablon_id]) return;
+    var ch = false;
+    if (cur.tavsif === old.tavsif) { cur.tavsif = x.tavsif; ch = true; } else if (cur.tavsif !== x.tavsif) kn.otkazildi++;
+    var list = obJson_(cur.vazifalar, null), want = obJson_(x.vazifalar, []);
+    if (Array.isArray(list)) {
+      var vch = false;
+      Object.keys(old.vaz).forEach(function (vid) {
+        var v = obFind_(list, vid), w = obFind_(want, vid); if (!v || !w) { kn.otkazildi++; return; }
+        if (v.nomi === old.vaz[vid][0] && String(v.tavsif || '') === old.vaz[vid][1]) { v.nomi = w.nomi; v.tavsif = w.tavsif; vch = true; }
+        else if (v.nomi !== w.nomi || String(v.tavsif || '') !== String(w.tavsif || '')) kn.otkazildi++;
+      });
+      if (vch) { cur.vazifalar = JSON.stringify(list); ch = true; }
+    }
+    if (ch) { obSave_('obkun', cur); kn.yangilandi++; }
+  });
+  rep.obkun = kn;
+
+  var OLD_PLAT = "- 7, 15 va 30-kunlarda nazorat bo'ladi: test va suhbat. O'tish mezoni — 75%. Nazorat testida to'g'ri javoblar ko'rsatilmaydi.\n", kt = { yangilandi: 0, otkazildi: 0 }, krow = rowsW_('obkont');
+  merge('kont').forEach(function (x) {
+    if (x.id !== 'KN-0001' && x.id !== 'KN-0003') return;
+    var cur = obFind_(krow, x.id); if (!cur || cur.matn.indexOf(OLD_PLAT) < 0) return;
+    if (cur.yangilagan && cur.yangilagan !== 'seed') { kt.otkazildi++; return; }
+    var from = x.matn.indexOf('- 7 va 15-kunlarda'), to = x.matn.indexOf('\n', x.matn.indexOf('- 8-kunda va yakuniy')) + 1;   // seeddagi yangi 2 qator
+    cur.matn = cur.matn.replace(OLD_PLAT, x.matn.slice(from, to)); obSave_('obkont', cur); kt.yangilandi++;
+  });
+  rep.obkont = kt;
+
+  var trows = rowsW_('obtest'), tt = { yangilandi: 0 }, tc = obFind_(trows, 'TS-0310');   // «Nazorat qaysi kunlarda bo'ladi?» savoli (Savod call centre bazasi)
+  if (tc && ids.cc) {
+    var qs = obJson_(tc.savollar, null), nq = null;
+    s.tests.forEach(function (t) { if (t.id === 'TS-0310') (obJson_(t.savollar, []) || []).forEach(function (q) { if (q && q.q === "Nazorat qaysi kunlarda bo'ladi?") nq = q; }); });
+    if (Array.isArray(qs) && nq) qs.forEach(function (q, i) {
+      if (q && q.q === nq.q && (q.options || []).indexOf("7, 15 va 30-kunlarda") >= 0 && q.izoh === "Nazorat 7, 15 va 30-kunlarda: test va suhbat.") { qs[i] = nq; tt.yangilandi++; }
+    });
+    if (tt.yangilandi) { tc.savollar = JSON.stringify(qs); obSave_('obtest', tc); }
+  }
+  rep.obtest = tt;
+
+  flush_(true); bumpUver_();
+  log_({ login: 'ob5Qoshimcha' }, 'ob5Qoshimcha', JSON.stringify(rep));
+  Logger.log('ob5Qoshimcha tayyor. ' + JSON.stringify(rep));
   return rep;
 }
 

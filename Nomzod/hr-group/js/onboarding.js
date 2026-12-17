@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var HRG = window.HRG, h = HRG.h;
-  var STAGES = ['Ishga kelishdan oldin', 'Birinchi kun', 'Birinchi hafta', 'Mustaqil ish', 'Sinov yakuni'];
+  var STAGES = ['Ishga kelishdan oldin', 'Birinchi kun', 'Birinchi hafta', 'Mustaqil ish', 'Sinov yakuni', 'Sinovdan keyin'];   // 5 — 60/90-kun uchrashuvlari: sinov tugamaguncha kechikish va progressga kirmaydi
   var MASUL = ['HR', 'Rahbar', 'Mentor', 'Xodim'];
   var YOP = [{ value: 'belgi', label: 'Belgi (xodim yoki mas\'ul belgilaydi)' }, { value: 'test', label: 'Test (xodim topshiradi)' }, { value: 'mentor', label: 'Mentor / rahbar tasdiqlaydi' }];
   var YOP_SHORT = { belgi: 'Belgi', test: 'Test', mentor: 'Tasdiq' };
@@ -12,9 +12,14 @@
   var PLAN_CLS = { 'Jarayonda': 'info', 'Yakunlandi': 'ok', 'Uzaytirildi': 'warn', 'Xayrlashildi': 'bad' };
   var DECISIONS = [{ value: 'Jarayonda', label: 'Jarayonda (qaror hali yo\'q)' }, { value: 'Yakunlandi', label: 'Yakunlandi — sinovdan o\'tdi' }, { value: 'Uzaytirildi', label: 'Uzaytirildi — sinov muddati uzaytirildi' }, { value: 'Xayrlashildi', label: 'Xayrlashildi — hamkorlik tugatildi' }];
   var FB_LABEL = { mentor: 'Mentor fikri', baholash: 'Baholash', sorovnoma: "So'rovnoma", izoh: 'Izoh', qongiroq: "Qo'ng'iroq" };
+  // Yakuniy nazorat: ichki kalit (kun30, kun 30) o'zgarmaydi, lekin 25–26-kunlarda o'tadi — ko'rinadigan nom shu yerdan
+  function nazLabel(kun, nomi) { kun = +kun; nomi = nomi || ''; if (kun === 30 && (!nomi || /^30-kun nazorati$/i.test(nomi))) return 'Yakuniy nazorat (25–26-kun)'; return nomi || kun + '-kun nazorati'; }
+  function kunTxt(kun) { return +kun === 30 ? '25–26-kun' : kun + '-kun'; }
+  function dueTxt(k) { return k < 0 ? (-k) + ' kun oldin' : 'kun ' + k; }   // shablon vazifasi: -3 — boshlanishidan 3 kun oldin
+  function inScope(t, p) { return t.bosqich < 5 || p.holat === 'Yakunlandi'; }   // 5-bosqich (60/90-kun) sinov tugamaguncha kechikish/progressga kirmaydi
   var DATA = ['obPlans', 'obTasks', 'obTemplates', 'obTplTasks', 'obTests', 'obFeedback', 'obKont', 'obKun', 'obNaz', 'obProg', 'obNat'];
   var BOSQICH = [{ key: 'jarayonda', label: 'Jarayonda', color: '#4F7FD9' }, { key: 'kun7', label: '7-kun nazorati', color: '#2AA1A8' }, { key: 'kun15', label: '15-kun nazorati', color: '#8E6BD1' },
-    { key: 'kun30', label: '30-kun nazorati', color: '#E3A12F' }, { key: 'qabul', label: 'Qabul qilindi', color: '#1F9D55' }, { key: 'rad', label: 'Rad etildi', color: '#C0392B' }];
+    { key: 'kun30', label: nazLabel(30), color: '#E3A12F' }, { key: 'qabul', label: 'Qabul qilindi', color: '#1F9D55' }, { key: 'rad', label: 'Rad etildi', color: '#C0392B' }];
   var OB = { sub: 'kanban', q: '', holat: '', tpl: '', test: '', draft: null };
   var rootEl = null, tmpN = 0;
 
@@ -28,11 +33,11 @@
     return L('obTasks').filter(function (t) { return t.reja_id === planId; }).sort(function (a, b) { return a.bosqich - b.bosqich || a.tartib - b.tartib; });
   }
   function stats(p) {
-    var T = HRG.today(), ts = tasksOf(p.id), done = ts.filter(isDone).length, stage = 4, i;
-    var over = ts.filter(function (t) { return !isDone(t) && t.muddat && t.muddat < T; });
-    for (i = 0; i < ts.length; i++) if (!isDone(ts[i])) { stage = ts[i].bosqich; break; }
+    var T = HRG.today(), ts = tasksOf(p.id), sc = ts.filter(function (t) { return inScope(t, p); }), done = sc.filter(isDone).length, stage = p.holat === 'Yakunlandi' ? 5 : 4, i;
+    var over = sc.filter(function (t) { return !isDone(t) && t.muddat && t.muddat < T; });
+    for (i = 0; i < sc.length; i++) if (!isDone(sc[i])) { stage = sc[i].bosqich; break; }
     var sinov = HRG.dayDiff(p.boshlanish, p.sinov_tugash);
-    return { tasks: ts, total: ts.length, done: done, pct: ts.length ? Math.round(done / ts.length * 100) : 0, over: over.length, stage: stage, day: HRG.dayDiff(p.boshlanish, T), sinov: sinov, left: HRG.dayDiff(T, p.sinov_tugash) };
+    return { tasks: ts, total: sc.length, done: done, pct: sc.length ? Math.round(done / sc.length * 100) : 0, over: over.length, stage: stage, day: HRG.dayDiff(p.boshlanish, T), sinov: sinov, left: HRG.dayDiff(T, p.sinov_tugash) };
   }
   function planActive(p) { return p.holat === 'Jarayonda' || p.holat === 'Uzaytirildi'; }
   function xodimUrl(p) {
@@ -53,7 +58,7 @@
   }
   // Boshqa fayllar (ob-kanban.js, ob-karta.js, ob-baza.js) uchun umumiy yordamchilar
   HRG.ob = { BOSQICH: BOSQICH, OB: OB, L: L, byId: byId, stats: stats, tasksOf: tasksOf, planActive: planActive, xodimUrl: xodimUrl, errText: errText, redraw: redraw, draw: function () { draw(); }, openPlan: function (id) { openPlan(id); },
-    coName: coName, progressBlock: progressBlock, kpi: kpi, isTmp: isTmp, clone: clone, FB_LABEL: FB_LABEL, root: function () { return rootEl; } };
+    coName: coName, nazLabel: nazLabel, kunTxt: kunTxt, inScope: inScope, progressBlock: progressBlock, kpi: kpi, isTmp: isTmp, clone: clone, FB_LABEL: FB_LABEL, root: function () { return rootEl; } };
 
   /* ================= RO'YXAT ================= */
   function kpi(label, val, sub, cls) {
@@ -189,7 +194,7 @@
       pane.appendChild(pills);
       STAGES.forEach(function (name, i) {
         var ts = s.tasks.filter(function (t) { return t.bosqich === i; }); if (!ts.length) return;
-        pane.appendChild(h('h4', { class: 'sec-sm' }, name + ' ', h('span', { class: 'pill', text: ts.filter(isDone).length + '/' + ts.length })));
+        pane.appendChild(h('h4', { class: 'sec-sm' }, name + ' ', h('span', { class: 'pill', text: ts.filter(isDone).length + '/' + ts.length }), i === 5 && !inScope(ts[0], p) ? h('span', { class: 'muted', text: " · qabuldan keyin bajariladi, hozircha kechikish va progressga kirmaydi" }) : null));
         pane.appendChild(h('div', { class: 'ob-tasks' }, ts.map(taskRow)));
       });
       if (!s.tasks.length) pane.appendChild(HRG.empty("Topshiriqlar yo'q"));
@@ -218,7 +223,7 @@
     }
 
     function taskRow(t) {
-      var T = HRG.today(), done = isDone(t), over = !done && t.muddat && t.muddat < T;
+      var T = HRG.today(), done = isDone(t), over = !done && t.muddat && t.muddat < T && inScope(t, plan());
       var cb = h('input', { type: 'checkbox', checked: done ? true : null, 'aria-label': 'Bajarildi: ' + t.nomi, title: t.yopilish === 'test' && !done ? 'Test xodim tomonidan topshiriladi. Qo\'lda belgilash mumkin.' : null, disabled: EDIT ? null : true, onchange: function (e) { toggleTask(t.id, e.target.checked); } });
       var meta = h('div', { class: 'ob-meta' },
         HRG.badge(t.masul, MASUL_CLS[t.masul] || ''), HRG.badge(YOP_SHORT[t.yopilish] || t.yopilish, ''),
@@ -240,7 +245,7 @@
     function feedbackBox(p) {
       var list = L('obFeedback').filter(function (f) { return f.reja_id === p.id; }).sort(function (a, b) { return a.sana < b.sana ? 1 : a.sana > b.sana ? -1 : 0; });
       var items = h('div', { class: 'ob-fb-list' }, list.length ? list.map(function (f) {
-        return h('div', { class: 'ob-fb' + (isTmp(f) ? ' pending' : '') }, h('div', { class: 'ob-fb-h' }, HRG.badge(FB_LABEL[f.turi] || f.turi, f.turi === 'sorovnoma' ? 'violet' : 'info'), h('b', { text: f.muallif }), h('span', { class: 'muted', text: HRG.fmtDate(f.sana) }), HRG.stars(f.ball)), f.matn ? h('p', { text: f.matn }) : null);
+        return h('div', { class: 'ob-fb' + (isTmp(f) ? ' pending' : '') }, h('div', { class: 'ob-fb-h' }, HRG.badge(FB_LABEL[f.turi] || f.turi, f.turi === 'sorovnoma' ? 'violet' : 'info'), h('b', { text: f.muallif }), h('span', { class: 'muted', text: HRG.fmtDate(f.sana) }), HRG.stars(f.ball)), f.matn ? h('p', f.turi === 'sorovnoma' ? { text: f.matn, style: { 'white-space': 'pre-line' } } : { text: f.matn }) : null);
       }) : h('p', { class: 'muted', text: "Hali fikr yo'q." }));
       var turi = HRG.select([{ value: 'mentor', label: 'Mentor fikri' }, { value: 'baholash', label: 'Baholash (rahbar / HR)' }], fb.turi, { 'aria-label': 'Fikr turi', onchange: function (e) { fb.turi = e.target.value; } });
       var stars = h('div'), paintStars = function () { HRG.clear(stars); stars.appendChild(HRG.stars(fb.ball, function (n) { fb.ball = n; paintStars(); })); }; paintStars();
@@ -451,7 +456,7 @@
             h('td', { class: 'ob-move' }, h('button', { type: 'button', class: 'icon-btn sm', disabled: idx === 0 ? true : null, 'aria-label': 'Yuqoriga', onclick: function () { moveTplTask(list, idx, -1); } }, '↑'), h('button', { type: 'button', class: 'icon-btn sm', disabled: idx === list.length - 1 ? true : null, 'aria-label': 'Pastga', onclick: function () { moveTplTask(list, idx, 1); } }, '↓')),
             h('td', null, h('b', { text: x.nomi }), x.tavsif ? h('div', { class: 'muted ob-sub', text: x.tavsif }) : null),
             h('td', null, HRG.badge(x.masul, MASUL_CLS[x.masul] || '')),
-            h('td', { class: 'n nowrap', text: 'kun ' + x.kun }),
+            h('td', { class: 'n nowrap', text: dueTxt(x.kun) }),
             h('td', null, YOP_SHORT[x.yopilish] || x.yopilish, x.yopilish === 'test' ? h('div', { class: 'muted ob-sub', text: testName(x.test_id) }) : null, HRG.safeUrl(x.material_url) ? h('div', { class: 'ob-sub' }, h('a', { href: HRG.safeUrl(x.material_url), target: '_blank', rel: 'noopener noreferrer', text: 'Material ↗' })) : null),
             h('td', { class: 'nowrap' }, HRG.btn('Tahrirlash', 'ghost sm', function () { openTplTask(t, x, x.bosqich); }), ' ', HRG.btn('×', 'danger ghost sm', function () { delTplTask(x); }, { 'aria-label': "O'chirish: " + x.nomi, title: "O'chirish" }))));
         });
@@ -482,7 +487,7 @@
     var isNew = !x, d = x ? clone(x) : { bosqich: bosqich || 0, nomi: '', tavsif: '', masul: 'Xodim', kun: 0, yopilish: 'belgi', material_url: '', test_id: '' };
     var nomi = h('input', { type: 'text', maxlength: 200, value: d.nomi }), tav = h('textarea', { rows: 3, maxlength: 2000 }); tav.value = d.tavsif || '';
     var bos = HRG.select(STAGES.map(function (s, i) { return { value: i, label: (i + 1) + '. ' + s }; }), d.bosqich), mas = HRG.select(MASUL, d.masul);
-    var kun = h('input', { type: 'number', min: 0, max: 365, value: d.kun }), yop = HRG.select(YOP, d.yopilish);
+    var kun = h('input', { type: 'number', min: -30, max: 365, value: d.kun }), yop = HRG.select(YOP, d.yopilish);
     var url = h('input', { type: 'url', maxlength: 500, value: d.material_url || '', placeholder: 'https://…' });
     var tst = HRG.select([{ value: '', label: 'Testni tanlang…' }].concat(L('obTests').map(function (t) { return { value: t.id, label: t.nomi }; })), d.test_id);
     var tstF = HRG.field('Test', tst, { req: true, wide: true }), err = h('div', { class: 'form-err', role: 'alert' });
@@ -490,13 +495,13 @@
     yop.addEventListener('change', vis); vis();
     HRG.modal({ title: isNew ? "Shablonga vazifa qo'shish" : 'Vazifani tahrirlash', body: h('div', null, h('div', { class: 'form-grid' },
       HRG.field('Nomi', nomi, { req: true, wide: true }), HRG.field('Tavsif', tav, { wide: true }), HRG.field('Bosqich', bos), HRG.field("Mas'ul", mas),
-      HRG.field('Kun (boshlanishdan, 0 = birinchi kun)', kun), HRG.field('Yopilish turi', yop), tstF, HRG.field('Material havolasi', url, { wide: true })), err), actions: [
+      HRG.field('Kun (boshlanishdan; 0 = birinchi kun, -3 = 3 kun oldin)', kun), HRG.field('Yopilish turi', yop), tstF, HRG.field('Material havolasi', url, { wide: true })), err), actions: [
       { label: 'Bekor qilish', kind: 'ghost', onClick: function (c) { c(); } },
       { label: 'Saqlash', kind: 'primary', onClick: function (c, btn) {
         err.textContent = '';
         if (nomi.value.trim().length < 2) { err.textContent = 'Vazifa nomini kiriting.'; nomi.focus(); return; }
         if (yop.value === 'test' && !tst.value) { err.textContent = 'Test turi uchun testni tanlang.'; return; }
-        var k = Math.floor(+kun.value); if (!(k >= 0 && k <= 365)) { err.textContent = "Kun 0 dan 365 gacha bo'lishi kerak."; return; }
+        var k = Math.floor(+kun.value); if (!(k >= -30 && k <= 365)) { err.textContent = "Kun -30 (boshlanishidan 30 kun oldin) dan 365 gacha bo'lishi kerak."; return; }
         var o = { shablon_id: tpl.id, bosqich: +bos.value, nomi: nomi.value, tavsif: tav.value, masul: mas.value, kun: k, yopilish: yop.value, material_url: url.value, test_id: yop.value === 'test' ? tst.value : '' };
         if (!isNew) { o.id = x.id; if (+bos.value === x.bosqich) o.tartib = x.tartib; }
         btn.disabled = true;

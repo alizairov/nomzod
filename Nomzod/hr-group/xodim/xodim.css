@@ -37,7 +37,9 @@ body{background:var(--page)}
 .xd-err h1{font-size:1.3rem;margin-bottom:8px}
 .xd-err p{color:var(--muted);margin-bottom:16px}
 .xd-survey .stars.edit .star{font-size:34px;padding:3px}
-.xd-survey textarea{margin:10px 0}
+.xd-survey textarea{margin:4px 0 6px}
+.xd-survey .xd-sl{display:block;font-weight:600;font-size:.88rem;margin-top:10px}
+.xd-survey .xd-anon{font-size:.84rem;font-weight:600;color:#7A5600;background:#FFF0C7;border-radius:10px;padding:8px 10px;margin:8px 0 10px}
 .xd-demo{background:#FFF0C7;color:#7A5600;text-align:center;font-size:.8rem;font-weight:600;padding:4px 10px}
 /* Test */
 .xd-test{position:fixed;inset:0;z-index:90;background:var(--page);display:flex;flex-direction:column;overflow-y:auto}
