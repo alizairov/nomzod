@@ -5,7 +5,7 @@
   var doc = document;
   var cfg = window.NOMZOD_CONFIG || {};
   var API = String(cfg.apiBase || '').replace(/\/+$/, '');
-  var TKEY = 'nmzd-kabinet-token', UKEY = 'nmzd-kabinet-ui';
+  var TKEY = 'nmzd-kabinet-token', UKEY = 'nmzd-kabinet-ui', CKEY = 'nmzd-kabinet-cache';
   var root = doc.getElementById('root'), toastBox = doc.getElementById('toasts');
   var mq = window.matchMedia ? window.matchMedia('(max-width:699px)') : { matches: false, addEventListener: function () {} };
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -131,7 +131,17 @@
     if (token) headers.Authorization = 'Bearer ' + token;
     var opt = { method: method, headers: headers };
     if (body !== undefined) { headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
-    return fetch(API + path, opt).then(function (r) {
+    // Sekin/uzilgan tarmoqda abadiy kutib qolmaslik: 12 soniya limit, GET bo'lsa 1 marta qayta urinish
+    function go(left) {
+      var ctl = window.AbortController ? new AbortController() : null, tm = null;
+      if (ctl) { opt.signal = ctl.signal; tm = setTimeout(function () { ctl.abort(); }, 12000); }
+      return fetch(API + path, opt).then(function (r) { if (tm) clearTimeout(tm); return r; }, function (err) {
+        if (tm) clearTimeout(tm);
+        if (left > 0) return new Promise(function (ok) { setTimeout(ok, 400); }).then(function () { return go(left - 1); });
+        throw err;
+      });
+    }
+    return go(method === 'GET' ? 1 : 0).then(function (r) {
       if (r.status === 401 && path !== '/api/login') { logout('Seans tugadi. Qayta kiring.'); var e1 = new Error('auth'); e1.handled = true; throw e1; }
       if (raw && r.ok) return r;
       return r.json().catch(function () { return {}; }).then(function (j) {
@@ -152,7 +162,7 @@
       doc.head.appendChild(s);
     });
   }
-  var testsReady = loadTest('hr').then(function () { return loadTest('sotuv'); }).then(function () { return loadTest('amaliyot'); });
+  var testsReady = Promise.all([loadTest('hr'), loadTest('sotuv'), loadTest('amaliyot')]);
 
   /* ---------- holat ---------- */
   var S = { leads: [], loaded: false, q: '', vac: ui.vac || '', xul: ui.xul || '', archived: !!ui.archived, mob: 'yangi', drawer: null, last: 0 };
@@ -209,7 +219,7 @@
     pw.focus();
   }
   function logout(msg) {
-    token = ''; lsDel(TKEY); S.leads = []; S.loaded = false;
+    token = ''; lsDel(TKEY); lsDel(CKEY); S.leads = []; S.loaded = false;
     if (S.dd) closeDisc(true);
     if (S.disc) { S.disc.items = []; S.disc.stats = null; S.disc.loaded = false; }
     showLogin(msg || '');
@@ -219,6 +229,11 @@
   function showApp() {
     root.textContent = '';
     S.loaded = false;
+    // Oxirgi yuklangan ro'yxatni darhol ko'rsatamiz, yangisi fonda keladi
+    if (!S.archived) {
+      var cached = null; try { cached = JSON.parse(lsGet(CKEY) || 'null'); } catch (e) {}
+      if (cached && cached.leads && cached.leads.length) { S.leads = cached.leads; S.loaded = true; S.last = cached.at || 0; }
+    }
     var search = h('input', { class: 'inp', type: 'search', id: 'q', placeholder: 'Ism, telefon yoki Telegram', 'aria-label': 'Nomzodni qidiriş', autocomplete: 'off', value: S.q });
     search.addEventListener('input', function () { S.q = search.value; renderBoard(); });
     var vacBtns = [['', 'Barçasi'], ['hr', 'HR'], ['sotuv', 'Sotuv'], ['amaliyot', 'Amaliyot']].map(function (v) {
@@ -288,6 +303,7 @@
       var all = [];
       rs.forEach(function (r) { all = all.concat(r.leads || []); });
       S.leads = all; S.loaded = true; S.last = Date.now();
+      if (!S.archived) { try { lsSet(CKEY, JSON.stringify({ at: S.last, leads: all })); } catch (e) {} }
       if (el.banner) el.banner.hidden = true;
       if (!S.dragging) renderBoard();
       if (S.drawer) syncDrawerFromList();
