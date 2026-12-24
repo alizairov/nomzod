@@ -490,6 +490,12 @@ async function requestAnalysis(request, env, id) {
   return reply(request, Object.assign({ ok: true, project_url: p ? p.url : null }, run));
 }
 
+/* Kabinetdagi qo'ng'iroqcha: oxirgi tayyor hisobotlar */
+async function listNotifications(request, env) {
+  const rs = await env.DB.prepare('SELECT a.lead_id, l.fullname, a.report_at, a.report_ball FROM lead_analysis a JOIN leads l ON l.id = a.lead_id WHERE l.archived = 0 AND a.report_at IS NOT NULL ORDER BY a.report_at DESC LIMIT 20').all();
+  return reply(request, { ok: true, items: rs.results || [] });
+}
+
 /* ---------- saralash suhbati (screening) ---------- */
 const SCR_MAX_BYTES = 30 * 1024;
 const SCR_TEXT_MAX = 3000;
@@ -889,6 +895,7 @@ export default {
 
       if (path === '/api/leads' && m === 'GET') return await listLeads(request, env, url);
       if (path === '/api/leads' && m === 'POST') return await createLead(request, env);
+      if (path === '/api/notifications' && m === 'GET') return await listNotifications(request, env);
       if (path === '/api/stats' && m === 'GET') return await stats(request, env);
       if (path === '/api/disc' && m === 'GET') return await listDisc(request, env, url);
       if (path === '/api/disc/stats' && m === 'GET') return await discStats(request, env);

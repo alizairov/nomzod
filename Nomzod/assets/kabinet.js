@@ -98,6 +98,7 @@
     arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
     alert: '<path d="M12 3 2 20h20zM12 10v4M12 17h.01"/>',
     minus: '<path d="M6 12h12"/>',
+    bell: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9M10 20.5a2.2 2.2 0 0 0 4 0"/>',
     spark: '<path d="m11 4 1.9 5.1L18 11l-5.1 1.9L11 18l-1.9-5.1L4 11l5.1-1.9zM19 3v4M17 5h4M19 17v4M17 19h4"/>'
   };
   function icon(n) { var s = doc.createElementNS(NS, 'svg'); s.setAttribute('class', 'i'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = IC[n]; return s; }
@@ -186,8 +187,8 @@
       box.textContent = '';
       itemsFn().forEach(function (it) {
         var check = it.check !== undefined;
-        var b = h('button', { type: 'button', class: 'menu__i' + (it.danger ? ' menu__i--danger' : ''), role: check ? 'menuitemcheckbox' : 'menuitem', tabindex: '-1', 'aria-checked': check ? String(it.check) : null },
-          [icon(check ? 'check' : it.icon), h('span', { text: it.text })]);
+        var b = h('button', { type: 'button', class: 'menu__i' + (it.danger ? ' menu__i--danger' : '') + (it.cls ? ' ' + it.cls : ''), role: check ? 'menuitemcheckbox' : 'menuitem', tabindex: '-1', 'aria-checked': check ? String(it.check) : null },
+          [icon(check ? 'check' : it.icon), it.node || h('span', { text: it.text })]);
         b.addEventListener('click', function () { closeMenu(true); it.fn(); });
         box.appendChild(b);
       });
@@ -333,7 +334,7 @@
     });
     var addBtn = h('button', { class: 'btn btn--red btn--add', type: 'button', 'aria-label': 'Nomzod qöşiş' }, [icon('plus'), h('span', { class: 'btn__t', text: 'Nomzod qöşiş' })]);
     addBtn.addEventListener('click', openAdd);
-    var out = h('button', { class: 'btn btn--ghost btn--sm', type: 'button' }, [icon('logout'), 'Çiqiş']);
+    var out = h('button', { class: 'btn btn--ghost btn--sm btn--out', type: 'button', 'aria-label': 'Çiqiş' }, [icon('logout'), h('span', { text: 'Çiqiş' })]);
     out.addEventListener('click', function () { logout(''); });
 
     el.banner = h('div', { class: 'banner', role: 'alert', hidden: true });
@@ -360,7 +361,7 @@
       h('header', { class: 'topbar' }, [
         h('div', { class: 'topbar__brand' }, [h('img', { src: '../assets/logo-white.svg', alt: 'Nomzod' }), h('span', { class: 'topbar__tag', text: 'Kabinet' })]),
         h('div', { class: 'seg seg--dark secsw', role: 'group', 'aria-label': 'Bölim' }, el.secBtns),
-        h('div', { class: 'topbar__sp' }), out
+        h('div', { class: 'topbar__sp' }), bellEl(), out
       ]),
       el.rec, el.disc
     ]));
@@ -368,6 +369,7 @@
     renderBoard();
     refresh();
     applySection();
+    checkNotif(true);
     if (S.timer) clearInterval(S.timer);
     S.timer = setInterval(function () { autoRefresh(); }, 60000);
   }
@@ -404,6 +406,75 @@
     if (ui.sec === 'disc') discRefresh(); else refresh();
   }
   doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'visible' && token && el.board && Date.now() - S.last > 60000) autoRefresh(); });
+
+  /* ---------- bildirishnomalar: tayyor bo'lgan AI hisobotlar ----------
+     O'qilganlar shu brauzerda saqlanadi. Kalit: nomzod + hisobot vaqti, shuning uchun qayta analiz yangi xabar bo'ladi. */
+  var NKEY = 'nmzd-bildirishnoma';
+  var N = { items: [], at: 0, known: null };
+  function nKey(n) { return n.lead_id + '|' + n.report_at; }
+  function nRead() { try { var a = JSON.parse(lsGet(NKEY)); return Array.isArray(a) ? a : null; } catch (e) { return null; } }
+  function nUnread() { var r = nRead() || []; return N.items.filter(function (n) { return r.indexOf(nKey(n)) < 0; }); }
+  function nMark(list) {
+    var all = N.items.map(nKey), r = (nRead() || []).concat(list.map(nKey));
+    lsSet(NKEY, JSON.stringify(all.filter(function (k) { return r.indexOf(k) >= 0; })));
+    paintBell();
+  }
+  function bellEl() {
+    el.bellN = h('span', { class: 'bell__n', hidden: true });
+    el.bell = h('button', { class: 'btn btn--ghost btn--icon bell', type: 'button', title: 'Bildirişnomalar' }, [icon('bell'), el.bellN]);
+    var m = menu(el.bell, function () {
+      if (!N.items.length) return [{ icon: 'bell', text: 'Hali tayyor hisobot yöq', fn: function () {} }];
+      var un = nUnread(), out = N.items.map(function (n) {
+        var isNew = un.indexOf(n) >= 0, ball = n.report_ball === null || n.report_ball === '' ? '' : ' · ball ' + n.report_ball;
+        return { icon: 'spark', cls: 'ntf' + (isNew ? ' ntf--new' : ''), fn: function () { openNotif(n); }, node: h('span', { class: 'ntf__t' }, [
+          h('b', { text: n.fullname || 'Nomzod' }), h('small', { text: (isNew ? 'Yangi hisobot tayyor' : 'Hisobot tayyor') + ball + ' · ' + aiDate(n.report_at) })]) };
+      });
+      if (un.length > 1) out.push({ icon: 'check', text: 'Hammasini öqilgan deb belgilaş', fn: function () { nMark(un); } });
+      return out;
+    });
+    m.classList.add('menu--ntf');
+    paintBell();
+    return m;
+  }
+  function paintBell() {
+    if (!el.bell) return;
+    var c = nUnread().length;
+    el.bellN.textContent = c > 9 ? '9+' : String(c); el.bellN.hidden = !c;
+    el.bell.classList.toggle('bell--on', !!c);
+    el.bell.setAttribute('aria-label', 'Bildirişnomalar' + (c ? ': ' + c + ' ta yangi' : ''));
+  }
+  function openNotif(n) {
+    nMark([n]);
+    function go() {
+      if (!byId(n.lead_id)) { toast('Nomzod topilmadi', true); return; }
+      if (ui.sec === 'disc') setSection('rec');
+      ui.tab = 'ai'; saveUi();
+      openDrawer(n.lead_id);
+    }
+    if (byId(n.lead_id)) go(); else refresh().then(go);
+  }
+  function checkNotif(force) {
+    if (!token || !el.bell || (!force && (doc.visibilityState !== 'visible' || Date.now() - N.at < 15000))) return;
+    N.at = Date.now();
+    call('GET', '/api/notifications').then(function (r) {
+      N.items = r.items || [];
+      if (nRead() === null) lsSet(NKEY, JSON.stringify(N.items.map(nKey))); // birinchi marta: eskilari yangi deb chiqmaydi
+      var un = nUnread(), d = S.drawer;
+      var fresh = un.filter(function (n) { return !N.known || N.known.indexOf(nKey(n)) < 0; });
+      N.known = N.items.map(nKey);
+      paintBell();
+      if (!fresh.length) return;
+      refreshAnalysis();
+      if (doc.querySelector('.modal')) return; // ochiq oyna ustidan boshqa karta ochilmaydi, qo'ng'iroqchada qoladi
+      var one = fresh[0];
+      if (fresh.length > 1) toast(fresh.length + ' ta hisobot tayyor. Qönğiroqçadan oçing.');
+      else if (d && d.id === one.lead_id) toast('Hisobot tayyor');
+      else toast('Hisobot tayyor: ' + (one.fullname || 'Nomzod'), false, { label: 'Oçiş', fn: function () { openNotif(one); } });
+    }, function () {});
+  }
+  setInterval(checkNotif, 30000);
+  window.addEventListener('focus', function () { checkNotif(); });
+  doc.addEventListener('visibilitychange', function () { checkNotif(); });
 
   /* ---------- filtr ---------- */
   function hasYn() { return S.leads.some(function (l) { return !!l.yn; }); } // eski Worker yn yubormaydi
