@@ -1460,7 +1460,7 @@
     var oldAns = scrOld(l, data); if (oldAns) root.appendChild(oldAns);
 
     /* savollar AI analizdan keladi */
-    if (aiWaiting(l.analysis)) root.appendChild(h('p', { class: 'ai__wait', role: 'status', text: 'Analiz qilinmoqda. Tayyor bölgaç, savollar şu yerda çiqadi.' }));
+    if (aiWaiting(l.analysis)) root.appendChild(h('p', { class: 'ai__wait', role: 'status', text: (l.analysis.run_url ? 'Analiz qilinmoqda. ' : 'Analiz navbatda, hali boşlanmagan. ') + 'Tayyor bölgaç, savollar şu yerda çiqadi.' }));
     else if (!blocks.length || !aiReport(l.analysis)) {
       var start = h('button', { class: 'btn btn--red btn--sm', type: 'button' }, [icon('spark'), 'Analizni boşlaş']);
       start.addEventListener('click', function () { openAnalysis(l.id); });
