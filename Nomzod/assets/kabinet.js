@@ -1460,7 +1460,7 @@
     var oldAns = scrOld(l, data); if (oldAns) root.appendChild(oldAns);
 
     /* savollar AI analizdan keladi */
-    if (aiWaiting(l.analysis)) root.appendChild(h('p', { class: 'ai__wait', role: 'status', text: (l.analysis.run_url ? 'Analiz qilinmoqda. ' : 'Analiz navbatda, hali boşlanmagan. ') + 'Tayyor bölgaç, savollar şu yerda çiqadi.' }));
+    if (aiWaiting(l.analysis)) root.appendChild(h('p', { class: 'ai__wait', role: 'status', text: (l.analysis.run_url ? 'Analiz qilinmoqda. ' : 'Analiz navbatda. Boşlaş uçun Claude\'dagi analiz çatiga «tekşir» deb yozing. ') + 'Tayyor bölgaç, savollar şu yerda çiqadi.' }));
     else if (!blocks.length || !aiReport(l.analysis)) {
       var start = h('button', { class: 'btn btn--red btn--sm', type: 'button' }, [icon('spark'), 'Analizni boşlaş']);
       start.addEventListener('click', function () { openAnalysis(l.id); });
@@ -1727,7 +1727,7 @@
     box.textContent = '';
     if (aiWaiting(a)) box.appendChild(h('p', { class: 'ai__wait', role: 'status', text: a.run_url ?
       'Analiz qilinmoqda, boşlandi: ' + aiDate(a.requested_at) + '. Odatda bir neça daqiqa oladi, hisobot şu yerda özi oçiladi.' :
-      (aiHas(a) ? 'Yangi analiz navbatda: ' : 'Analiz navbatda: ') + aiDate(a.requested_at) + '. Tayyor bölgaç, hisobot şu yerda oçiladi.' }));
+      (aiHas(a) ? 'Yangi analiz navbatda: ' : 'Analiz navbatda: ') + aiDate(a.requested_at) + '. Boşlaş uçun Claude\'dagi analiz çatiga «tekşir» deb yozing. Tayyor bölgaç, hisobot şu yerda oçiladi.' }));
     if (aiWaiting(a) && String(a.run_url || '').indexOf('https://claude.ai/') === 0) box.appendChild(h('p', { class: 'ai__wait' }, [h('a', { href: a.run_url, target: '_blank', rel: 'noopener noreferrer', text: "Jarayonni Claude'da köriş" })]));
     if (rep) {
       box.appendChild(window.NomzodHisobot.render(rep, { conv: toNew }));
@@ -1821,36 +1821,12 @@
         h('small', { class: 'an__hint', id: 'an-uh', text: 'Brauzerda claude.ai saytini oçing, kerakli loyihaga kiring va manzil qatoridagi havolani şu yerga qöying. Bir marta kiritiladi, keyin kompaniya nomi böyiça özi çiqadi.' }), urlErr
       ])
     ]);
-    /* --- tez analiz ulanishi (Fire URL + token) --- */
-    var fUrl = h('input', { class: 'inp', id: 'an-fu', type: 'text', maxlength: '300', placeholder: 'https://api.anthropic.com/…/fire', autocomplete: 'off', spellcheck: 'false' });
-    var fTok = h('input', { class: 'inp', id: 'an-ft', type: 'password', maxlength: '500', placeholder: 'sk-ant-…', autocomplete: 'off' });
-    var fErr = h('p', { class: 'an__err', role: 'alert', hidden: true });
-    var fBtn = h('button', { class: 'btn btn--line btn--sm', type: 'button', text: 'Ulaş' });
-    var fSum = h('summary', { text: 'Tez analiz' });
-    var fBox = h('details', { class: 'an__alt' }, [fSum,
-      h('label', { class: 'field', for: 'an-fu' }, [h('span', { text: 'Fire URL' }), fUrl]),
-      h('label', { class: 'field', for: 'an-ft' }, [h('span', { text: 'Token' }), fTok]), fErr, fBtn,
-      h('small', { class: 'an__hint', text: "Claude vazifasining API trigger bölimidan olinadi. Hamma kompaniyalar uçun bitta ulaniş işlaydi: yangisi eskisining örniga yoziladi. Token qayta körsatilmaydi." })]);
-    function paintFire(j) {
-      var a = (j && j.connections) || [];
-      fSum.textContent = a.length ? 'Tez analiz: ulangan (' + a.map(function (x) { return x.company; }).join(', ') + ')' : 'Tez analiz: hali ulanmagan';
-    }
-    call('GET', '/api/claude-fire').then(paintFire, function () {});
-    fBtn.addEventListener('click', function () {
-      fErr.hidden = true;
-      if (!fUrl.value.trim() || !fTok.value.trim()) { fErr.textContent = 'Fire URL va tokenni kiriting.'; fErr.hidden = false; return; }
-      fBtn.disabled = true;
-      call('PUT', '/api/claude-fire', { url: fUrl.value.trim(), token: fTok.value.trim() }).then(function (j) {
-        fBtn.disabled = false; fUrl.value = fTok.value = ''; fBox.open = false; paintFire(j); toast('Tez analiz ulandi');
-      }, function (e) { fBtn.disabled = false; if (!e.handled) { fErr.textContent = toNew(e.message); fErr.hidden = false; } });
-    });
-    fields.appendChild(fBox);
     var stTx = h('span'), stExtra = h('div', { class: 'an__extra' });
     var status = h('div', { class: 'an__st', role: 'status' }, [stTx, stExtra]);
     var err = h('p', { class: 'msg', role: 'alert', hidden: true });
     var next = h('div', { class: 'an__next', role: 'status' });
     var no = h('button', { class: 'btn btn--line', type: 'button', text: 'Bekor qiliş' });
-    var go = h('button', { class: 'btn btn--red', type: 'submit', text: 'Analizni boşlaş', disabled: true });
+    var go = h('button', { class: 'btn btn--red', type: 'submit', text: 'Navbatga qöyiş', disabled: true });
     var mode = 'navbat';
     var alt = h('button', { class: 'btn btn--line', type: 'button', text: "Claude'da oçiş", disabled: true });
     alt.addEventListener('click', function () { mode = 'claude'; form.requestSubmit(); });
@@ -1858,7 +1834,7 @@
     var act = h('div', { class: 'modal__act modal__act--wrap' }, [no, alt, go]);
     var form = h('form', { novalidate: true }, [
       h('h2', { id: 'an-h', text: "Ma'lumotlar asosida analiz" }),
-      h('p', { text: 'Claude rezyume va anketani analiz qiladi. Hisobot şu kartada, «AI analiz» bölimida oçiladi.' }),
+      h('p', { text: 'Claude rezyume va anketani analiz qiladi. Hisobot şu kartada, «AI analiz» bölimida oçiladi. Boşlaş uçun Claude\'dagi analiz çatiga «tekşir» deb yozing.' }),
       fields, status, err, next, act
     ]);
     var box = h('div', { class: 'modal__box', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'an-h' }, [form]);
@@ -1979,7 +1955,7 @@
       saveProject();
       call('POST', '/api/leads/' + id + '/analysis', { cv_text: prep.text, cv_state: prep.state, company: name, fire: navbat }).then(function (r) {
         if (closed) { if (tab) tab.close(); if (S.drawer && S.drawer.id === id) loadDetail(id, true); return; }
-        if (navbat) { m.close(null); setTab('ai'); toast(r.fired ? 'Analiz boşlandi' : r.error ? toNew(r.error) : 'Navbatga qöyildi. Tez analiz hali ulanmagan.', !r.fired); return; }
+        if (navbat) { m.close(null); setTab('ai'); toast(r.fired ? 'Analiz boşlandi' : r.error ? toNew(r.error) : 'Navbatga qöyildi. Boşlaş uçun Claude\'dagi analiz çatiga «tekşir» deb yozing.', !!r.error); return; }
         return copying.then(function (copied) {
           go.classList.remove('is-loading');
           done(prompt, typed || (!cleared && PROJECT_RE.test(r.project_url || '') ? r.project_url : ''), copied, tab);
