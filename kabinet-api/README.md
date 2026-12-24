@@ -33,6 +33,8 @@ Tekshirish: brauzerda Worker manzilini oching — `{"ok":true,"service":"Nomzod 
 npx wrangler d1 execute nomzod-kabinet --remote --file=schema.sql
 ```
 
+AI analiz `lead_analysis` jadvalini talab qiladi (`schema.sql` da). Deploydan oldin uni bazada yarating.
+
 ## Mahalliy sinash
 
 ```
@@ -59,6 +61,8 @@ Keyin `site/assets/config.js` da `apiBase: "http://localhost:8799"` qo'ying (com
 | GET / PATCH / DELETE | `/api/leads/:id` | to'liq ma'lumot / o'zgartirish / o'chirish |
 | POST | `/api/leads/:id/notes` | eslatma |
 | GET | `/api/leads/:id/cv` | rezyume fayli |
+| POST | `/api/leads/:id/analysis` | `{cv_text, cv_state: matn\|fayl\|yoq, company}` → `{project_url}`; AI analiz so'rovi |
+| GET / PUT | `/api/claude-projects` | kompaniya → Claude loyihasi havolasi; PUT `{company, url}`, bo'sh `url` o'chiradi |
 | GET | `/api/stats` | statistika |
 | GET | `/api/export.csv` | CSV (UTF-8 BOM) |
 

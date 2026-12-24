@@ -97,7 +97,8 @@
     chevr: '<path d="m9 18 6-6-6-6"/>',
     arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
     alert: '<path d="M12 3 2 20h20zM12 10v4M12 17h.01"/>',
-    minus: '<path d="M6 12h12"/>'
+    minus: '<path d="M6 12h12"/>',
+    spark: '<path d="m11 4 1.9 5.1L18 11l-5.1 1.9L11 18l-1.9-5.1L4 11l5.1-1.9zM19 3v4M17 5h4M19 17v4M17 19h4"/>'
   };
   function icon(n) { var s = doc.createElementNS(NS, 'svg'); s.setAttribute('class', 'i'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = IC[n]; return s; }
   function stars(n, big) {
@@ -982,7 +983,11 @@
       cvb.addEventListener('click', function () { openCv(l.id, l.fullname); });
       contacts.appendChild(cvb);
     } else contacts.appendChild(h('span', { class: 'lh__none', text: 'Rezyume yöq' }));
-    head.appendChild(contacts);
+    var ai = h('button', { class: 'btn btn--sm btn--ai', type: 'button', 'data-f': 'analiz', 'aria-haspopup': 'dialog' }, [icon('spark'), h('span', { text: "Ma'lumotlar asosida analiz" })]);
+    // mousedown'da fokus ko'chmaydi: aks holda "Kompaniya" maydoni blur bo'lib, bosh qism qayta chiziladi va bosish yo'qoladi
+    ai.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    ai.addEventListener('click', function () { openAnalysis(l.id); });
+    head.appendChild(h('div', { class: 'lh__row' }, [contacts, ai]));
 
     var col = COLMAP[l.status] || COLS[0];
     var sel = h('select', { class: 'sel', id: 'dw-status', 'data-f': 'status', 'aria-label': 'Bosqiç' }, COLS.map(function (c) { return h('option', { value: c.id, text: c.t }); }));
@@ -1088,6 +1093,7 @@
   }
   function paintInfo(d, body) {
     var l = d.lead, sc = l.scores, yn = l.yn || {}, rows = ynRows(l), answered = rows.some(function (r) { return r.st; });
+    var ai = h('div', { id: 'dw-ai' }); paintAi(ai, l.analysis); body.appendChild(ai);
     body.appendChild(h('div', { class: 'sec sec--res' }, [resultCard(l)]));
     if (answered) {
       if (l.vacancy === 'finansist') body.appendChild(secEl('Asosiy faktlar', [finGrid(yn, TESTS.finansist)]));
@@ -1197,6 +1203,7 @@
     if (e.type === 'status') return 'Holat: ' + stName(e.from_status) + ' → ' + stName(e.to_status);
     if (e.type === 'create') return t.indexOf("Qo'lda qo'shildi: ") === 0 ? 'Qölda qöşildi: ' + t.slice(18) : 'Anketa yuborildi';
     if (e.type === 'screening') return toNew(t);
+    if (t === "Analiz so'raldi") return 'Analiz söraldi';
     if (e.type === 'edit') return t.replace(/^(Ism|Telefon|Telegram) o'zgartirildi: /, '$1 özgartirildi: ');
     return t;
   }
@@ -1673,6 +1680,242 @@
     }).catch(function (e) { if (!e.handled) toast('Yuklab bölmadi: ' + e.message, true); });
   }
 
+  /* ================= AI ANALIZ ================= */
+  var PROJECT_RE = /^https:\/\/claude\.ai\/project\/[0-9a-f-]{36}$/;
+  var isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  var own = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+  // vaqt zonasi ko'rsatilmagan sana ("2026-01-01 10:00:00") UTC deb olinadi
+  function utcMs(v) {
+    v = String(v || '');
+    if (/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?$/.test(v)) v = v.replace(' ', 'T') + 'Z';
+    return Date.parse(v);
+  }
+  function aiDate(v) { var ms = utcMs(v); return isNaN(ms) ? '' : fmtDate(new Date(ms).toISOString()); }
+  function reportUrl(a) { return a && typeof a.report_url === 'string' && a.report_url.indexOf('https://claude.ai/') === 0 ? a.report_url : ''; }
+  function aiWaiting(a) { return !!(a && a.requested_at && (!reportUrl(a) || utcMs(a.requested_at) > utcMs(a.report_at))); }
+
+  /* "Umumiy" tabidagi hisobot bloki */
+  function paintAi(box, a) {
+    var hadFocus = box.contains(doc.activeElement), url = reportUrl(a);
+    box.textContent = '';
+    if (url) {
+      var n = a.report_ball === null || a.report_ball === '' ? NaN : Number(a.report_ball);
+      box.appendChild(h('section', { class: 'ai', 'aria-label': 'AI hisobot' }, [
+        h('div', { class: 'ai__top' }, [
+          h('h3', { class: 'ai__h' }, [icon('spark'), 'AI hisobot']),
+          isFinite(n) ? h('span', { class: 'ai__ball' }, [h('b', { text: String(n) }), ' / 100']) : null
+        ]),
+        a.report_xulosa ? h('p', { class: 'ai__tx', text: String(a.report_xulosa) }) : null,
+        h('div', { class: 'ai__foot' }, [
+          h('span', { text: aiDate(a.report_at) }),
+          h('a', { class: 'btn btn--line btn--sm', href: url, target: '_blank', rel: 'noopener noreferrer' }, ['Hisobotni oçiş', icon('arrow')])
+        ])
+      ]));
+    }
+    if (aiWaiting(a)) box.appendChild(h('p', { class: 'ai__wait', text: (url ? 'Yangi analiz söralgan: ' : 'Analiz söralgan: ') + aiDate(a.requested_at) }));
+    if (hadFocus) { var f = box.querySelector('a'); if (f) f.focus({ preventScroll: true }); }
+  }
+  /* oynaga qaytilganda tayyor hisobotni tekshirish: faqat shu blok yangilanadi, yozilayotgan maydonlarga tegilmaydi */
+  var aiChecked = 0;
+  function refreshAnalysis() {
+    var d = S.drawer;
+    if (!d || !d.full || !token || doc.visibilityState !== 'visible' || !aiWaiting(d.lead.analysis) || Date.now() - aiChecked < 10000) return;
+    aiChecked = Date.now();
+    var id = d.id;
+    call('GET', '/api/leads/' + id).then(function (r) {
+      var cur = S.drawer; if (!cur || cur.id !== id) return;
+      cur.lead.analysis = r.lead.analysis;
+      var box = cur.el.querySelector('#dw-ai'); if (box) paintAi(box, cur.lead.analysis);
+    }, function () {});
+  }
+  window.addEventListener('focus', refreshAnalysis);
+  doc.addEventListener('visibilitychange', refreshAnalysis);
+
+  /* so'rovni almashish buferiga: avval sinxron (bosish paytida, yangi oyna fokusni olmasidan), so'ng clipboard API */
+  function copyPrompt(text) {
+    var ok = false, act = doc.activeElement, host = doc.querySelector('.modal') || doc.body;
+    var ta = h('textarea', { style: 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0', readonly: true, 'aria-hidden': 'true' });
+    ta.value = text; host.appendChild(ta);
+    ta.focus({ preventScroll: true }); ta.select(); ta.setSelectionRange(0, text.length);
+    try { ok = doc.execCommand('copy'); } catch (e) {}
+    host.removeChild(ta);
+    if (act && act.focus) act.focus({ preventScroll: true });
+    var p = null;
+    try { if (navigator.clipboard && navigator.clipboard.writeText) p = navigator.clipboard.writeText(text); } catch (e) {}
+    return p ? p.then(function () { return true; }, function () { return ok; }) : Promise.resolve(ok);
+  }
+  function openLink(href) {
+    var a = h('a', { href: href, rel: 'noopener noreferrer' });
+    doc.body.appendChild(a); a.click(); doc.body.removeChild(a);
+  }
+  function fetchCv(id, fallbackName) {
+    return call('GET', '/api/leads/' + id + '/cv', undefined, true).then(function (r) {
+      var m = /filename\*=UTF-8''([^;]+)/i.exec(r.headers.get('Content-Disposition') || ''), name = '';
+      try { name = m ? decodeURIComponent(m[1]) : ''; } catch (e) {}
+      return r.blob().then(function (b) { return { blob: b, name: name || fallbackName || 'rezyume' }; });
+    });
+  }
+
+  function openAnalysis(id) {
+    var d = S.drawer; if (!d || d.id !== id) return;
+    blurInside(d); // yozib turilgan kompaniya nomi avval saqlanadi
+    var lead = d.lead, hasCv = !!lead.has_cv;
+    var projects = {}, prep = null, cv = null, busy = false, closed = false;
+    var urlDirty = false, urlCleared = false, autofilled = false;
+
+    var company = h('input', { class: 'inp', id: 'an-c', type: 'text', maxlength: '200', list: 'an-list', autocomplete: 'off' });
+    var companyOf = function (l) { return (l.analysis && l.analysis.company) || l.client || ''; };
+    company.value = companyOf(lead);
+    var companyTyped = false;
+    var list = h('datalist', { id: 'an-list' });
+    var url = h('input', { class: 'inp', id: 'an-u', type: 'url', maxlength: '300', placeholder: 'https://claude.ai/project/…', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', 'aria-describedby': 'an-uh an-ue' });
+    var urlErr = h('p', { class: 'an__err', id: 'an-ue', role: 'alert', hidden: true, text: 'Havola https://claude.ai/project/… körinişida bölişi kerak' });
+    var fields = h('div', {}, [
+      h('label', { class: 'field', for: 'an-c' }, [h('span', { text: 'Kompaniya nomi (ixtiyoriy)' }), company]), list,
+      h('div', { class: 'field' }, [
+        h('label', { class: 'an__lbl', for: 'an-u', text: 'Claude loyihasi havolasi (ixtiyoriy)' }), url,
+        h('small', { class: 'an__hint', id: 'an-uh', text: 'Loyiha hujjatlari va xotirasi ham hisobga olinadi' }), urlErr
+      ])
+    ]);
+    var stTx = h('span'), stExtra = h('div', { class: 'an__extra' });
+    var status = h('div', { class: 'an__st', role: 'status' }, [stTx, stExtra]);
+    var err = h('p', { class: 'msg', role: 'alert', hidden: true });
+    var next = h('div', { class: 'an__next', role: 'status' });
+    var no = h('button', { class: 'btn btn--line', type: 'button', text: 'Bekor qiliş' });
+    var go = h('button', { class: 'btn btn--red', type: 'submit', text: "Claude'da oçiş", disabled: true });
+    var act = h('div', { class: 'modal__act modal__act--wrap' }, [no, go]);
+    var form = h('form', { novalidate: true }, [
+      h('h2', { id: 'an-h', text: "Ma'lumotlar asosida analiz" }),
+      h('p', { text: 'Söröv tayyorlanadi va öz Claude ilovangizda oçiladi.' }),
+      fields, status, err, next, act
+    ]);
+    var box = h('div', { class: 'modal__box', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'an-h' }, [form]);
+    var m = modal(box, function () {
+      closed = true;
+      var cur = S.drawer; if (!cur || cur.id !== id) return;
+      var b = cur.el.querySelector('[data-f="analiz"]'); if (b) b.focus({ preventScroll: true });
+      loadDetail(id, true);
+    });
+    no.addEventListener('click', function () { m.close(null); });
+    company.focus();
+
+    /* --- loyiha havolasi --- */
+    var key = function () { return company.value.trim().toLowerCase(); };
+    var normUrl = function () { return url.value.trim().split(/[?#]/)[0].replace(/\/+$/, ''); };
+    function urlOk() {
+      var ok = !url.value.trim() || PROJECT_RE.test(normUrl());
+      urlErr.hidden = ok;
+      if (ok) url.removeAttribute('aria-invalid'); else url.setAttribute('aria-invalid', 'true');
+      return ok;
+    }
+    function autofill() {
+      if (urlDirty) return;
+      var k = key();
+      if (own(projects, k)) { url.value = projects[k].url; autofilled = true; urlCleared = false; urlOk(); }
+      else if (autofilled) { url.value = ''; autofilled = false; urlOk(); }
+    }
+    function fillList() {
+      list.textContent = '';
+      Object.keys(projects).forEach(function (k) { list.appendChild(h('option', { value: projects[k].name })); });
+    }
+    function saveProject() {
+      var name = company.value.trim(), value = url.value.trim() ? normUrl() : '';
+      if (!urlDirty || !name || !urlOk()) return;
+      var k = key();
+      urlDirty = false;
+      if (value ? own(projects, k) && projects[k].url === value : !own(projects, k)) return; // o'zgarish yo'q
+      call('PUT', '/api/claude-projects', { company: name, url: value }).then(function (j) {
+        projects = j.projects || {}; fillList();
+        toast(value ? 'Loyiha havolasi saqlandi' : 'Loyiha havolasi olib taşlandi');
+      }, function (e) { urlDirty = true; if (!e.handled) toast('Loyiha havolasini saqlab bölmadi: ' + e.message, true); });
+    }
+    company.addEventListener('input', function () { companyTyped = true; autofill(); });
+    // karta hali to'liq yuklanmagan bo'lsa, oldingi analiz kompaniyasi keyinroq keladi
+    if (!d.full) call('GET', '/api/leads/' + id).then(function (r) { if (!closed && !companyTyped) { company.value = companyOf(r.lead); autofill(); } }, function () {});
+    company.addEventListener('change', saveProject);
+    url.addEventListener('input', function () { urlDirty = true; autofilled = false; urlCleared = !url.value.trim(); if (!urlErr.hidden) urlOk(); });
+    url.addEventListener('change', function () { if (urlOk()) saveProject(); });
+    call('GET', '/api/claude-projects').then(function (j) { projects = j.projects || {}; fillList(); autofill(); }, function () {});
+
+    /* --- rezyumeni tayyorlash --- */
+    function downloadCv() {
+      (cv ? Promise.resolve(cv) : fetchCv(id, lead.cv_name)).then(function (f) {
+        cv = f;
+        var u = URL.createObjectURL(f.blob), a = h('a', { href: u, download: f.name });
+        doc.body.appendChild(a); a.click(); doc.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(u); }, 5000);
+      }).catch(function (e) { if (!e.handled) toast('Yuklab bölmadi: ' + e.message, true); });
+    }
+    function ready(r) {
+      if (closed) return;
+      prep = r;
+      status.className = 'an__st an__st--' + r.state;
+      stTx.textContent = r.state === 'matn' ? 'Rezyume matni tayyor' : r.state === 'yoq' ? 'Rezyume yöq: faqat anketa javoblari analiz qilinadi.' :
+        'Rezyume matnini öqib bölmadi. Faylni chatga ham biriktiring.';
+      if (r.state === 'fayl') {
+        var b = h('button', { class: 'btn btn--line btn--sm', type: 'button' }, [icon('download'), 'Rezyumeni yuklab oliş']);
+        b.addEventListener('click', downloadCv); stExtra.appendChild(b);
+      }
+      go.disabled = false;
+    }
+    if (!hasCv) ready({ state: 'yoq', text: '' });
+    else {
+      stTx.textContent = 'Rezyume öqilmoqda…'; status.className = 'an__st an__st--busy';
+      fetchCv(id, lead.cv_name).then(function (f) {
+        cv = f;
+        return window.NomzodCvText.extract(f.blob, f.name);
+      }).then(ready, function (e) { if (!e || !e.handled) ready({ state: 'fayl', text: '' }); else if (!closed) m.close(null); });
+    }
+
+    /* --- Claude'ga yuborish --- */
+    function done(prompt, project, copied, tab) {
+      var app = project ? 'claude://claude.ai/project/' + project.split('/').pop() : 'claude://claude.ai/new?q=' + encodeURIComponent(prompt);
+      var web = project || (isMobile ? 'https://claude.ai/new' : 'https://claude.ai/new?q=' + encodeURIComponent(prompt));
+      if (!isMobile) openLink(app);
+      else if (tab) tab.location.href = web;
+      var auto = !isMobile && !project;
+      var msg = auto ? 'Claude oçildi, Enter bosing' :
+        copied ? "Söröv nusxalandi: Claude'da qöying (⌘V yoki Ctrl+V) va yuboring" : "Sörövni nusxalab bölmadi. «Sörövni nusxalaş» tugmasini bosing, söng Claude'da qöying.";
+      next.appendChild(h('b', { text: msg }));
+      if (prep.state === 'fayl') next.appendChild(h('span', { text: 'Yuborişdan oldin rezyume faylini ham chatga biriktiring.' }));
+      next.appendChild(h('small', { text: 'Claude oçilmagan bölsa, «Brauzerda oçiş»ni bosing. Tayyor hisobot şu kartada körinadi.' }));
+      var again = h('button', { class: 'btn btn--line', type: 'button' }, [icon('copy'), 'Sörövni nusxalaş']);
+      again.addEventListener('click', function () {
+        copyPrompt(prompt).then(function (ok) { toast(ok ? 'Nusxalandi' : 'Nusxalab bölmadi', !ok); });
+      });
+      var browser = h('a', { class: 'btn btn--line', href: web, target: '_blank', rel: 'noopener noreferrer', text: 'Brauzerda oçiş' });
+      fields.hidden = true; no.textContent = 'Yopiş';
+      act.textContent = ''; [no, again, browser].forEach(function (x) { act.appendChild(x); });
+      browser.focus();
+    }
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!prep || busy || fields.hidden) return;
+      err.hidden = true;
+      if (!urlOk()) { url.focus(); return; }
+      var name = company.value.trim(), typed = url.value.trim() ? normUrl() : '', cleared = urlCleared, prompt;
+      try { prompt = window.NomzodAnaliz.prompt({ id: id, company: name, hasText: prep.state === 'matn', hasCv: hasCv }); }
+      catch (x) { err.textContent = 'Sörövni tayyorlab bölmadi. Sahifani yangilang.'; err.hidden = false; return; }
+      busy = true; go.classList.add('is-loading'); go.disabled = true;
+      // nusxalaş va yangi oyna — bosish paytida, serverni kutmasdan (brauzer keyin ruxsat bermaydi)
+      var copying = copyPrompt(prompt), tab = null;
+      if (isMobile) { try { tab = window.open('about:blank', '_blank'); if (tab) tab.opener = null; } catch (x) {} }
+      saveProject();
+      call('POST', '/api/leads/' + id + '/analysis', { cv_text: prep.text, cv_state: prep.state, company: name }).then(function (r) {
+        if (closed) { if (tab) tab.close(); if (S.drawer && S.drawer.id === id) loadDetail(id, true); return; }
+        return copying.then(function (copied) {
+          go.classList.remove('is-loading');
+          done(prompt, typed || (!cleared && PROJECT_RE.test(r.project_url || '') ? r.project_url : ''), copied, tab);
+        });
+      }).catch(function (x) {
+        if (tab) tab.close();
+        busy = false; go.classList.remove('is-loading'); go.disabled = false;
+        if (x.handled) { if (!closed) m.close(null); return; }
+        err.textContent = 'Söröv yuborilmadi: ' + x.message; err.hidden = false; go.focus();
+      });
+    });
+  }
+
   /* ---------- modal ---------- */
   function modal(box, onClose) {
     var prev = doc.activeElement, m = h('div', { class: 'modal', role: 'presentation' }, [box]);
@@ -1696,7 +1939,7 @@
   function confirmBox(title, text, okLabel) {
     return new Promise(function (res) {
       var ok = h('button', { class: 'btn btn--red', type: 'button', text: okLabel || 'Ha' });
-      var no = h('button', { class: 'btn btn--line', type: 'button', text: 'Bekor qilış' });
+      var no = h('button', { class: 'btn btn--line', type: 'button', text: 'Bekor qiliş' });
       var box = h('div', { class: 'modal__box', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'cf-t' }, [h('h2', { id: 'cf-t', text: title }), h('p', { text: text }), h('div', { class: 'modal__act' }, [no, ok])]);
       var m = modal(box, function (v) { res(!!v); });
       ok.addEventListener('click', function () { m.close(true); }); no.addEventListener('click', function () { m.close(false); });
@@ -1712,7 +1955,7 @@
     var src = h('input', { class: 'inp', id: 'ad-s', type: 'text', maxlength: '300', placeholder: 'Masalan: Instagram, tavsiya, hh.uz', autocomplete: 'off' });
     var err = h('p', { class: 'msg', role: 'alert', hidden: true });
     var ok = h('button', { class: 'btn btn--red', type: 'submit', text: 'Qöşiş' });
-    var no = h('button', { class: 'btn btn--line', type: 'button', text: 'Bekor qilış' });
+    var no = h('button', { class: 'btn btn--line', type: 'button', text: 'Bekor qiliş' });
     var form = h('form', { novalidate: true }, [
       h('h2', { id: 'ad-h', text: 'Nomzod qöşiş' }), h('p', { text: 'Anketa töldirmagan nomzodni qölda qöşiş.' }), err,
       h('label', { class: 'field', for: 'ad-n' }, [h('span', { text: 'Ism familiya *' }), name]),

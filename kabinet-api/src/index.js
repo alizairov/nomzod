@@ -167,7 +167,7 @@ function corsHeaders(request) {
   const h = { Vary: 'Origin' };
   if (o && (ORIGINS.indexOf(o) >= 0 || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o))) {
     h['Access-Control-Allow-Origin'] = o;
-    h['Access-Control-Allow-Methods'] = 'GET, POST, PATCH, DELETE, OPTIONS';
+    h['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
     h['Access-Control-Allow-Headers'] = 'Authorization, Content-Type';
     h['Access-Control-Expose-Headers'] = 'Content-Disposition';
     h['Access-Control-Max-Age'] = '86400';
@@ -368,7 +368,68 @@ async function getLead(request, env, id) {
     has_cv: !!r.cv_key, yn: safeParse(r.yn, {}), answers: safeParse(r.answers, {}), scores: safeParse(r.scores, null), screening: safeParse(r.screening, null), events: ev.results || [],
   });
   delete lead.cv_key; delete lead.ua;
+  lead.analysis = await readAnalysis(env, id);
   return reply(request, { ok: true, lead });
+}
+
+/* ---------- AI analiz (lead_analysis; hisobotni Claude D1'ga o'zi yozadi) ---------- */
+const CV_TEXT_MAX = 60000;
+const CV_STATES = ['matn', 'fayl', 'yoq'];
+const PROJECT_RE = /^https:\/\/claude\.ai\/project\/[0-9a-f-]{36}$/;
+const companyKey = (name) => name.toLowerCase().trim();
+
+/* Jadval hali yaratilmagan bo'lsa ham karta ochilaveradi. cv_text bu yerda qaytarilmaydi. */
+async function readAnalysis(env, id) {
+  try {
+    return (await env.DB.prepare('SELECT requested_at, company, report_url, report_ball, report_xulosa, report_at FROM lead_analysis WHERE lead_id = ?').bind(id).first()) || null;
+  } catch (e) { return null; }
+}
+/* prototipsiz obyekt: "__proto__" kabi kompaniya nomlari ham oddiy kalit bo'lib qoladi */
+async function readProjects(env) {
+  const o = safeParse(await getSetting(env, 'claude_loyihalar'), {});
+  const out = Object.create(null);
+  Object.keys(Object(o)).forEach((k) => {
+    const v = o[k];
+    if (v && typeof v.url === 'string' && PROJECT_RE.test(v.url)) out[k] = { name: String(v.name || k), url: v.url };
+  });
+  return out;
+}
+async function getProjects(request, env) {
+  return reply(request, { ok: true, projects: await readProjects(env) });
+}
+async function putProject(request, env) {
+  let b = {};
+  try { b = await request.json(); } catch (e) { return fail(request, 400, "Noto'g'ri so'rov"); }
+  const name = clip(b && b.company, 200);
+  if (!name) return fail(request, 400, 'Kompaniya nomi kerak');
+  const raw = String((b && b.url) || '').trim();
+  const url = raw.split(/[?#]/)[0].replace(/\/+$/, '');
+  if (raw && !PROJECT_RE.test(url)) return fail(request, 400, "Claude loyihasi havolasi noto'g'ri");
+  const all = await readProjects(env);
+  if (raw) all[companyKey(name)] = { name, url };
+  else delete all[companyKey(name)];
+  await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind('claude_loyihalar', JSON.stringify(all)).run();
+  return reply(request, { ok: true, projects: all });
+}
+async function requestAnalysis(request, env, id) {
+  let b = {};
+  try { b = await request.json(); } catch (e) { return fail(request, 400, "Noto'g'ri so'rov"); }
+  if (!b || CV_STATES.indexOf(b.cv_state) < 0) return fail(request, 400, "Noto'g'ri so'rov");
+  const cur = await env.DB.prepare('SELECT id FROM leads WHERE id = ?').bind(id).first();
+  if (!cur) return fail(request, 404, 'Topilmadi');
+  const cvText = clip(String(b.cv_text || '').replace(/\u0000/g, ''), CV_TEXT_MAX); // clip qator uzilishlarini saqlaydi
+  const company = clip(b.company, 200);
+  const t = now();
+  // report_* ustunlariga tegilmaydi: eski hisobot yangisi yozilguncha turadi.
+  // leads.client ham o'zgarmaydi: u "qaysi kompaniyaga taqdim etilgan" degani, analiz kompaniyasi faqat shu jadvalda
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO lead_analysis (lead_id, cv_text, cv_state, company, requested_at) VALUES (?,?,?,?,?) ON CONFLICT(lead_id) DO UPDATE SET cv_text = excluded.cv_text, cv_state = excluded.cv_state, company = excluded.company, requested_at = excluded.requested_at')
+      .bind(id, cvText, b.cv_state, company || null, t),
+    env.DB.prepare('INSERT INTO events (lead_id, at, type, text) VALUES (?,?,?,?)').bind(id, t, 'edit', "Analiz so'raldi"),
+  ]);
+  const projects = company ? await readProjects(env) : null;
+  const p = projects && projects[companyKey(company)];
+  return reply(request, { ok: true, project_url: p ? p.url : null });
 }
 
 /* ---------- saralash suhbati (screening) ---------- */
@@ -529,6 +590,7 @@ async function deleteLead(request, env, id) {
   const r = await env.DB.prepare('SELECT cv_key FROM leads WHERE id = ?').bind(id).first();
   if (!r) return fail(request, 404, 'Topilmadi');
   await env.DB.batch([env.DB.prepare('DELETE FROM events WHERE lead_id = ?').bind(id), env.DB.prepare('DELETE FROM leads WHERE id = ?').bind(id)]);
+  try { await env.DB.prepare('DELETE FROM lead_analysis WHERE lead_id = ?').bind(id).run(); } catch (e) {} // jadval bo'lmasligi mumkin
   if (r.cv_key) { try { await env.CV.delete(r.cv_key); } catch (e) {} }
   return reply(request, { ok: true });
 }
@@ -778,8 +840,10 @@ export default {
         if (m === 'PATCH') return await patchDisc(request, env, dm[1]);
         if (m === 'DELETE') return await deleteDisc(request, env, dm[1]);
       }
+      if (path === '/api/claude-projects' && m === 'GET') return await getProjects(request, env);
+      if (path === '/api/claude-projects' && m === 'PUT') return await putProject(request, env);
       if (path === '/api/export.csv' && m === 'GET') return await exportCsv(request, env);
-      const mm = /^\/api\/leads\/([A-Za-z0-9_-]{1,40})(?:\/(notes|cv))?$/.exec(path);
+      const mm = /^\/api\/leads\/([A-Za-z0-9_-]{1,40})(?:\/(notes|cv|analysis))?$/.exec(path);
       if (mm) {
         const id = mm[1], sub = mm[2];
         if (!sub && m === 'GET') return await getLead(request, env, id);
@@ -787,6 +851,7 @@ export default {
         if (!sub && m === 'DELETE') return await deleteLead(request, env, id);
         if (sub === 'notes' && m === 'POST') return await addNote(request, env, id);
         if (sub === 'cv' && m === 'GET') return await getCv(request, env, id);
+        if (sub === 'analysis' && m === 'POST') return await requestAnalysis(request, env, id);
       }
       return fail(request, 404, 'Topilmadi');
     } catch (e) {

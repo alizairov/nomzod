@@ -52,3 +52,6 @@ CREATE TABLE IF NOT EXISTS settings (
 -- DISC testi natijalari (POST /api/disc, kabinetdagi "DISC" bo'limi)
 CREATE TABLE IF NOT EXISTS disc_results (id TEXT PRIMARY KEY, created_at TEXT, lang TEXT, fullname TEXT, phone TEXT, telegram TEXT, position TEXT, company TEXT, answers TEXT, d INTEGER, i INTEGER, s INTEGER, c INTEGER, pct TEXT, primary_type TEXT, total_ms INTEGER, ua TEXT, note TEXT, archived INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS idx_disc_created ON disc_results(created_at);
+
+-- AI analiz: kabinet so'rov qo'shadi (cv_text, company), Claude tayyor hisobotni report_* ustunlariga yozadi
+CREATE TABLE IF NOT EXISTS lead_analysis (lead_id TEXT PRIMARY KEY, cv_text TEXT, cv_state TEXT, company TEXT, requested_at TEXT, report_url TEXT, report_ball INTEGER, report_xulosa TEXT, report_at TEXT);
