@@ -11,7 +11,7 @@
     var id = String(o.id || '').replace(/[^A-Za-z0-9_-]/g, '');
     var kompaniya = String(o.company || '').replace(/[\r\n"“”]+/g, ' ').trim().slice(0, 200);
     var L = [];
-    L.push('Nomzodni chuqur tahlil qilib, dashboard hisobot tayyorla. Nomzod ID: ' + id);
+    L.push('Nomzodni chuqur tahlil qil. Hisobot kabinetdagi nomzod kartasida ochiladi. Nomzod ID: ' + id);
     L.push(kompaniya ? 'Kompaniya: "' + kompaniya + '"' : 'Kompaniya ko\'rsatilmagan: faqat vakansiya talablariga moslikni bahola.');
     L.push('');
     L.push('1. MA\'LUMOT');
@@ -39,8 +39,8 @@
     L.push('- Savollar 5–8 ta, shu nomzodning zaif joyiga qaratilgan, har birida kutiladigan javob. Tavsiya aniq bo\'lsin: chaqirish, topshiriq, zaxira yoki rad.');
     L.push('- Til: oddiy, qisqa o\'zbekcha, lotin yozuvida.');
     L.push('');
-    L.push('4. HISOBOT (dizayn tayyor, o\'zgartirma)');
-    L.push('- Yukla: ' + RAW + 'assets/analiz/shablon.html va ' + RAW + 'assets/analiz/tayyorla.py');
+    L.push('4. HISOBOT (dizayn kabinetda tayyor, artifact yaratma)');
+    L.push('- Tekshiruvchi: ' + RAW + 'assets/analiz/tayyorla.py');
     L.push('- hisobot.json yoz. Maydonlar:');
     L.push('  nomzod, lavozim, kompaniya (yoki ""), manba, sana, qaror{matn, tur: ok|warn|bad}, xulosa (2–3 gap), past_izoh, yuqori_izoh,');
     L.push('  korsatkichlar[eng ko\'pi 2: {nom, qiymat, izoh, tur}], topilma{sarlavha, chap{nom, matn}, ong{nom, matn}, izoh} yoki null,');
@@ -49,14 +49,13 @@
     L.push('  yol_izoh, yol[{davr, oy (raqam), lavozim, joy, tur}] (yangisi birinchi, tur ko\'pi bilan 5 xil),');
     L.push('  maosh{valyuta, izoh, qatorlar[{nom, dan, gacha, tur}]} yoki null, test{izoh, qatorlar[{nom, ball}]} yoki null, savollar[{savol, izoh}], tavsiya[{nom, izoh}].');
     L.push('- "python3 tayyorla.py tekshir hisobot.json" xatosiz o\'tsin.');
-    L.push('- "Data" (dashboard) artifact turidan yangi artifact yarat, nomi "<Ism>: AI hisobot". hisobot.json ni asset qilib yukla, keyin "python3 tayyorla.py hujjat hisobot.json shablon.html <asset url> chiqish" bilan 3 ta hujjat tayyorla va bitta amalda yoz: meta.json → dash/meta, hisobot.json → datasets/hisobot, page.json → files/index.html. Keyin sahifa tekshiruvini (check) o\'qi.');
-    L.push('- Data turi yo\'q bo\'lsa, shu ma\'lumotni bitta HTML artifact qilib chiqar.');
     L.push('');
     L.push('5. KABINETGA QAYTARISH');
-    L.push('- Faqat shu qatorni yangila, qiymatlarni parametr bilan ber: UPDATE lead_analysis SET report_url = ?, report_ball = ?, report_xulosa = ?, report_at = ? WHERE lead_id = \'' + id + '\'');
-    L.push('  report_url: artifact havolasi (https://claude.ai/ bilan boshlanadi), report_ball: umumiy ball, report_xulosa: 5 qator, orasida yangi qator belgisi, har biri "Sarlavha: 1–2 gap" ko\'rinishida (Qaror, Kuchli tomoni, Asosiy xavf, Kompaniyaga moslik, Keyingi qadam; kompaniya bo\'lmasa o\'sha qatorsiz), jami 900 belgigacha, report_at: hozirgi vaqt, ISO UTC. Bazada boshqa hech narsani o\'zgartirma.');
+    L.push('- Faqat shu qatorni yangila, qiymatlarni parametr bilan ber: UPDATE lead_analysis SET report_json = ?, report_ball = ?, report_xulosa = ?, report_at = ? WHERE lead_id = \'' + id + '\'');
+    L.push('  report_json: hisobot.json ning to\'liq matni (bo\'sh joylarsiz), report_ball: tayyorla.py chiqargan ball, report_xulosa: 1–2 gap, report_at: hozirgi vaqt, ISO UTC. Bazada boshqa hech narsani o\'zgartirma.');
+    L.push('- Keyin tekshir: SELECT json_valid(report_json), json_array_length(report_json, \'$.mezonlar\'), length(report_json) FROM lead_analysis WHERE lead_id = \'' + id + '\'');
     L.push('');
-    L.push('Oxirida chatda qisqa ayt: ball, asosiy sabab, eng katta xavf va keyingi qadam. Dashboardni hech kimga ulashma.');
+    L.push('Oxirida chatda qisqa ayt: ball, asosiy sabab, eng katta xavf va keyingi qadam.');
     return L.join('\n');
   }
 

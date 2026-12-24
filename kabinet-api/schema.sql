@@ -54,4 +54,4 @@ CREATE TABLE IF NOT EXISTS disc_results (id TEXT PRIMARY KEY, created_at TEXT, l
 CREATE INDEX IF NOT EXISTS idx_disc_created ON disc_results(created_at);
 
 -- AI analiz: kabinet so'rov qo'shadi (cv_text, company), Claude tayyor hisobotni report_* ustunlariga yozadi
-CREATE TABLE IF NOT EXISTS lead_analysis (lead_id TEXT PRIMARY KEY, cv_text TEXT, cv_state TEXT, company TEXT, requested_at TEXT, report_url TEXT, report_ball INTEGER, report_xulosa TEXT, report_at TEXT);
+CREATE TABLE IF NOT EXISTS lead_analysis (lead_id TEXT PRIMARY KEY, cv_text TEXT, cv_state TEXT, company TEXT, requested_at TEXT, report_url TEXT, report_ball INTEGER, report_xulosa TEXT, report_at TEXT, report_json TEXT);

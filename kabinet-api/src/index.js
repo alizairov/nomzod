@@ -381,7 +381,11 @@ const companyKey = (name) => name.toLowerCase().trim();
 /* Jadval hali yaratilmagan bo'lsa ham karta ochilaveradi. cv_text bu yerda qaytarilmaydi. */
 async function readAnalysis(env, id) {
   try {
-    return (await env.DB.prepare('SELECT requested_at, company, report_url, report_ball, report_xulosa, report_at FROM lead_analysis WHERE lead_id = ?').bind(id).first()) || null;
+    const a = await env.DB.prepare('SELECT requested_at, company, report_url, report_ball, report_xulosa, report_at, report_json FROM lead_analysis WHERE lead_id = ?').bind(id).first();
+    if (!a) return null;
+    a.report = safeParse(a.report_json, null);
+    delete a.report_json;
+    return a;
   } catch (e) { return null; }
 }
 /* prototipsiz obyekt: "__proto__" kabi kompaniya nomlari ham oddiy kalit bo'lib qoladi */
