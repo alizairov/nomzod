@@ -24,21 +24,13 @@ window.VACANCY_TEST = {
       ["t1",  "Hisobotni topshirishdan oldin raqamlarni boshqa manba bilan yana bir marta solishtiraman."],
       ["t2",  "Rahbar qoidaga zid to'lovni so'rasa ham, sababini tushuntirib, to'lovni to'xtatib turaman."],
       ["t3",  "Dasturdan chiqqan hisobotni qayta tekshirishga odatda hojat yo'q deb hisoblayman."],
-      ["t4",  "Moliyani bilmaydigan odamga hisobotni sodda tilda tushuntirib bera olaman."],
       ["t5",  "Bir nechta shoshilinch ish birdan kelsa, qaysi biridan boshlashni bilmay qolaman."],
       ["t6",  "O'zim qilgan xatoni hech kim sezmagan bo'lsa ham, rahbariyatga aytaman."],
       ["t7",  "Kichik farq chiqsa, vaqt ketkazmay, uni \"boshqa xarajatlar\"ga yozib qo'ya qolaman."],
       ["t8",  "Foyda kutilganidan ko'p chiqsa ham, sababini topmagunimcha bu raqamga ishonmayman."],
       ["t9",  "Hamkasbim bilan munosabat buzilmasin deb, ba'zan qoidadan chetga chiqilganiga indamayman."],
       ["t10", "Oy yopilishiga tayyorgarlikni oxirgi kunlarga qoldirmay, oy davomida qilib boraman."],
-      ["t11", "Kimgadir o'rgatib o'tirgandan ko'ra, ishni o'zim qilib qo'yganim osonroq."],
-      ["t12", "Natija yomon bo'lsa, hisobotda uni biroz yumshatib ko'rsatish jamoa uchun foydali bo'lishi mumkin."],
-      ["t13", "Topgan xatoni tuzatibgina qolmay, u nega paydo bo'lganini ham aniqlayman."],
-      ["t14", "Muddati o'tgan qarzni eslatish menga noqulay, shuning uchun bu suhbatni keyinga suraman."],
-      ["t15", "Bir xil turdagi ko'p hujjatni tekshirganda ham, oxirigacha diqqatimni saqlay olaman."],
-      ["t16", "Yaqin hamkasbim so'rasa ham, boshqalarning oyligi haqidagi ma'lumotni aytmayman."],
-      ["t17", "Bo'limlardan kerakli hujjatni muddat kelishini kutmay, oldindan so'rab olaman."],
-      ["t18", "Yangi qoida kiritishdan oldin, u bo'limlar ishiga qanday ta'sir qilishini ular bilan gaplashib olaman."]
+      ["t12", "Natija yomon bo'lsa, hisobotda uni biroz yumshatib ko'rsatish jamoa uchun foydali bo'lishi mumkin."]
     ]
   },
 

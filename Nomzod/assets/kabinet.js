@@ -146,7 +146,7 @@
   function loadTest(id) {
     return new Promise(function (res) {
       var s = doc.createElement('script');
-      s.src = '../assets/tests/' + id + '.js?v=5';
+      s.src = '../assets/tests/' + id + '.js?v=6';
       s.onload = function () { try { TESTS[id] = window.VACANCY_TEST; } catch (e) {} res(); };
       s.onerror = function () { res(); };
       doc.head.appendChild(s);

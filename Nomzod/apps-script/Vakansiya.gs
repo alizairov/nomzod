@@ -69,7 +69,7 @@ var VAKANSIYALAR = {
     title: 'Finansist',
     sheet: 'Finansist',
     hasTypes: false,
-    sifatlar: ['Aniqlik', 'Raqamni tekshirish', "Qat'iylik", 'Halollik', 'Tartib va muddat', "Tushuntirish va o'rgatish"],
+    sifatlar: ['Aniqlik', 'Raqamni tekshirish', "Qat'iylik", 'Halollik', 'Tartib va muddat'],
     yn: [['y1', '3 yil tajriba'], ['y3', '1C'], ['y5', 'P&L, balans, pul oqimi'], ['y10', "Toshkent, ofis, to'liq stavka"]],
     tajribaHeader: 'Tajriba (Ha / 3)',
     tajribaScale: null,
