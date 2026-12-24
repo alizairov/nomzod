@@ -39,13 +39,6 @@ window.VACANCY_TEST = {
       ["t10", "Oy yopilishiga tayyorgarlikni oxirgi kunlarga qoldirmay, oy davomida qilib boraman."],
       ["t12", "Natija yomon bo'lsa, hisobotda uni biroz yumshatib ko'rsatish jamoa uchun foydali bo'lishi mumkin."]
     ]
-  },
-
-  /* 3-qadam: bitta savol. */
-  question: {
-    title: "Bitta savol",
-    text: "Sotuv bo'limi rahbari doimiy mijozga yana qarzga tovar berishni so'rayapti. Mijozning limiti tugagan va muddati o'tgan qarzi bor. Bo'lim rahbari \"mijozni yo'qotamiz\" deyapti. Nima qilasiz va nima uchun?",
-    hint: "3–5 jumlada, o'z so'zlaringiz bilan yozing.",
-    minSentences: 3
   }
+  /* "question" yo'q — 3-qadam (yozma savol) ko'rsatilmaydi, testdan keyin anketa yuboriladi. */
 };

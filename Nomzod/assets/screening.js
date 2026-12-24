@@ -164,7 +164,7 @@ window.NOMZOD_SCREENING = {
             { id: "qisman", text: "Bir-ikki sababni aytdi" },
             { id: "yoq", text: "Yo'nalish topa olmadi", tone: "bad" }
           ] },
-        { id: "f4", type: "single", text: "Qoidani buzayotgan bo'lim rahbari bilan qanday gaplashadi?", hint: "Anketadagi 'Bitta savol' javobini chuqurlashtiring",
+        { id: "f4", type: "single", text: "Qoidani buzayotgan bo'lim rahbari bilan qanday gaplashadi?", hint: "Misol: limiti tugagan, qarzi bor mijozga yana qarzga tovar so'rayapti",
           options: [
             { id: "dalil", text: "Qoidada turdi, dalil va muqobil yo'l taklif qildi", tone: "good" },
             { id: "yonberish", text: "Tez yon berdi", tone: "bad" },

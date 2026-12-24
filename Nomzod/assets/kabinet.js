@@ -146,7 +146,7 @@
   function loadTest(id) {
     return new Promise(function (res) {
       var s = doc.createElement('script');
-      s.src = '../assets/tests/' + id + '.js?v=8';
+      s.src = '../assets/tests/' + id + '.js?v=9';
       s.onload = function () { try { TESTS[id] = window.VACANCY_TEST; } catch (e) {} res(); };
       s.onerror = function () { res(); };
       doc.head.appendChild(s);
@@ -805,16 +805,16 @@
 
     /* Bitta savol + xom javoblar */
     var an = l.answers || {}, a2 = [];
-    if (an.savol !== undefined) {
+    if (an.savol || (an.savol !== undefined && T.question)) {
       if (T.question && T.question.text) a2.push(h('p', { class: 'ans__q', text: toNew(T.question.text) }));
       a2.push(h('div', { class: 'ans', text: an.savol || '—' }));
     }
     if (an.test && T.test && T.test.items) {
       var ol = h('ol', {});
       T.test.items.forEach(function (it) { ol.appendChild(h('li', {}, [toNew(it[1]), h('b', { text: an.test[it[0]] ? String(an.test[it[0]]) : '—' })])); });
-      a2.push(h('details', { class: 'raw' }, [h('summary', { text: 'Xom javoblar (12 ta gap, 1–5)' }), ol]));
+      a2.push(h('details', { class: 'raw' }, [h('summary', { text: 'Xom javoblar (' + T.test.items.length + ' ta gap, 1–5)' }), ol]));
     }
-    if (a2.length) secs.push(secEl('Bitta savol javobi', a2));
+    if (a2.length) secs.push(secEl(T.question ? 'Bitta savol javobi' : 'Test javoblari', a2));
     secs.push(hist);
     secs.forEach(function (s) { body.appendChild(s); });
     paintHistory();
@@ -874,7 +874,7 @@
   /* ================= SARALASH SUHBATI ================= */
   var SCR = window.NOMZOD_SCREENING || null;
   var DKEY = 'nmzd-scr-';
-  var SCR_REF = { q3: 'savol', h2: 'savol', v1: 'types', v4: 'savol', f4: 'savol' }; // qaysi savol yonida anketa javobi ko'rsatiladi
+  var SCR_REF = { q3: 'savol', h2: 'savol', v1: 'types', v4: 'savol' }; // qaysi savol yonida anketa javobi ko'rsatiladi
   function scrVerdict(id) { var v = (SCR && SCR.verdicts) || []; for (var i = 0; i < v.length; i++) if (v[i].id === id) return v[i]; return null; }
   function scrBlocks(l) {
     var out = ((SCR && SCR.common) || []).slice(), vb = SCR && SCR.byVacancy && SCR.byVacancy[l.vacancy];
