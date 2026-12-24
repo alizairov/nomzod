@@ -137,7 +137,7 @@ textarea.inp{resize:vertical;min-height:84px}
 .linkbtn{flex:none;border:0;background:none;min-height:34px;padding:4px 6px;font-weight:500;font-size:.88rem;color:var(--indigo);text-decoration:underline;text-underline-offset:3px}
 .finbar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px 0;scrollbar-width:none}
 .fsel{flex:none;min-height:34px;padding:4px 8px 4px 10px;border:1.5px solid #D5D6E3;border-radius:999px;background:#fff;font-size:.88rem;font-weight:500;color:var(--muted)}
-.fsel.is-on{border-color:var(--navy);color:var(--navy);background:var(--mist)}
+.fsel.is-on{border-color:var(--navy);color:var(--navy);background-color:var(--mist)}
 .finbar__n{margin-left:6px;font-size:.88rem;font-weight:700;white-space:nowrap}
 
 .banner{flex:none;display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--bad-bg);color:var(--bad);border-bottom:1px solid #F0B9C0;font-weight:500}
@@ -684,3 +684,7 @@ ol.ans{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .xseg__b[aria-pressed="true"]{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(20,21,42,.18)}
 .xact{min-height:44px}
 .xact.is-busy{opacity:.55;cursor:progress}
+
+/* Safari select'ni o'zining kulrang uslubida chizmasin: hamma brauzerda bir xil ko'rinish */
+select.sel,select.fsel,select.inp{-webkit-appearance:none;appearance:none;background-color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a4c66' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:16px;padding-right:32px}
+select.fsel.is-on{background-color:var(--mist)}
