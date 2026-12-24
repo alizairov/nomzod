@@ -54,7 +54,7 @@
     L.push('');
     L.push('5. KABINETGA QAYTARISH');
     L.push('- Faqat shu qatorni yangila, qiymatlarni parametr bilan ber: UPDATE lead_analysis SET report_url = ?, report_ball = ?, report_xulosa = ?, report_at = ? WHERE lead_id = \'' + id + '\'');
-    L.push('  report_url: artifact havolasi (https://claude.ai/ bilan boshlanadi), report_ball: umumiy ball, report_xulosa: 1–2 gap (300 belgigacha), report_at: hozirgi vaqt, ISO UTC. Bazada boshqa hech narsani o\'zgartirma.');
+    L.push('  report_url: artifact havolasi (https://claude.ai/ bilan boshlanadi), report_ball: umumiy ball, report_xulosa: 5 qator, orasida yangi qator belgisi, har biri "Sarlavha: 1–2 gap" ko\'rinishida (Qaror, Kuchli tomoni, Asosiy xavf, Kompaniyaga moslik, Keyingi qadam; kompaniya bo\'lmasa o\'sha qatorsiz), jami 900 belgigacha, report_at: hozirgi vaqt, ISO UTC. Bazada boshqa hech narsani o\'zgartirma.');
     L.push('');
     L.push('Oxirida chatda qisqa ayt: ball, asosiy sabab, eng katta xavf va keyingi qadam. Dashboardni hech kimga ulashma.');
     return L.join('\n');

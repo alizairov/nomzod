@@ -35,7 +35,7 @@
   var VAC_NAME = {}; VACS.forEach(function (v) { VAC_NAME[v.id] = v.t; });
   var XUL = [['', 'Hammasi'], ['yashil', 'Tavsiya'], ['sariq', 'Körib çiqiş'], ['qizil', 'Mos emas']];
   var SORTS = [['', 'Oddiy'], ['new', 'Yangilari oldin'], ['ball', 'Ball yuqorisi']];
-  var TABS = [['info', 'Umumiy'], ['ans', 'Javoblar'], ['scr', 'Saralaş suhbati'], ['hist', 'Tarix']];
+  var TABS = [['info', 'Umumiy'], ['ai', 'AI analiz'], ['ans', 'Javoblar'], ['scr', 'Saralaş suhbati'], ['hist', 'Tarix']];
   function isTab(x) { return TABS.some(function (t) { return t[0] === x; }); }
   /* finansist: anketa javoblari bo'yicha tez filtr */
   var FIN_EXP = [['', 'Tajriba: hammasi'], ['1', '1 yil+'], ['2', '2 yil+'], ['3', '3 yil+'], ['3+', '3 yildan ortiq']];
@@ -1093,7 +1093,6 @@
   }
   function paintInfo(d, body) {
     var l = d.lead, sc = l.scores, yn = l.yn || {}, rows = ynRows(l), answered = rows.some(function (r) { return r.st; });
-    var ai = h('div', { id: 'dw-ai' }); paintAi(ai, l.analysis); body.appendChild(ai);
     body.appendChild(h('div', { class: 'sec sec--res' }, [resultCard(l)]));
     if (answered) {
       if (l.vacancy === 'finansist') body.appendChild(secEl('Asosiy faktlar', [finGrid(yn, TESTS.finansist)]));
@@ -1184,6 +1183,7 @@
     if (!d.full) {
       ['80px', '140px', '100px'].forEach(function (x) { var s = h('div', { class: 'skel skel--dw' }); s.style.height = x; body.appendChild(s); });
     } else if (d.tab === 'scr') scrMount(d, body);
+    else if (d.tab === 'ai') { var ai = h('div', { id: 'dw-ai' }); paintAi(ai, d.lead.analysis); body.appendChild(ai); }
     else if (d.tab === 'ans') paintAnswers(d, body);
     else if (d.tab === 'hist') { body.appendChild(h('div', { class: 'sec' }, [noteForm(d), h('ol', { class: 'tl', id: 'tl' })])); paintHistory(); }
     else paintInfo(d, body);
@@ -1223,7 +1223,7 @@
     var bar = h('div', { class: 'dw__tabs', role: 'tablist', 'aria-label': 'Bölimlar' });
     TABS.forEach(function (t) {
       var on = d.tab === t[0];
-      var b = h('button', { class: 'dw__tab', type: 'button', role: 'tab', id: 'dwt-' + t[0], 'aria-selected': String(on), 'aria-controls': 'dw-panel', tabindex: on ? '0' : '-1', 'data-tab': t[0], 'data-f': 'tab-' + t[0] }, [t[1], t[0] === 'hist' ? h('small', { hidden: true }) : null]);
+      var b = h('button', { class: 'dw__tab', type: 'button', role: 'tab', id: 'dwt-' + t[0], 'aria-selected': String(on), 'aria-controls': 'dw-panel', tabindex: on ? '0' : '-1', 'data-tab': t[0], 'data-f': 'tab-' + t[0] }, [t[1], t[0] === 'hist' || t[0] === 'ai' ? h('small', { hidden: true }) : null]);
       b.addEventListener('click', function () { setTab(t[0]); });
       btns.push(b); bar.appendChild(b);
     });
@@ -1237,6 +1237,8 @@
   }
   function paintCount() {
     var d = S.drawer; if (!d) return;
+    var a = d.el.querySelector('#dwt-ai small'), an = d.lead.analysis;
+    if (a) { var ok = reportUrl(an) && an.report_ball !== null && an.report_ball !== ''; a.textContent = ok ? String(an.report_ball) : ''; a.hidden = !ok; }
     var s = d.el.querySelector('#dwt-hist small'); if (!s) return;
     var n = (d.lead.events || []).filter(function (e) { return e.type === 'note'; }).length;
     s.textContent = String(n); s.hidden = !n;
@@ -1694,7 +1696,13 @@
   function reportUrl(a) { return a && typeof a.report_url === 'string' && a.report_url.indexOf('https://claude.ai/') === 0 ? a.report_url : ''; }
   function aiWaiting(a) { return !!(a && a.requested_at && (!reportUrl(a) || utcMs(a.requested_at) > utcMs(a.report_at))); }
 
-  /* "Umumiy" tabidagi hisobot bloki */
+  /* "AI analiz" tabi. report_xulosa qatorlari "Sarlavha: matn" ko'rinishida bo'lsa, sarlavha ajratiladi */
+  function aiLines(v) {
+    return h('div', { class: 'ai__tx' }, String(v).split('\n').map(function (x) { return x.trim(); }).filter(Boolean).map(function (x) {
+      var m = /^([^:.]{2,28}):\s+(.+)$/.exec(x);
+      return h('p', {}, m ? [h('b', { text: m[1] }), h('span', { text: m[2] })] : [h('span', { text: x })]);
+    }));
+  }
   function paintAi(box, a) {
     var hadFocus = box.contains(doc.activeElement), url = reportUrl(a);
     box.textContent = '';
@@ -1705,7 +1713,7 @@
           h('h3', { class: 'ai__h' }, [icon('spark'), 'AI hisobot']),
           isFinite(n) ? h('span', { class: 'ai__ball' }, [h('b', { text: String(n) }), ' / 100']) : null
         ]),
-        a.report_xulosa ? h('p', { class: 'ai__tx', text: String(a.report_xulosa) }) : null,
+        a.report_xulosa ? aiLines(a.report_xulosa) : null,
         h('div', { class: 'ai__foot' }, [
           h('span', { text: aiDate(a.report_at) }),
           h('a', { class: 'btn btn--line btn--sm', href: url, target: '_blank', rel: 'noopener noreferrer' }, ['Hisobotni oçiş', icon('arrow')])
@@ -1713,6 +1721,7 @@
       ]));
     }
     if (aiWaiting(a)) box.appendChild(h('p', { class: 'ai__wait', text: (url ? 'Yangi analiz söralgan: ' : 'Analiz söralgan: ') + aiDate(a.requested_at) }));
+    if (!url && !aiWaiting(a)) box.appendChild(h('div', { class: 'empty' }, [h('h3', { text: 'Hali analiz yöq' }), h('p', { text: "Yuqoridagi «Ma'lumotlar asosida analiz» tugmasini bosing. Xulosa şu yerda çiqadi." })]));
     if (hadFocus) { var f = box.querySelector('a'); if (f) f.focus({ preventScroll: true }); }
   }
   /* oynaga qaytilganda tayyor hisobotni tekshirish: faqat shu blok yangilanadi, yozilayotgan maydonlarga tegilmaydi */
@@ -1726,6 +1735,7 @@
       var cur = S.drawer; if (!cur || cur.id !== id) return;
       cur.lead.analysis = r.lead.analysis;
       var box = cur.el.querySelector('#dw-ai'); if (box) paintAi(box, cur.lead.analysis);
+      paintCount();
     }, function () {});
   }
   window.addEventListener('focus', refreshAnalysis);
@@ -1878,7 +1888,7 @@
         copied ? "Söröv nusxalandi: Claude'da qöying (⌘V yoki Ctrl+V) va yuboring" : "Sörövni nusxalab bölmadi. «Sörövni nusxalaş» tugmasini bosing, söng Claude'da qöying.";
       next.appendChild(h('b', { text: msg }));
       if (prep.state === 'fayl') next.appendChild(h('span', { text: 'Yuborişdan oldin rezyume faylini ham chatga biriktiring.' }));
-      next.appendChild(h('small', { text: 'Claude oçilmagan bölsa, «Brauzerda oçiş»ni bosing. Tayyor hisobot şu kartada körinadi.' }));
+      next.appendChild(h('small', { text: 'Claude oçilmagan bölsa, «Brauzerda oçiş»ni bosing. Tayyor xulosa kartadagi «AI analiz» bölimida körinadi.' }));
       var again = h('button', { class: 'btn btn--line', type: 'button' }, [icon('copy'), 'Sörövni nusxalaş']);
       again.addEventListener('click', function () {
         copyPrompt(prompt).then(function (ok) { toast(ok ? 'Nusxalandi' : 'Nusxalab bölmadi', !ok); });

@@ -714,7 +714,10 @@ select.fsel.is-on{background-color:var(--mist)}
 .ai__h{display:flex;align-items:center;gap:6px;margin:0;font-size:.95rem;color:var(--indigo)}
 .ai__ball{font-size:.85rem;color:var(--faint);white-space:nowrap}
 .ai__ball b{font-size:1.5rem;color:var(--navy);font-variant-numeric:tabular-nums}
-.ai__tx{margin:8px 0 0;white-space:pre-line;overflow-wrap:anywhere}
+.ai__tx{margin-top:4px;overflow-wrap:anywhere}
+.ai__tx p{margin:0;padding:10px 0;border-top:1px solid #D9DAEF}
+.ai__tx p:first-child{border-top:0}
+.ai__tx b{display:block;font-size:.82rem;color:var(--indigo)}
 .ai__foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;font-size:.85rem;color:var(--faint)}
 .drawer--lead .ai__foot a.btn{color:var(--navy);min-height:40px}
 .ai__wait{margin:12px 0 0;font-size:.86rem;color:var(--faint)}
