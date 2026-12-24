@@ -341,9 +341,9 @@ async function handleLogin(request, env) {
 }
 
 /* ---------- leadlar ---------- */
-const LIST_COLS = "id, created_at, vacancy, vacancy_title, fullname, phone, telegram, types, ball, xulosa, status, position, rating, client, archived, (cv_key IS NOT NULL AND cv_key != '') AS has_cv, COALESCE(json_array_length(json_extract(scores, '$.belgilar')), 0) AS belgilar, json_extract(screening, '$.score') AS scr_score, json_extract(screening, '$.verdict') AS scr_verdict";
+const LIST_COLS = "id, created_at, vacancy, vacancy_title, fullname, phone, telegram, types, ball, xulosa, status, position, rating, client, archived, yn, (cv_key IS NOT NULL AND cv_key != '') AS has_cv, COALESCE(json_array_length(json_extract(scores, '$.belgilar')), 0) AS belgilar, json_extract(screening, '$.score') AS scr_score, json_extract(screening, '$.verdict') AS scr_verdict";
 const escLike = (s) => s.replace(/[\\%_]/g, (c) => '\\' + c);
-const fixRow = (r) => Object.assign(r, { has_cv: !!r.has_cv });
+const fixRow = (r) => Object.assign(r, { has_cv: !!r.has_cv, yn: safeParse(r.yn, {}) });
 
 async function listLeads(request, env, url) {
   const where = [], args = [];
