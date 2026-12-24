@@ -416,7 +416,7 @@ async function putProject(request, env) {
   return reply(request, { ok: true, projects: all });
 }
 /* Tez analiz: Claude vazifasini darhol ishga tushirish (routines /fire). Tokenlar KV'da turadi va hech qachon qaytarilmaydi.
-   KV 'fire:cfg' = { def: "<kalit>", items: { "<kalit>": { name, url, token } } } */
+   KV 'fire:cfg' = { def: "<kalit>", items: { "<kalit>": { name, url, token } } }. Ulanish bitta: yangisi eskisining o'rniga yoziladi. */
 const FIRE_KEY = 'fire:cfg';
 const FIRE_URL_RE = /^https:\/\/api\.anthropic\.com\/v1\/claude_code\/routines\/trig_[A-Za-z0-9]{10,60}\/fire$/;
 const FIRE_TOKEN_RE = /^sk-ant-[A-Za-z0-9_-]{20,400}$/;
@@ -432,21 +432,18 @@ async function getFire(request, env) { return reply(request, Object.assign({ ok:
 async function putFire(request, env) {
   let b = {};
   try { b = await request.json(); } catch (e) { return fail(request, 400, "Noto'g'ri so'rov"); }
-  const name = clip(b && b.company, 200), url = clip(b && b.url, 300), token = clip(b && b.token, 500);
-  if (!name) return fail(request, 400, 'Kompaniya nomi kerak');
-  const c = await readFire(env), k = companyKey(name);
-  if (!url && !token) delete c.items[k];
-  else {
+  const url = clip(b && b.url, 300), token = clip(b && b.token, 500);
+  const c = { def: null, items: {} };
+  if (url || token) {
     if (!FIRE_URL_RE.test(url)) return fail(request, 400, "Fire URL noto'g'ri");
     if (!FIRE_TOKEN_RE.test(token)) return fail(request, 400, "Token noto'g'ri");
-    c.items[k] = { name, url, token };
+    c.def = 'nomzod'; c.items.nomzod = { name: 'Nomzod', url, token };
   }
-  if (!c.items[c.def]) c.def = Object.keys(c.items)[0] || null;
   await env.CV.put(FIRE_KEY, JSON.stringify(c));
   return reply(request, Object.assign({ ok: true }, fireInfo(c)));
 }
-async function fireRun(env, id, company) {
-  const c = await readFire(env), it = c.items[companyKey(company || '')] || c.items[c.def];
+async function fireRun(env, id) {
+  const c = await readFire(env), it = c.items[c.def];
   if (!it) return { connected: false };
   try {
     const res = await fetch(it.url, {
@@ -487,7 +484,7 @@ async function requestAnalysis(request, env, id) {
   const p = projects && projects[companyKey(company)];
   let run = {};
   if (b.fire) {
-    run = await fireRun(env, id, company);
+    run = await fireRun(env, id);
     if (run.run_url) await env.DB.prepare('UPDATE lead_analysis SET run_url = ? WHERE lead_id = ?').bind(run.run_url, id).run();
   }
   return reply(request, Object.assign({ ok: true, project_url: p ? p.url : null }, run));

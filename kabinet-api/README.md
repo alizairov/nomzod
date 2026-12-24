@@ -63,7 +63,7 @@ Keyin `site/assets/config.js` da `apiBase: "http://localhost:8799"` qo'ying (com
 | GET | `/api/leads/:id/cv` | rezyume fayli |
 | POST | `/api/leads/:id/analysis` | `{cv_text, cv_state: matn\|fayl\|yoq, company}` → `{project_url}`; AI analiz so'rovi |
 | GET / PUT | `/api/claude-projects` | kompaniya → Claude loyihasi havolasi; PUT `{company, url}`, bo'sh `url` o'chiradi |
-| GET / PUT | `/api/claude-fire` | tez analiz ulanishi: PUT `{company, url, token}`; token KV'da saqlanadi va qaytarilmaydi |
+| GET / PUT | `/api/claude-fire` | tez analiz ulanishi: PUT `{url, token}` (bitta ulanish, yangisi eskisini almashtiradi); token KV'da saqlanadi va qaytarilmaydi |
 | GET | `/api/stats` | statistika |
 | GET | `/api/export.csv` | CSV (UTF-8 BOM) |
 

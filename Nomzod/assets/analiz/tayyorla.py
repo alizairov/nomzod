@@ -35,6 +35,8 @@ def tekshir(h):
         a = h.get(k) or []
         if not a or any(not r.get("nom") or not r.get("izoh") for r in a):
             x.append(k + ": [{nom, izoh}] kerak")
+    if not 5 <= len(h.get("savollar") or []) <= 8:
+        x.append("savollar: 5-8 ta bo'lsin")
     for r in h.get("savollar") or []:
         if not r.get("savol") or not r.get("izoh"):
             x.append("savollar: {savol, izoh} kerak")

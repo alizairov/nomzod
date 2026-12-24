@@ -36,7 +36,7 @@
     L.push('- Rezyume bilan anketani band-band solishtir: ziddiyat, oshirib yozish, bo\'sh davrlar, muddatlar arifmetikasi (oylarni kod bilan hisobla), natija raqamlari bor-yo\'qligi, ko\'nikma darajalari, maosh, joylashuv, lavozim yo\'nalishi.');
     L.push('- 6–10 mezon, vaznlar yig\'indisi 100, baho 0–5 (0,5 qadam). past/yuqori: suhbatda shubha tasdiqlansa yoki yopilsa baho qancha bo\'ladi. Dalilsiz yuqori baho qo\'yma, noaniq joyni noaniq de.');
     L.push('- Yosh, jins, millat, din, oilaviy holat, sog\'liq va rasm bahoga ta\'sir qilmasin va hisobotga yozilmasin. Telefon, email, manzil va tug\'ilgan sana ham yozilmasin.');
-    L.push('- Savollar 5–8 ta, shu nomzodning zaif joyiga qaratilgan, har birida kutiladigan javob. Tavsiya aniq bo\'lsin: chaqirish, topshiriq, zaxira yoki rad.');
+    L.push('- Savollar 5–8 ta, shu nomzodning zaif joyiga qaratilgan, har birida kutiladigan javob. Ular kabinetda "Saralash suhbati" bo\'limida chiqadi va suhbatda aynan shular so\'raladi: og\'zaki so\'rashga qulay, bitta savolda bitta mavzu. Tavsiya aniq bo\'lsin: chaqirish, topshiriq, zaxira yoki rad.');
     L.push('- Til: oddiy, qisqa o\'zbekcha, lotin yozuvida.');
     L.push('');
     L.push('4. HISOBOT (dizayn kabinetda tayyor, artifact yaratma)');

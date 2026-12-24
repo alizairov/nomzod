@@ -108,11 +108,7 @@
     }
     if (g.childNodes.length) R.appendChild(g);
 
-    if (arr(h.savollar).length) {
-      s = sec('Suhbatda beriladigan savollar');
-      arr(h.savollar).forEach(function (r, i) { add(s, add(mk('div', 'air__q'), mk('b', '', (i + 1) + '. ' + r.savol), mk('p', '', r.izoh))); });
-      R.appendChild(s);
-    }
+    // h.savollar bu yerda chizilmaydi: ular "Saralash suhbati" bo'limida (kabinet.js scrBlocks)
     if (arr(h.tavsiya).length) R.appendChild(add(sec('Tavsiya'), list('ol', arr(h.tavsiya))));
     return R;
   }
