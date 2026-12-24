@@ -12,18 +12,18 @@
 
   /* ---------- ustunlar (pipeline) ---------- */
   var COLS = [
-    { id: 'amaliyot', t: 'Amaliyot', c: '#1F7A4D' },
     { id: 'yangi', t: 'Yangi', c: '#3A3D6E' },
-    { id: 'saralash', t: 'Saralanmoqda', c: '#5560B0' },
-    { id: 'telefon', t: 'Telefon suhbati', c: '#7A2E5C' },
-    { id: 'suhbat', t: '1-suhbat', c: '#A33A63' },
-    { id: 'taqdim', t: 'Mijozga taqdim etildi', c: '#D13445' },
-    { id: 'mijoz', t: 'Mijoz bilan suhbat', c: '#E0485A' },
-    { id: 'taklif', t: 'Taklif berildi', c: '#E8705F' },
+    { id: 'saralash', t: 'Saralaş', c: '#5560B0' },
+    { id: 'suhbat', t: 'Suhbat', c: '#A33A63' },
+    { id: 'mijoz', t: 'Mijozda', c: '#D13445' },
     { id: 'joylashdi', t: 'Işga joylaşdi', c: '#1C8A5E' },
     { id: 'zaxira', t: 'Zaxira', c: '#9A9BB0', side: true },
     { id: 'rad', t: 'Rad etildi', c: '#9A9BB0', side: true }
   ];
+  // eski bosqichlar bazada qoladi, kabinetda yangi bosqichga birlashtirib ko'rsatiladi (nomi faqat tarixda)
+  var OLD_ST = { amaliyot: ['yangi', 'Amaliyot'], telefon: ['saralash', 'Telefon suhbati'], taqdim: ['mijoz', 'Mijozga taqdim etildi'], taklif: ['mijoz', 'Taklif berildi'] };
+  function normLead(l) { if (l && OLD_ST[l.status]) l.status = OLD_ST[l.status][0]; return l; }
+  function stName(id) { return OLD_ST[id] ? OLD_ST[id][1] : (COLMAP[id] || {}).t || id || '—'; }
   var COLMAP = {}; COLS.forEach(function (c) { COLMAP[c.id] = c; });
   // vakansiyalar yagona ro'yxati: tablar, chiplar va "qo'shish" oynasi shundan olinadi
   var VACS = [
@@ -379,7 +379,7 @@
     return Promise.all(reqs).then(function (rs) {
       var all = [];
       rs.forEach(function (r) { all = all.concat(r.leads || []); });
-      S.leads = all; S.loaded = true; S.last = Date.now();
+      S.leads = all.map(normLead); S.loaded = true; S.last = Date.now();
       if (el.banner) el.banner.hidden = true;
       if (!S.dragging) renderBoard();
       if (S.drawer) syncDrawerFromList();
@@ -570,12 +570,10 @@
     if (!S.mob || !COLMAP[S.mob]) S.mob = 'yangi';
     COLS.forEach(function (c) {
       var items = colItems(vis, c.id);
-      // bo'sh ustun (desktop) ingichka bo'lib turadi, lekin tashlash nishoni bo'lib qoladi
-      var empty = S.loaded && !mq.matches && c.id !== 'yangi' && !items.length;
-      var collapsed = empty || (!!c.side && !!ui.collapsed[c.id]);
+      var collapsed = !!c.side && !!ui.collapsed[c.id];
       var cnt = h('span', { class: 'col__n', text: String(items.length), 'aria-label': items.length + ' ta' });
       var head = h('div', { class: 'col__h' }, [h('span', { class: 'col__t', text: c.t }), cnt]);
-      if (c.side && !empty) {
+      if (c.side) {
         var tg = h('button', { class: 'col__tg', type: 'button', 'aria-expanded': String(!collapsed), 'aria-label': c.t + (collapsed ? ': oçiş' : ': yiğiş') }, [icon('chev')]);
         tg.firstChild.style.transform = collapsed ? 'none' : 'rotate(-90deg)';
         tg.addEventListener('click', function (e) { e.stopPropagation(); ui.collapsed[c.id] = !ui.collapsed[c.id]; saveUi(); renderBoard(); });
@@ -585,9 +583,9 @@
       if (!S.loaded) { for (var i = 0; i < (c.id === 'yangi' ? 3 : c.side ? 0 : 1); i++) body.appendChild(h('div', { class: 'skel' })); }
       else if (!items.length) body.appendChild(h('div', { class: 'col__empty', text: S.q || S.vac || S.xul ? 'Topilmadi' : 'Bu bosqiçda nomzod yöq' }));
       items.forEach(function (l) { body.appendChild(cardEl(l)); });
-      var col = h('section', { class: 'col' + (c.side ? ' col--side' : '') + (collapsed ? ' col--collapsed' : '') + (empty ? ' col--empty' : '') + (c.id === S.mob ? ' is-active' : ''), 'data-col': c.id, 'aria-label': c.t }, [head, body]);
+      var col = h('section', { class: 'col' + (c.side ? ' col--side' : '') + (collapsed ? ' col--collapsed' : '') + (c.id === S.mob ? ' is-active' : ''), 'data-col': c.id, 'aria-label': c.t }, [head, body]);
       col.style.setProperty('--acc', c.c);
-      if (collapsed && !empty) col.addEventListener('click', function () { ui.collapsed[c.id] = false; saveUi(); renderBoard(); });
+      if (collapsed) col.addEventListener('click', function () { ui.collapsed[c.id] = false; saveUi(); renderBoard(); });
       el.board.appendChild(col);
       if (bodies[c.id]) body.scrollTop = bodies[c.id];
     });
@@ -837,7 +835,7 @@
       testsReady.then(function () {
         if (!S.drawer || S.drawer.id !== id) return;
         var cur = S.drawer.lead, keep = { status: cur.status, rating: cur.rating, client: cur.client, archived: cur.archived };
-        S.drawer.lead = Object.assign({}, r.lead, keepOpen ? keep : {}); S.drawer.full = true;
+        S.drawer.lead = normLead(Object.assign({}, r.lead, keepOpen ? keep : {})); S.drawer.full = true;
         paintHead(); paintCount(); paintBody();
       });
     }, function (e) {
@@ -884,7 +882,6 @@
     });
   }
   function nextStage(status) {
-    if (status === 'amaliyot') return 'telefon';
     if (status === 'joylashdi' || status === 'zaxira' || status === 'rad') return '';
     var i = COLS.map(function (c) { return c.id; }).indexOf(status);
     return i >= 0 ? COLS[i + 1].id : '';
@@ -959,7 +956,7 @@
     } else contacts.appendChild(h('span', { class: 'lh__none', text: 'Rezyume yöq' }));
     head.appendChild(contacts);
 
-    var col = COLMAP[l.status] || COLS[1];
+    var col = COLMAP[l.status] || COLS[0];
     var sel = h('select', { class: 'sel', id: 'dw-status', 'data-f': 'status', 'aria-label': 'Bosqiç' }, COLS.map(function (c) { return h('option', { value: c.id, text: c.t }); }));
     sel.value = l.status;
     sel.addEventListener('change', function () { moveStage(sel.value); });
@@ -1169,7 +1166,7 @@
   }
   function evText(e) {
     var t = String(e.text || '');
-    if (e.type === 'status') return 'Holat: ' + ((COLMAP[e.from_status] || {}).t || e.from_status || '—') + ' → ' + ((COLMAP[e.to_status] || {}).t || e.to_status || '—');
+    if (e.type === 'status') return 'Holat: ' + stName(e.from_status) + ' → ' + stName(e.to_status);
     if (e.type === 'create') return t.indexOf("Qo'lda qo'shildi: ") === 0 ? 'Qölda qöşildi: ' + t.slice(18) : 'Anketa yuborildi';
     if (e.type === 'screening') return toNew(t);
     if (e.type === 'edit') return t.replace(/^(Ism|Telefon|Telegram) o'zgartirildi: /, '$1 özgartirildi: ');

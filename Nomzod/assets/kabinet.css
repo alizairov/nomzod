@@ -163,10 +163,6 @@ textarea.inp{resize:vertical;min-height:84px}
 .col--collapsed .col__n{margin:0}
 .col--collapsed .col__body{display:none}
 .col--collapsed .col__tg{transform:rotate(180deg)}
-.col--empty{cursor:default;background:#F1F1F7;border-top-width:3px}
-.col--empty .col__t{color:var(--faint);font-weight:500}
-.col--empty .col__n{display:none}
-.col--empty.is-over{background:var(--bad-bg)}
 .none{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
 .none h2{margin:0 0 4px;font-size:1.2rem;letter-spacing:-.02em}
 .none p{margin:0 0 16px;color:var(--faint)}
@@ -688,3 +684,6 @@ ol.ans{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 /* Safari select'ni o'zining kulrang uslubida chizmasin: hamma brauzerda bir xil ko'rinish */
 select.sel,select.fsel,select.inp{-webkit-appearance:none;appearance:none;background-color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a4c66' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:16px;padding-right:32px}
 select.fsel.is-on{background-color:var(--mist)}
+
+/* 5 ta asosiy bosqich ekranga sig'adi */
+@media (min-width:700px){.col:not(.col--collapsed){flex:1 0 232px;width:auto;max-width:420px}}
