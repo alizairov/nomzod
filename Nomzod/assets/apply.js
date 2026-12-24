@@ -330,13 +330,16 @@
   paintCount();
   ta.addEventListener('input', function () { state.savol = ta.value; paintCount(); save(); });
   var consent = $('a-consent');
-  consent.checked = !!state.consent;
-  consent.addEventListener('change', function () { state.consent = consent.checked; save(); });
+  if (consent) { // rozilik katagi bor sahifalarda
+    consent.checked = !!state.consent;
+    consent.addEventListener('change', function () { state.consent = consent.checked; save(); });
+  }
   function validateSavol() {
     var v = ta.value.trim(), first = null;
     var short = sentences(v) < MIN_SENT || v.length < MIN_CHARS;
     setErr('savol', short ? 'Javobingizni biroz kengroq yozing (kamida ' + MIN_SENT + ' jumla).' : '');
     if (short) first = 'savol';
+    if (!consent) return first;
     setErr('consent', consent.checked ? '' : 'Davom etish uchun rozilik bering');
     if (!consent.checked && !first) first = 'consent';
     return first;
