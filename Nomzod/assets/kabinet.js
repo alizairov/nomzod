@@ -1785,14 +1785,15 @@
     company.value = companyOf(lead);
     var companyTyped = false;
     var list = h('datalist', { id: 'an-list' });
-    var url = h('input', { class: 'inp', id: 'an-u', type: 'url', maxlength: '300', placeholder: 'https://claude.ai/project/…', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', 'aria-describedby': 'an-uh an-ue' });
-    var urlErr = h('p', { class: 'an__err', id: 'an-ue', role: 'alert', hidden: true, text: 'Havola https://claude.ai/project/… körinişida bölişi kerak' });
+    var url = h('input', { class: 'inp', id: 'an-u', type: 'text', maxlength: '300', placeholder: 'loyiha kodi yoki töliq havola', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', 'aria-describedby': 'an-uh an-ue' });
+    var urlErr = h('p', { class: 'an__err', id: 'an-ue', role: 'alert', hidden: true, text: "Loyiha kodi notöğri. Brauzerda loyihani oçib, manzilni töliq nusxalab qöying." });
     var fields = h('div', {}, [
       h('label', { class: 'field', for: 'an-c' }, [h('span', { text: 'Kompaniya nomi (ixtiyoriy)' }), company]), list,
       h('details', { class: 'an__alt' }, [
         h('summary', { text: 'Claude loyihasi' }),
-        h('label', { class: 'an__lbl', for: 'an-u', text: 'Claude loyihasi havolasi (ixtiyoriy)' }), url,
-        h('small', { class: 'an__hint', id: 'an-uh', text: 'Loyiha hujjatlari va xotirasi ham hisobga olinadi' }), urlErr
+        h('label', { class: 'an__lbl', for: 'an-u', text: 'Claude loyihasi havolasi (ixtiyoriy)' }),
+        h('div', { class: 'an__url' }, [h('span', { text: 'claude.ai/project/', 'aria-hidden': 'true' }), url]),
+        h('small', { class: 'an__hint', id: 'an-uh', text: 'Brauzerda claude.ai saytini oçing, kerakli loyihaga kiring va manzil qatoridagi havolani şu yerga qöying. Bir marta kiritiladi, keyin kompaniya nomi böyiça özi çiqadi.' }), urlErr
       ])
     ]);
     var stTx = h('span'), stExtra = h('div', { class: 'an__extra' });
@@ -1823,7 +1824,10 @@
 
     /* --- loyiha havolasi --- */
     var key = function () { return company.value.trim().toLowerCase(); };
-    var normUrl = function () { return url.value.trim().split(/[?#]/)[0].replace(/\/+$/, ''); };
+    var UUID = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i;
+    // maydonda faqat loyiha kodi turadi; to'liq havola qo'yilsa, kodi ajratib olinadi
+    var normUrl = function () { var m = UUID.exec(url.value); return m ? 'https://claude.ai/project/' + m[0].toLowerCase() : url.value.trim(); };
+    var showUrl = function (v) { url.value = String(v || '').split('/').pop(); };
     function urlOk() {
       var ok = !url.value.trim() || PROJECT_RE.test(normUrl());
       urlErr.hidden = ok;
@@ -1833,7 +1837,7 @@
     function autofill() {
       if (urlDirty) return;
       var k = key();
-      if (own(projects, k)) { url.value = projects[k].url; autofilled = true; urlCleared = false; urlOk(); }
+      if (own(projects, k)) { showUrl(projects[k].url); autofilled = true; urlCleared = false; urlOk(); }
       else if (autofilled) { url.value = ''; autofilled = false; urlOk(); }
     }
     function fillList() {
@@ -1855,7 +1859,7 @@
     // karta hali to'liq yuklanmagan bo'lsa, oldingi analiz kompaniyasi keyinroq keladi
     if (!d.full) call('GET', '/api/leads/' + id).then(function (r) { if (!closed && !companyTyped) { company.value = companyOf(r.lead); autofill(); } }, function () {});
     company.addEventListener('change', saveProject);
-    url.addEventListener('input', function () { urlDirty = true; autofilled = false; urlCleared = !url.value.trim(); if (!urlErr.hidden) urlOk(); });
+    url.addEventListener('input', function () { var m = UUID.exec(url.value); if (m && url.value !== m[0]) url.value = m[0]; urlDirty = true; autofilled = false; urlCleared = !url.value.trim(); if (!urlErr.hidden) urlOk(); });
     url.addEventListener('change', function () { if (urlOk()) saveProject(); });
     call('GET', '/api/claude-projects').then(function (j) { projects = j.projects || {}; fillList(); autofill(); }, function () {});
 

@@ -722,6 +722,11 @@ select.fsel.is-on{background-color:var(--mist)}
 .drawer--lead .ai__foot a.btn{color:var(--navy);min-height:40px}
 .ai__wait{margin:12px 0 0;font-size:.86rem;color:var(--faint)}
 .an__lbl{display:block;font-size:.82rem;font-weight:500;color:var(--muted);margin-bottom:6px}
+.an__url{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:10px;background:var(--gray);overflow:hidden}
+.an__url span{flex:none;padding:0 2px 0 12px;font-size:.88rem;color:var(--muted)}
+.an__url .inp{flex:1;min-width:0;border:0;border-radius:0;box-shadow:none;padding-left:4px;background:transparent;text-overflow:ellipsis}
+.an__url:focus-within{border-color:var(--indigo);background:#fff;box-shadow:0 0 0 3px rgba(58,61,110,.16)}
+.an__url .inp:focus,.an__url .inp:focus-visible{outline:0;box-shadow:none}
 .an__hint{display:block;margin-top:5px;font-size:.8rem;color:var(--faint)}
 .modal__box .an__err{margin:5px 0 0;font-size:.85rem;color:var(--bad)}
 .an__st{margin:0 0 14px;padding:10px 12px;border-radius:10px;font-size:.92rem;background:var(--mist);color:var(--navy);overflow-wrap:anywhere}
