@@ -7,7 +7,8 @@ window.VACANCY_TEST = {
 
   /* 1-qadam: talablar bo'yicha Ha/Yo'q savollar. */
   yn: [
-    { id: "y1", text: "Finansist yoki moliya menejeri sifatida kamida 3 yil ishlaganmisiz?" },
+    { id: "y1", text: "Finansist yoki moliya menejeri sifatida necha yil ishlagansiz?",
+      opts: [["1", "1 yil"], ["2", "2 yil"], ["3", "3 yil"], ["3+", "3+ yil"]], ok: ["3", "3+"] },
     { id: "y3", text: "1C'da mustaqil ishlay olasizmi?" },
     { id: "y5", text: "P&L, balans va pul oqimi hisobotlarini o'zingiz tuzganmisiz?" },
     { id: "y10", text: "Toshkentda, ofisda, to'liq stavkada ishlay olasizmi?" }

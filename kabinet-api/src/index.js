@@ -46,13 +46,13 @@ const VAKANSIYALAR = {
   finansist: {
     title: 'Finansist',
     hasTypes: false,
-    yn: [['y1'], ['y3'], ['y5'], ['y10']],
+    yn: [['y1', null, ['1', '2', '3', '3+']], ['y3'], ['y5'], ['y10']], // y1 — necha yil tajriba
     // tajriba: y1, y3, y5 (y10 — ish sharoiti)
-    tajriba(yn) { let n = 0; ['y1', 'y3', 'y5'].forEach((k) => { if (yn[k] === 'ha') n++; }); return { n, m: 3 }; },
+    tajriba(yn) { let n = yn.y1 === '3' || yn.y1 === '3+' ? 1 : 0; ['y3', 'y5'].forEach((k) => { if (yn[k] === 'ha') n++; }); return { n, m: 3 }; },
     tajribaText(t) { return t.n + ' / ' + t.m; },
     flags(yn) {
       const b = [], z = [];
-      if (yn.y1 === 'yoq') b.push("Finansist sifatida 3 yil tajribasi yo'q");
+      if (yn.y1 === '1' || yn.y1 === '2') b.push('Finansist tajribasi ' + yn.y1 + ' yil (talab: 3 yil)');
       if (yn.y3 === 'yoq') b.push("1C'da mustaqil ishlay olmaydi");
       if (yn.y5 === 'yoq') b.push("P&L, balans va pul oqimini mustaqil tuzmagan");
       if (yn.y10 === 'yoq') b.push("Toshkentda, ofisda, to'liq stavkada ishlay olmaydi");
@@ -283,7 +283,7 @@ async function handleApply(request, env, ctx) {
   answers.yn = {};
   cfg.yn.forEach((q) => {
     const v = f(q[0]);
-    answers.yn[q[0]] = (ynApplicable(q, answers.types) && (v === 'ha' || v === 'yoq')) ? v : '';
+    answers.yn[q[0]] = (ynApplicable(q, answers.types) && (q[2] ? q[2].indexOf(v) >= 0 : (v === 'ha' || v === 'yoq'))) ? v : '';
   });
 
   let cv = fd.get('cv'), cvBuf = null, cvName = '', cvMime = '';

@@ -72,11 +72,12 @@
       i.setAttribute('aria-invalid', msg ? 'true' : 'false');
     });
   }
+  function isGroup(f) { return f.tagName === 'FIELDSET' || f.getAttribute('role') === 'radiogroup'; }
   function wireErrIds() {
     Array.prototype.forEach.call(form.querySelectorAll('.err[data-for]'), function (el) {
       var f = el.closest('.field'); if (!f) return;
       if (!el.id) el.id = 'err-' + el.getAttribute('data-for');
-      var t = f.tagName === 'FIELDSET' ? f : f.querySelector('input:not([type=radio]):not([type=checkbox]),textarea,input[type=checkbox]');
+      var t = isGroup(f) ? f : f.querySelector('input:not([type=radio]):not([type=checkbox]),textarea,input[type=checkbox]');
       if (t) t.setAttribute('aria-describedby', ((t.getAttribute('aria-describedby') || '') + ' ' + el.id).trim());
     });
   }
@@ -131,10 +132,14 @@
       YNQ.forEach(function (q) {
         var attrs = { class: 'field yn pills', 'data-req': '', 'data-yn': q.id };
         if (q.for) attrs['data-for-type'] = q.for;
-        box.appendChild(h('fieldset', attrs, [
-          h('legend', { text: q.text }),
-          h('label', {}, [h('input', { type: 'radio', name: q.id, value: 'ha' }), h('span', { text: 'Ha' })]),
-          h('label', {}, [h('input', { type: 'radio', name: q.id, value: 'yoq' }), h('span', { text: "Yo'q" })]),
+        // fieldset/legend emas: Safari'da legend grid ichida buziladi
+        attrs.role = 'radiogroup'; attrs['aria-labelledby'] = 'ynq-' + q.id;
+        // q.opts bo'lsa — o'z variantlari ([qiymat, matn]), bo'lmasa Ha/Yo'q
+        box.appendChild(h('div', attrs, [
+          h('p', { class: 'yn__q', id: 'ynq-' + q.id, text: q.text }),
+          h('div', { class: 'yn__o' + (q.opts ? ' yn__o--many' : '') }, (q.opts || [['ha', 'Ha'], ['yoq', "Yo'q"]]).map(function (o) {
+            return h('label', {}, [h('input', { type: 'radio', name: q.id, value: o[0] }), h('span', { text: o[1] })]);
+          })),
           h('small', { class: 'err', 'data-for': q.id })
         ]));
       });
@@ -224,7 +229,7 @@
     if (!ynHost) return;
     YNQ.forEach(function (q) {
       if (!q.for) return;
-      var fs = ynHost.querySelector('fieldset[data-yn="' + q.id + '"]');
+      var fs = ynHost.querySelector('[data-yn="' + q.id + '"]');
       if (fs) fs.hidden = !ynActive(q);
     });
   }
@@ -245,7 +250,7 @@
       var msg = '';
       if (req && empty) msg = name === 'cv' ? (state.profile.cv_name ? 'Sahifa qayta ochilgani uchun rezyumeni qayta yuklang' : 'Rezyumeingizni yuklang')
         : name === 'types' ? 'Kamida bittasini tanlang'
-        : (f.tagName === 'FIELDSET') ? 'Variantlardan birini tanlang' : "Maydonni to'ldiring";
+        : isGroup(f) ? 'Variantlardan birini tanlang' : "Maydonni to'ldiring";
       if (!msg && !empty) {
         v = String(v).trim();
         if (name === 'fullname' && v.length < 3) msg = 'Ism va familiyangizni kiriting';

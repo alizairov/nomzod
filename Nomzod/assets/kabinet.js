@@ -146,11 +146,23 @@
   function loadTest(id) {
     return new Promise(function (res) {
       var s = doc.createElement('script');
-      s.src = '../assets/tests/' + id + '.js?v=6';
+      s.src = '../assets/tests/' + id + '.js?v=7';
       s.onload = function () { try { TESTS[id] = window.VACANCY_TEST; } catch (e) {} res(); };
       s.onerror = function () { res(); };
       doc.head.appendChild(s);
     });
+  }
+  // variantli savol (q.opts): q.ok dagi qiymatlar talabga mos ("ha"), qolgani — mos emas
+  function ynHolat(q, v) {
+    if (v === 'ha' || v === 'yoq') return v;
+    if (!v || !q.opts) return '';
+    return (q.ok || []).indexOf(v) >= 0 ? 'ha' : 'yoq';
+  }
+  function ynMatn(q, v) {
+    if (v === 'ha') return 'Ha';
+    if (v === 'yoq') return 'Yöq';
+    var o = (q.opts || []).filter(function (x) { return x[0] === v; })[0];
+    return o ? toNew(o[1]) : '—';
   }
   var testsReady = loadTest('hr').then(function () { return loadTest('sotuv'); }).then(function () { return loadTest('amaliyot'); }).then(function () { return loadTest('finansist'); });
 
@@ -770,8 +782,8 @@
       var ul = h('ul', { class: 'yn' }), types = typesOf(l), any = false;
       T.yn.forEach(function (q) {
         if (q.for && types.indexOf(q.for) < 0) return;
-        var v = yn[q.id]; if (v === 'ha' || v === 'yoq') any = true;
-        ul.appendChild(h('li', { class: v === 'yoq' ? 'is-no' : '' }, [h('span', { class: v === 'ha' ? 'ha' : v === 'yoq' ? 'yoq' : 'na' }, [h('b', { text: v === 'ha' ? 'Ha' : v === 'yoq' ? 'Yöq' : '—' })]), h('span', { text: toNew(q.text) })]));
+        var raw = yn[q.id], v = ynHolat(q, raw), vt = ynMatn(q, raw); if (v) any = true;
+        ul.appendChild(h('li', { class: v === 'yoq' ? 'is-no' : '' }, [h('span', { class: v === 'ha' ? 'ha' : v === 'yoq' ? 'yoq' : 'na' }, [h('b', { text: vt })]), h('span', { text: toNew(q.text) })]));
       });
       if (any) secs.push(secEl('Ha / Yöq javoblar', [ul]));
     } else if (ynKeys.length) {
@@ -981,7 +993,7 @@
   function scrSummary(l) {
     var T = TESTS[l.vacancy] || {}, yn = l.yn || {}, types = typesOf(l), sc = l.scores, ha = 0, yoq = 0, noList = [];
     if (T.yn && T.yn.length) {
-      T.yn.forEach(function (q) { if (q.for && types.indexOf(q.for) < 0) return; if (yn[q.id] === 'ha') ha++; else if (yn[q.id] === 'yoq') { yoq++; noList.push(toNew(q.text)); } });
+      T.yn.forEach(function (q) { if (q.for && types.indexOf(q.for) < 0) return; var st = ynHolat(q, yn[q.id]); if (st === 'ha') ha++; else if (st === 'yoq') { yoq++; noList.push((q.opts ? ynMatn(q, yn[q.id]) : 'Yöq') + ' · ' + toNew(q.text)); } });
     } else Object.keys(yn).forEach(function (k) { if (yn[k] === 'ha') ha++; else if (yn[k] === 'yoq') yoq++; });
     var hasSif = sc && sc.sifatlar && Object.keys(sc.sifatlar).length;
     var hasBall = l.ball !== null && l.ball !== undefined;
@@ -994,7 +1006,7 @@
     if (l.xulosa) kids.push(h('div', { class: 'xul xul--' + (x || 'none'), style: 'padding:8px 12px;font-size:.9rem' }, [h('span', { text: toNew(l.xulosa) })]));
     if (ha || yoq) {
       var r1 = h('div', { class: 'scr__sumr' }, [h('b', { text: 'Ha / Yöq' }), h('span', { class: 'chip chip--ok', text: 'Ha: ' + ha }), h('span', { class: 'chip chip--bad', text: 'Yöq: ' + yoq })]);
-      noList.forEach(function (t) { r1.appendChild(h('span', { class: 'chip chip--warn', style: 'white-space:normal;line-height:1.25', text: 'Yöq · ' + t })); });
+      noList.forEach(function (t) { r1.appendChild(h('span', { class: 'chip chip--warn', style: 'white-space:normal;line-height:1.25', text: t })); });
       kids.push(r1);
     }
     if (hasSif) {

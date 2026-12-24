@@ -70,15 +70,15 @@ var VAKANSIYALAR = {
     sheet: 'Finansist',
     hasTypes: false,
     sifatlar: ['Aniqlik', 'Raqamni tekshirish', "Qat'iylik", 'Halollik', 'Tartib va muddat'],
-    yn: [['y1', '3 yil tajriba'], ['y3', '1C'], ['y5', 'P&L, balans, pul oqimi'], ['y10', "Toshkent, ofis, to'liq stavka"]],
+    yn: [['y1', 'Tajriba (yil)', null, ['1', '2', '3', '3+']], ['y3', '1C'], ['y5', 'P&L, balans, pul oqimi'], ['y10', "Toshkent, ofis, to'liq stavka"]],
     tajribaHeader: 'Tajriba (Ha / 3)',
     tajribaScale: null,
     // tajriba: y1, y3, y5 (y10 — ish sharoiti)
-    tajriba: function (yn) { var n = 0; ['y1', 'y3', 'y5'].forEach(function (k) { if (yn[k] === 'ha') n++; }); return { n: n, m: 3 }; },
+    tajriba: function (yn) { var n = yn.y1 === '3' || yn.y1 === '3+' ? 1 : 0; ['y3', 'y5'].forEach(function (k) { if (yn[k] === 'ha') n++; }); return { n: n, m: 3 }; },
     tajribaText: function (t) { return t.n + ' / ' + t.m; },
     flags: function (yn) {
       var b = [], z = [];
-      if (yn.y1 === 'yoq') b.push("Finansist sifatida 3 yil tajribasi yo'q");
+      if (yn.y1 === '1' || yn.y1 === '2') b.push('Finansist tajribasi ' + yn.y1 + ' yil (talab: 3 yil)');
       if (yn.y3 === 'yoq') b.push("1C'da mustaqil ishlay olmaydi");
       if (yn.y5 === 'yoq') b.push("P&L, balans va pul oqimini mustaqil tuzmagan");
       if (yn.y10 === 'yoq') b.push("Toshkentda, ofisda, to'liq stavkada ishlay olmaydi");
@@ -155,7 +155,7 @@ function doPost(e) {
     answers.yn = {};
     cfg.yn.forEach(function (q) {
       var v = String(p[q[0]] || '');
-      answers.yn[q[0]] = (ynApplicable_(q, answers.types) && (v === 'ha' || v === 'yoq')) ? v : '';
+      answers.yn[q[0]] = (ynApplicable_(q, answers.types) && (q[3] ? q[3].indexOf(v) >= 0 : (v === 'ha' || v === 'yoq'))) ? v : '';
     });
 
     // 1) xom ma'lumotni darhol saqlaymiz (ball hisoblashda xato bo'lsa ham yo'qolmasin)
@@ -194,7 +194,7 @@ function doPost(e) {
       "Mas'ul izoh": ''
     };
     vals[cfg.tajribaHeader] = cfg.tajribaText(taj);
-    cfg.yn.forEach(function (q) { var v = answers.yn[q[0]]; vals[q[1]] = v === 'ha' ? 'Ha' : v === 'yoq' ? "Yo'q" : ''; });
+    cfg.yn.forEach(function (q) { var v = answers.yn[q[0]]; vals[q[1]] = v === 'ha' ? 'Ha' : v === 'yoq' ? "Yo'q" : v ? v + ' yil' : ''; });
     if (sc) Object.keys(sc.sifatlar).forEach(function (nom) { vals[nom] = Math.round(sc.sifatlar[nom] * 10) / 10; });
     getSheet_(cfg.sheet, HEADERS).appendRow(HEADERS.map(function (hd) { return vals[hd] !== undefined ? vals[hd] : ''; }));
 
@@ -368,6 +368,7 @@ function notifyTelegram_(p, sc, cvUrl, answers) {
   lines.push('🗂 Tajriba: ' + tj.n + ' / ' + tj.m);
   cfg.yn.forEach(function (q) {
     if (!ynApplicable_(q, types)) return;
+    if (q[3]) { lines.push('• ' + q[1] + ': ' + (yn[q[0]] || '—')); return; }
     lines.push((yn[q[0]] === 'ha' ? '✔️ ' : yn[q[0]] === 'yoq' ? '✖️ ' : '— ') + q[1]);
   });
   lines.push('');
