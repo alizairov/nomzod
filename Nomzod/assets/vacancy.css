@@ -161,3 +161,27 @@
 .vac-note p{margin:0;color:#3b3d57}
 .vac-sub{margin:14px 0 6px;font-size:1rem;font-weight:500;color:var(--navy)}
 .vac-sub:first-child{margin-top:0}
+
+/* yig'iladigan bo'limlar: telefonda bosib ochiladi, kompyuterda doim ochiq */
+.vac-info .acc{display:block}
+.acc summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.acc summary::-webkit-details-marker{display:none}
+.acc summary h3{margin:0}
+.acc[open]>summary{margin-bottom:18px}
+.acc__ico{flex:none;color:var(--red);transition:transform .25s}
+.acc[open] .acc__ico{transform:rotate(180deg)}
+.acc .list,.acc .vsteps{margin-bottom:0}
+@media(min-width:960px){.acc summary{pointer-events:none}.acc__ico{display:none}}
+@media(max-width:959px){
+  .vac-info--acc{gap:10px}
+  .vac-info--acc .card{padding:20px}
+  .vac-info--acc .card h3{font-size:1.2rem}
+  .vac-info--acc .vac-note h3{margin-bottom:0}
+  .vac-info--acc .vac-note{gap:10px}
+  .vac-info--acc .acc{padding:0}
+  .acc summary{cursor:pointer;padding:18px 20px;min-height:60px;-webkit-tap-highlight-color:transparent}
+  .acc summary:focus-visible{outline-offset:-4px;border-radius:12px}
+  .acc[open]>summary{margin-bottom:0;padding-bottom:12px}
+  .acc>.list,.acc>.vsteps{padding:0 20px 20px}
+}
+@media(prefers-reduced-motion:reduce){.acc__ico{transition:none}}

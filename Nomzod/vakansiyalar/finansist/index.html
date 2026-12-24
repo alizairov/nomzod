@@ -25,7 +25,7 @@
 <link rel="preload" href="../../assets/fonts/AeonikPro-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../assets/fonts/AeonikPro-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/style.css?v=10">
-<link rel="stylesheet" href="../../assets/vacancy.css?v=6">
+<link rel="stylesheet" href="../../assets/vacancy.css?v=7">
 </head>
 <body>
 <a class="skip" href="#asosiy">Asosiy mazmunga o'tish</a>
@@ -73,13 +73,13 @@
 
 <section class="section" aria-label="Vakansiya tavsifi">
   <div class="container">
-    <div class="vac-info">
+    <div class="vac-info vac-info--acc">
       <article class="card vac-note reveal">
         <h3>Kompaniya haqida</h3>
         <p>Hamkor kompaniyamiz IT qurilmalari va videokuzatuv tizimlarini import qiladi va B2B mijozlarga yetkazib beradi. Bir yilda jamoa 3 baravar o'sdi, hozir 35 dan ortiq xodim ishlaydi. Kompaniya halol moliya tamoyillariga amal qiladi. Endi o'sishni aniq raqamlar va moliyaviy tartib bilan mustahkamlaydigan finansist kerak.</p>
       </article>
-      <article class="card reveal">
-        <h3>Vazifalar</h3>
+      <details class="card acc reveal" open>
+        <summary><h3>Vazifalar</h3><svg class="acc__ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
         <ul class="list">
           <li>1C'da boshqaruv hisobini yuritish va har oy 5-sanagacha oyni yopish</li>
           <li>P&amp;L, balans va pul oqimi (<span data-noconv>cash flow</span>) hisobotlari — har bir yuridik shaxs va yo'nalish bo'yicha</li>
@@ -90,9 +90,9 @@
           <li>Moliyaviy reglamentlarni yozish va ularga amal qilinishini nazorat qilish</li>
           <li>Jamoadan 1–2 xodimni moliya ishiga o'rgatish</li>
         </ul>
-      </article>
-      <article class="card reveal">
-        <h3>Talablar</h3>
+      </details>
+      <details class="card acc reveal" open>
+        <summary><h3>Talablar</h3><svg class="acc__ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
         <ul class="list">
           <li>Finansist yoki moliya menejeri sifatida kamida 3 yil tajriba</li>
           <li>1C'ni yaxshi bilish: hisobotdagi har bir raqam qaysi hujjatdan kelishini tushunish</li>
@@ -103,18 +103,18 @@
           <li>Aniqlik: raqamni tekshirmasdan qabul qilmaslik</li>
           <li>Qat'iylik: moliyaviy qoidalarni bo'limlar bilan kelishib, ularga amal qildira olish</li>
         </ul>
-      </article>
-      <article class="card reveal">
-        <h3>Afzallik beradi</h3>
+      </details>
+      <details class="card acc reveal" open>
+        <summary><h3>Afzallik beradi</h3><svg class="acc__ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
         <ul class="list">
           <li>Savdo, distribyutsiya yoki import sohasidagi tajriba</li>
           <li>Bir nechta yuridik shaxs hisobini birga yuritgan bo'lish</li>
           <li>Islomiy moliya tamoyillarini (muzoraba, foizsiz moliyalashtirish, AAOIFI) bilish</li>
           <li>Hisobotlarni avtomatlashtirish tajribasi (OData, <span data-noconv>Sheets</span>, AI vositalari)</li>
         </ul>
-      </article>
-      <article class="card reveal">
-        <h3>Nima taklif qilinadi</h3>
+      </details>
+      <details class="card acc reveal" open>
+        <summary><h3>Nima taklif qilinadi</h3><svg class="acc__ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
         <ul class="list">
           <li>Maosh 1 000–1 500 $. Tajribangiz kattaroq bo'lsa, maoshni kelishamiz</li>
           <li>Oy, chorak va yilni o'z vaqtida yopganlik uchun bonus</li>
@@ -123,9 +123,9 @@
           <li>Moliya rahbari lavozimigacha o'sish imkoniyati</li>
           <li>Ish jadvali suhbatda kelishiladi</li>
         </ul>
-      </article>
-      <article class="card reveal" style="grid-column:1/-1">
-        <h3>Ariza qanday ko'rib chiqiladi</h3>
+      </details>
+      <details class="card acc reveal" open style="grid-column:1/-1">
+        <summary><h3>Ariza qanday ko'rib chiqiladi</h3><svg class="acc__ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
         <ol class="vsteps">
           <li>Anketa va shaxsiyat testi (4–5 daqiqa)</li>
           <li>Anketangizni o'zimiz ko'rib chiqamiz</li>
@@ -133,10 +133,25 @@
           <li>Amaliy topshiriq: P&amp;L va <span data-noconv>cash flow</span> tuzish</li>
           <li>Kompaniya rahbariyati bilan uchrashuv</li>
         </ol>
-      </article>
+      </details>
     </div>
   </div>
 </section>
+
+<script>
+/* Telefonda bo'limlar yig'iq turadi (bosib ochiladi), kompyuterda hammasi ochiq. JS bo'lmasa — hammasi ochiq qoladi. */
+(function () {
+  var mq = window.matchMedia('(min-width:960px)'), acc = document.querySelectorAll('.acc');
+  function set() {
+    Array.prototype.forEach.call(acc, function (d) {
+      d.open = mq.matches;
+      d.querySelector('summary').tabIndex = mq.matches ? -1 : 0;
+    });
+  }
+  set();
+  if (mq.addEventListener) mq.addEventListener('change', set); else mq.addListener(set);
+})();
+</script>
 
 <section class="section" id="ariza">
   <div class="container">
