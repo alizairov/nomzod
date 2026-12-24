@@ -16,7 +16,7 @@
 
   var S = { INTRO: 0, PROFILE: 1, TEST: 2, SAVOL: 3, DONE: 4 };
   var PARTS = 3;
-  var PART_NAMES = ['', 'Tanishuv', 'Xarakter testi', 'Bitta savol'];
+  var PART_NAMES = ['', 'Tanishuv', T.test.title || 'Xarakter testi', 'Bitta savol'];
   var MIN_SENT = Math.max(1, Number(T.question && T.question.minSentences) || 3), MIN_CHARS = 25 * MIN_SENT + 5;
   var CV_REQ = form.getAttribute('data-cv-required') === 'true';
   var TG = 'https://t.me/ali_zairov';

@@ -43,6 +43,24 @@ const VAKANSIYALAR = {
       return { belgilar: b, izoh: z };
     },
   },
+  finansist: {
+    title: 'Finansist',
+    hasTypes: false,
+    yn: [['y1'], ['y2'], ['y3'], ['y4'], ['y5'], ['y6'], ['y7'], ['y8'], ['y9'], ['y10']],
+    // tajriba: y1–y8 (y9 — maosh, y10 — ish sharoiti)
+    tajriba(yn) { let n = 0; ['y1', 'y2', 'y3', 'y4', 'y5', 'y6', 'y7', 'y8'].forEach((k) => { if (yn[k] === 'ha') n++; }); return { n, m: 8 }; },
+    tajribaText(t) { return t.n + ' / ' + t.m; },
+    flags(yn) {
+      const b = [], z = [];
+      if (yn.y1 === 'yoq') b.push("Finansist sifatida 3 yil tajribasi yo'q");
+      if (yn.y3 === 'yoq') b.push("1C'da raqam manbasini mustaqil topa olmaydi");
+      if (yn.y5 === 'yoq') b.push("P&L, balans va pul oqimini mustaqil tuzmagan");
+      if (yn.y10 === 'yoq') b.push("Toshkentda, ofisda, to'liq stavkada ishlay olmaydi");
+      if (yn.y4 === 'yoq') z.push('Boshqaruv hisobini qurishda qatnashmagan');
+      if (yn.y9 === 'yoq') z.push("Maosh oralig'i (800–1 500 $) mos emas — kutilgan summani so'rang");
+      return { belgilar: b, izoh: z };
+    },
+  },
   sotuv: {
     title: 'Sotuv menejeri',
     hasTypes: true,

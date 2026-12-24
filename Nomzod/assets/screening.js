@@ -135,6 +135,48 @@ window.NOMZOD_SCREENING = {
           ] }
       ]
     },
+    finansist: {
+      id: "kasb",
+      title: "Moliya bo'yicha",
+      questions: [
+        { id: "f1", type: "multi", text: "O'zi mustaqil yuritgan ishlar",
+          options: [
+            { id: "pl", text: "P&L" },
+            { id: "balans", text: "Balans" },
+            { id: "cashflow", text: "Pul oqimi va to'lov kalendari" },
+            { id: "byudjet", text: "Byudjet" },
+            { id: "debitor", text: "Debitorlik nazorati" },
+            { id: "tannarx", text: "Tannarx va import" },
+            { id: "valyuta", text: "Valyuta va kurs farqi" },
+            { id: "noldan", text: "Boshqaruv hisobini noldan qurgan", tone: "good" }
+          ] },
+        { id: "f2", type: "single", text: "1C bilimi: hisobotdagi raqam manbasini qanday topadi?",
+          options: [
+            { id: "hujjat", text: "Hujjat harakatigacha tushib ko'rsatdi", tone: "good" },
+            { id: "umumiy", text: "Umumiy tushuntirdi" },
+            { id: "yoq", text: "Dastur raqamiga ishonadi, manbasini bilmaydi", tone: "bad" }
+          ] },
+        { id: "f3", type: "single", text: "Keys: \"P&L'da foyda kutilganidan 400 $ ko'p chiqdi. Nimani tekshirasiz?\"",
+          options: [
+            { id: "tizimli", text: "Tizimli: qaytarish, valyuta, noto'g'ri hujjatlarni tekshirdi", tone: "good" },
+            { id: "qisman", text: "Bir-ikki sababni aytdi" },
+            { id: "yoq", text: "Yo'nalish topa olmadi", tone: "bad" }
+          ] },
+        { id: "f4", type: "single", text: "Qoidani buzayotgan bo'lim rahbari bilan qanday gaplashadi?", hint: "Anketadagi 'Bitta savol' javobini chuqurlashtiring",
+          options: [
+            { id: "dalil", text: "Qoidada turdi, dalil va muqobil yo'l taklif qildi", tone: "good" },
+            { id: "yonberish", text: "Tez yon berdi", tone: "bad" },
+            { id: "konflikt", text: "Faqat taqiqladi, kelishuv izlamadi", tone: "warn" },
+            { id: "yuqoriga", text: "Qarorni to'liq rahbariyatga tashladi", tone: "warn" }
+          ] },
+        { id: "f5", type: "single", text: "Hisoblash (nachisleniye) va kassa metodi farqi",
+          options: [
+            { id: "misol", text: "Misol bilan to'g'ri tushuntirdi", tone: "good" },
+            { id: "nazariy", text: "Faqat nazariy ta'rif" },
+            { id: "yoq", text: "Tushuntira olmadi", tone: "bad" }
+          ] }
+      ]
+    },
     sotuv: {
       id: "kasb",
       title: "Sotuv bo'yicha",
@@ -195,6 +237,7 @@ window.NOMZOD_SCREENING = {
     { id: "tajriba", text: "Tajriba mosligi" },
     { id: "madaniyat", text: "Jamoaga va madaniyatga moslik" },
     { id: "kasbiy", for: "hr", text: "Kasbiy bilim (HR)" },
+    { id: "moliya", for: "finansist", text: "Kasbiy bilim (moliya, 1C)" },
     { id: "ishontirish", for: "sotuv", text: "Ishontirish va sotuv qobiliyati" },
     { id: "organish", for: "amaliyot", text: "O'rganishga tayyorlik va tezlik" }
   ],
