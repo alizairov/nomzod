@@ -381,7 +381,7 @@ const companyKey = (name) => name.toLowerCase().trim();
 /* Jadval hali yaratilmagan bo'lsa ham karta ochilaveradi. cv_text bu yerda qaytarilmaydi. */
 async function readAnalysis(env, id) {
   try {
-    const a = await env.DB.prepare('SELECT requested_at, company, report_url, report_ball, report_xulosa, report_at, report_json FROM lead_analysis WHERE lead_id = ?').bind(id).first();
+    const a = await env.DB.prepare('SELECT requested_at, company, report_url, report_ball, report_xulosa, report_at, report_json, run_url FROM lead_analysis WHERE lead_id = ?').bind(id).first();
     if (!a) return null;
     a.report = safeParse(a.report_json, null);
     delete a.report_json;
@@ -415,6 +415,54 @@ async function putProject(request, env) {
   await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind('claude_loyihalar', JSON.stringify(all)).run();
   return reply(request, { ok: true, projects: all });
 }
+/* Tez analiz: Claude vazifasini darhol ishga tushirish (routines /fire). Tokenlar KV'da turadi va hech qachon qaytarilmaydi.
+   KV 'fire:cfg' = { def: "<kalit>", items: { "<kalit>": { name, url, token } } } */
+const FIRE_KEY = 'fire:cfg';
+const FIRE_URL_RE = /^https:\/\/api\.anthropic\.com\/v1\/claude_code\/routines\/trig_[A-Za-z0-9]{10,60}\/fire$/;
+const FIRE_TOKEN_RE = /^sk-ant-[A-Za-z0-9_-]{20,400}$/;
+async function readFire(env) {
+  const o = safeParse(await env.CV.get(FIRE_KEY), {}) || {};
+  const items = Object.create(null);
+  Object.keys(Object(o.items)).forEach((k) => { const v = o.items[k]; if (v && FIRE_URL_RE.test(v.url) && FIRE_TOKEN_RE.test(v.token)) items[k] = v; });
+  const keys = Object.keys(items);
+  return { def: items[o.def] ? o.def : keys[0] || null, items };
+}
+const fireInfo = (c) => ({ connections: Object.keys(c.items).map((k) => ({ company: c.items[k].name, is_default: k === c.def })) });
+async function getFire(request, env) { return reply(request, Object.assign({ ok: true }, fireInfo(await readFire(env)))); }
+async function putFire(request, env) {
+  let b = {};
+  try { b = await request.json(); } catch (e) { return fail(request, 400, "Noto'g'ri so'rov"); }
+  const name = clip(b && b.company, 200), url = clip(b && b.url, 300), token = clip(b && b.token, 500);
+  if (!name) return fail(request, 400, 'Kompaniya nomi kerak');
+  const c = await readFire(env), k = companyKey(name);
+  if (!url && !token) delete c.items[k];
+  else {
+    if (!FIRE_URL_RE.test(url)) return fail(request, 400, "Fire URL noto'g'ri");
+    if (!FIRE_TOKEN_RE.test(token)) return fail(request, 400, "Token noto'g'ri");
+    c.items[k] = { name, url, token };
+  }
+  if (!c.items[c.def]) c.def = Object.keys(c.items)[0] || null;
+  await env.CV.put(FIRE_KEY, JSON.stringify(c));
+  return reply(request, Object.assign({ ok: true }, fireInfo(c)));
+}
+async function fireRun(env, id, company) {
+  const c = await readFire(env), it = c.items[companyKey(company || '')] || c.items[c.def];
+  if (!it) return { connected: false };
+  try {
+    const res = await fetch(it.url, {
+      method: 'POST', signal: AbortSignal.timeout(20000),
+      headers: { Authorization: 'Bearer ' + it.token, 'anthropic-version': '2023-06-01', 'anthropic-beta': 'experimental-cc-routine-2026-04-01', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'lead_id: ' + id }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (res.ok) {
+      const u = String(j.claude_code_session_url || '');
+      return { connected: true, fired: true, run_url: u.indexOf('https://claude.ai/') === 0 ? u.slice(0, 300) : null };
+    }
+    const error = res.status === 401 || res.status === 403 ? "Claude tokeni yaroqsiz, qayta ulang" : res.status === 429 ? 'Claude limiti tugagan, birozdan keyin urinib ko\'ring' : res.status === 404 ? 'Claude vazifasi topilmadi, qayta ulang' : 'Claude javob bermadi (' + res.status + ')';
+    return { connected: true, fired: false, error };
+  } catch (e) { return { connected: true, fired: false, error: "Claude bilan bog'lanib bo'lmadi" }; }
+}
 async function requestAnalysis(request, env, id) {
   let b = {};
   try { b = await request.json(); } catch (e) { return fail(request, 400, "Noto'g'ri so'rov"); }
@@ -424,16 +472,25 @@ async function requestAnalysis(request, env, id) {
   const cvText = clip(String(b.cv_text || '').replace(/\u0000/g, ''), CV_TEXT_MAX); // clip qator uzilishlarini saqlaydi
   const company = clip(b.company, 200);
   const t = now();
+  if (b.fire) { // ikki marta bosilsa, ikkinchi ish boshlanmaydi
+    const p = await env.DB.prepare('SELECT requested_at, report_at, run_url FROM lead_analysis WHERE lead_id = ?').bind(id).first();
+    if (p && p.run_url && !(p.report_at > p.requested_at) && Date.now() - Date.parse(p.requested_at) < 180000) return reply(request, { ok: true, project_url: null, connected: true, fired: true, already: true });
+  }
   // report_* ustunlariga tegilmaydi: eski hisobot yangisi yozilguncha turadi.
   // leads.client ham o'zgarmaydi: u "qaysi kompaniyaga taqdim etilgan" degani, analiz kompaniyasi faqat shu jadvalda
   await env.DB.batch([
-    env.DB.prepare('INSERT INTO lead_analysis (lead_id, cv_text, cv_state, company, requested_at) VALUES (?,?,?,?,?) ON CONFLICT(lead_id) DO UPDATE SET cv_text = excluded.cv_text, cv_state = excluded.cv_state, company = excluded.company, requested_at = excluded.requested_at')
+    env.DB.prepare('INSERT INTO lead_analysis (lead_id, cv_text, cv_state, company, requested_at) VALUES (?,?,?,?,?) ON CONFLICT(lead_id) DO UPDATE SET cv_text = excluded.cv_text, cv_state = excluded.cv_state, company = excluded.company, requested_at = excluded.requested_at, run_url = NULL')
       .bind(id, cvText, b.cv_state, company || null, t),
     env.DB.prepare('INSERT INTO events (lead_id, at, type, text) VALUES (?,?,?,?)').bind(id, t, 'edit', "Analiz so'raldi"),
   ]);
   const projects = company ? await readProjects(env) : null;
   const p = projects && projects[companyKey(company)];
-  return reply(request, { ok: true, project_url: p ? p.url : null });
+  let run = {};
+  if (b.fire) {
+    run = await fireRun(env, id, company);
+    if (run.run_url) await env.DB.prepare('UPDATE lead_analysis SET run_url = ? WHERE lead_id = ?').bind(run.run_url, id).run();
+  }
+  return reply(request, Object.assign({ ok: true, project_url: p ? p.url : null }, run));
 }
 
 /* ---------- saralash suhbati (screening) ---------- */
@@ -846,6 +903,8 @@ export default {
       }
       if (path === '/api/claude-projects' && m === 'GET') return await getProjects(request, env);
       if (path === '/api/claude-projects' && m === 'PUT') return await putProject(request, env);
+      if (path === '/api/claude-fire' && m === 'GET') return await getFire(request, env);
+      if (path === '/api/claude-fire' && m === 'PUT') return await putFire(request, env);
       if (path === '/api/export.csv' && m === 'GET') return await exportCsv(request, env);
       const mm = /^\/api\/leads\/([A-Za-z0-9_-]{1,40})(?:\/(notes|cv|analysis))?$/.exec(path);
       if (mm) {
