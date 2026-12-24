@@ -203,8 +203,7 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;user-select:none!i
 
 /* ───────── yon panel (drawer) ───────── */
 .scrim{position:fixed;inset:0;background:rgba(20,21,42,.45);z-index:80;animation:fade .2s}
-.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:#fff;z-index:90;display:flex;flex-direction:column;box-shadow:var(--sh-lg);animation:slide .28s var(--ease)}
-@keyframes slide{from{transform:translateX(40px);opacity:0}}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:#fff;z-index:90;display:flex;flex-direction:column;box-shadow:var(--sh-lg);}
 @keyframes fade{from{opacity:0}}
 .dw__head{flex:none;padding:16px 18px 14px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#fff,var(--paper))}
 .dw__row{display:flex;align-items:flex-start;gap:10px}
@@ -687,3 +686,20 @@ select.fsel.is-on{background-color:var(--mist)}
 
 /* 5 ta asosiy bosqich ekranga sig'adi */
 @media (min-width:700px){.col:not(.col--collapsed){flex:1 0 232px;width:auto;max-width:420px}}
+
+/* kartadagi qisqacha ma'lumot */
+.brief{margin-top:6px;display:grid;gap:3px;font-size:.8rem;line-height:1.3;color:var(--muted)}
+.brief__l{display:flex;gap:5px}
+.brief__l svg{width:14px;height:14px;margin-top:1px;stroke-width:2.6}
+.brief__l--ok svg{color:var(--ok)}
+.brief__l--no svg{color:var(--bad)}
+.brief__t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brief__t b{font-weight:500;color:var(--faint)}
+
+/* oyna ekran o'rtasida ochiladi (telefonda to'liq ekran) */
+@media (min-width:700px){
+  .drawer,.drawer.drawer--lead,.drawer.ddrawer{inset:0;margin:auto;height:min(900px,calc(100% - 48px));border-radius:18px;overflow:hidden;animation:pop .22s var(--ease)}
+  .drawer.drawer--lead{width:min(860px,calc(100% - 48px))}
+  .drawer.ddrawer{width:min(720px,calc(100% - 48px))}
+}
+@keyframes pop{from{opacity:0;transform:translateY(12px) scale(.98)}}

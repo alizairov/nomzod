@@ -533,13 +533,41 @@
 
   /* ---------- doska ---------- */
   function finFacts(l) {
-    var y = l.yn; if (l.vacancy !== 'finansist' || !y) return null;
-    var out = [];
+    var y = l.yn, out = [];
+    if (l.vacancy !== 'finansist') return l.tajriba ? h('div', { class: 'card__facts', text: 'Tajriba: ' + l.tajriba + (l.vacancy === 'hr' ? ' / 6' : '') }) : null;
+    if (!y) return null;
     if (EXP_RANK[y.y1]) out.push(y.y1 + ' yil');
     if (y.y3) out.push(y.y3 === 'ha' ? '1C' : '1C yöq');
     var pay = { past: '1 000 $ gaça', mos: '1 000–1 500 $', yuqori: '1 500 $+' }[y.y13];
     if (pay) out.push(pay);
     return out.length ? h('div', { class: 'card__facts', text: out.join(' · ') }) : null;
+  }
+  /* kartadagi qisqacha ma'lumot: [savol, "ha" bo'lsa, "yo'q" bo'lsa]; muhimi oldin */
+  var BRIEF = {
+    hr: [['y1', 'CEO bilan işlagan', 'CEO bilan işlamagan'], ['y5', 'HR tizimini qurgan', 'HR tizimini qurmagan'], ['y6', 'jamoa boşqargan', 'jamoa boşqarmagan'], ['y2', 'kadr qarorida qatnaşgan', 'kadr qarorida qatnaşmagan'], ['y4', 'işdan böşatiş suhbatini ötkazgan', 'işdan böşatiş suhbatini ötkazmagan'], ['y3', 'rokirovka qilgan', 'rokirovka qilmagan'], ['y7', 'ofisda işlay oladi', 'ofisda işlay olmaydi']],
+    finansist: [['y5', 'hisobot tuzgan', 'hisobot tuzmagan'], ['y11', 'boşqaruv hisobi bor', 'boşqaruv hisobi yöq'], ['y12', 'amaliy savol töğri', 'amaliy savol notöğri'], ['y10', 'ofisda işlay oladi', 'ofisda işlay olmaydi']],
+    sotuv: [['s1', 'sotuvda işlagan', 'sotuvda işlamagan'], ['s2', 'reja bilan işlagan', 'reja bilan işlamagan'], ['s3', 'CRM biladi', 'CRM bilmaydi'], ['s4', 'rusça gaplaşadi', 'rusça gaplaşmaydi'], ['c1', '50+ qönğiroq qilgan', '50+ qönğiroq qilmagan'], ['c2', 'sovuq qönğiroq qilgan', 'sovuq qönğiroq qilmagan'], ['r1', 'mijoz kutib olgan', 'mijoz kutib olmagan'], ['r2', 'tölov va şartnoma bilan işlagan', 'tölov va şartnoma bilan işlamagan'], ['c3', 'smenada işlay oladi', 'smenada işlay olmaydi'], ['r3', 'mijozlar oqimiga tayyor', 'mijozlar oqimiga tayyor emas'], ['s5', 'töliq stavkaga tayyor', 'töliq stavkaga tayyor emas']],
+    amaliyot: [['y1', 'HR tajribasi bor', 'HR tajribasi yöq'], ['y3', 'notaniş bilan gaplaşa oladi', 'notaniş bilan gaplaşa olmaydi'], ['y4', 'Excel biladi', 'Excel bilmaydi'], ['y5', 'rusça gaplaşadi', 'rusça gaplaşmaydi'], ['y2', 'tadbir taşkil qilgan', 'tadbir taşkil qilmagan'], ['y6', 'ofisga kela oladi', 'ofisga kela olmaydi']]
+  };
+  function briefSt(id, v) { // finansistdagi variantli javoblar ha/yo'q ga keltiriladi
+    if (!v) return '';
+    if (id === 'y11') return v === 'ishlamagan' ? 'yoq' : 'ha';
+    if (id === 'y12') return v === 'dek' ? 'ha' : 'yoq';
+    return v;
+  }
+  function cardBrief(l) {
+    var y = l.yn, ok = [], no = [], out = [];
+    if (y) (BRIEF[l.vacancy] || []).forEach(function (f) { var v = briefSt(f[0], y[f[0]]); if (v === 'ha') ok.push(f[1]); else if (v === 'yoq') no.push(f[2]); });
+    function line(cls, ic, txt) { out.push(h('div', { class: 'brief__l brief__l--' + cls }, [icon(ic), h('span', { text: txt.charAt(0).toUpperCase() + txt.slice(1) })])); }
+    if (ok.length) line('ok', 'check', ok.slice(0, 2).join(', '));
+    if (no.length) line('no', 'x', no.slice(0, 2).join(', ') + (no.length > 2 ? ' +' + (no.length - 2) : ''));
+    var s = l.sifatlar, ks = s ? Object.keys(s).sort(function (a, b) { return s[b] - s[a]; }) : [];
+    if (ks.length) {
+      var hi = ks[0], lo = ks[ks.length - 1];
+      if (s[hi] >= 4) out.push(h('div', { class: 'brief__t' }, [h('b', { text: 'Kuçli: ' }), toNew(hi) + ' ' + Number(s[hi]).toFixed(1)]));
+      if (s[lo] <= 3) out.push(h('div', { class: 'brief__t' }, [h('b', { text: 'Zaif: ' }), toNew(lo) + ' ' + Number(s[lo]).toFixed(1)]));
+    }
+    return out.length ? h('div', { class: 'brief' }, out) : null;
   }
   function cardEl(l) {
     var x = xk(l.xulosa), hasBall = l.ball !== null && l.ball !== undefined;
@@ -559,7 +587,7 @@
     if (l.rating) foot.appendChild(stars(l.rating));
     return h('article', { class: 'card' + (l.archived ? ' card--archived' : ''), 'data-id': l.id, tabindex: '0', role: 'button',
       'aria-label': (l.fullname || '') + '. ' + (COLMAP[l.status] ? COLMAP[l.status].t : '') + (hasBall ? '. Ball ' + l.ball : '') + (l.archived ? '. Arxivda' : '') },
-      [top, finFacts(l), row.firstChild ? row : null, foot]);
+      [top, finFacts(l), cardBrief(l), row.firstChild ? row : null, foot]);
   }
   function renderBoard() {
     if (!el.board) return;
