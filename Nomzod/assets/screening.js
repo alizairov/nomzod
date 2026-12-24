@@ -148,6 +148,8 @@ window.NOMZOD_SCREENING = {
             { id: "debitor", text: "Debitorlik nazorati" },
             { id: "tannarx", text: "Tannarx va import" },
             { id: "valyuta", text: "Valyuta va kurs farqi" },
+            { id: "guruh", text: "Bir nechta yuridik shaxs hisobi" },
+            { id: "excel", text: "Excel: formulalar, svod jadvallar" },
             { id: "noldan", text: "Boshqaruv hisobini noldan qurgan", tone: "good" }
           ] },
         { id: "f2", type: "single", text: "1C bilimi: hisobotdagi raqam manbasini qanday topadi?",

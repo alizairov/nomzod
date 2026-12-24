@@ -8,14 +8,8 @@ window.VACANCY_TEST = {
   /* 1-qadam: talablar bo'yicha Ha/Yo'q savollar. */
   yn: [
     { id: "y1", text: "Finansist yoki moliya menejeri sifatida kamida 3 yil ishlaganmisiz?" },
-    { id: "y2", text: "Savdo, distribyutsiya yoki import kompaniyasida moliya bo'yicha ishlaganmisiz?" },
-    { id: "y3", text: "1C'da hisobotdagi raqam qaysi hujjatdan kelib chiqqanini mustaqil topa olasizmi?" },
-    { id: "y4", text: "Boshqaruv hisobini noldan qurgan yoki qayta tartiblashda qatnashganmisiz?" },
-    { id: "y5", text: "P&L, balans va pul oqimi hisobotlarini mustaqil tuzganmisiz?" },
-    { id: "y6", text: "Tannarx, debitorlik qarzi va valyuta operatsiyalari hisobini yuritganmisiz?" },
-    { id: "y7", text: "Excel yoki Google jadvallarda formulalar va svod jadvallar bilan erkin ishlaysizmi?" },
-    { id: "y8", text: "Bir nechta yuridik shaxs hisobini birga yuritganmisiz?" },
-    { id: "y9", text: "800–1 500 $ oralig'idagi maosh sizga mos keladimi?" },
+    { id: "y3", text: "1C'da mustaqil ishlay olasizmi?" },
+    { id: "y5", text: "P&L, balans va pul oqimi hisobotlarini o'zingiz tuzganmisiz?" },
     { id: "y10", text: "Toshkentda, ofisda, to'liq stavkada ishlay olasizmi?" }
   ],
 

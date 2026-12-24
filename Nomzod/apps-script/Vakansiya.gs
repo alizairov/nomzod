@@ -70,22 +70,18 @@ var VAKANSIYALAR = {
     sheet: 'Finansist',
     hasTypes: false,
     sifatlar: ['Aniqlik', 'Raqamni tekshirish', "Qat'iylik", 'Halollik', 'Tartib va muddat', "Tushuntirish va o'rgatish"],
-    yn: [['y1', '3 yil tajriba'], ['y2', 'Savdo/import sohasi'], ['y3', '1C: raqam manbasi'], ['y4', 'Boshqaruv hisobini qurgan'],
-      ['y5', 'P&L, balans, cash flow'], ['y6', 'Tannarx, debitorlik, valyuta'], ['y7', 'Excel / Sheets'], ['y8', 'Bir nechta yuridik shaxs'],
-      ['y9', 'Maosh mos'], ['y10', "Toshkent, ofis, to'liq stavka"]],
-    tajribaHeader: 'Tajriba (Ha / 8)',
+    yn: [['y1', '3 yil tajriba'], ['y3', '1C'], ['y5', 'P&L, balans, pul oqimi'], ['y10', "Toshkent, ofis, to'liq stavka"]],
+    tajribaHeader: 'Tajriba (Ha / 3)',
     tajribaScale: null,
-    // tajriba: y1–y8 (y9 — maosh, y10 — ish sharoiti)
-    tajriba: function (yn) { var n = 0; ['y1', 'y2', 'y3', 'y4', 'y5', 'y6', 'y7', 'y8'].forEach(function (k) { if (yn[k] === 'ha') n++; }); return { n: n, m: 8 }; },
+    // tajriba: y1, y3, y5 (y10 — ish sharoiti)
+    tajriba: function (yn) { var n = 0; ['y1', 'y3', 'y5'].forEach(function (k) { if (yn[k] === 'ha') n++; }); return { n: n, m: 3 }; },
     tajribaText: function (t) { return t.n + ' / ' + t.m; },
     flags: function (yn) {
       var b = [], z = [];
       if (yn.y1 === 'yoq') b.push("Finansist sifatida 3 yil tajribasi yo'q");
-      if (yn.y3 === 'yoq') b.push("1C'da raqam manbasini mustaqil topa olmaydi");
+      if (yn.y3 === 'yoq') b.push("1C'da mustaqil ishlay olmaydi");
       if (yn.y5 === 'yoq') b.push("P&L, balans va pul oqimini mustaqil tuzmagan");
       if (yn.y10 === 'yoq') b.push("Toshkentda, ofisda, to'liq stavkada ishlay olmaydi");
-      if (yn.y4 === 'yoq') z.push('Boshqaruv hisobini qurishda qatnashmagan');
-      if (yn.y9 === 'yoq') z.push("Maosh oralig'i (800–1 500 $) mos emas — kutilgan summani so'rang");
       return { belgilar: b, izoh: z };
     }
   },
