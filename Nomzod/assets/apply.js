@@ -130,14 +130,14 @@
         h('p', { class: 'ynbox__t' }, ['Qisqa savollar ', h('span', { class: 'req', 'aria-hidden': 'true', text: '*' })])
       ]);
       YNQ.forEach(function (q) {
-        var attrs = { class: 'field yn pills', 'data-req': '', 'data-yn': q.id };
+        var attrs = { class: 'field yn pills' + (q.wide ? ' yn--wide' : ''), 'data-req': '', 'data-yn': q.id };
         if (q.for) attrs['data-for-type'] = q.for;
         // fieldset/legend emas: Safari'da legend grid ichida buziladi
         attrs.role = 'radiogroup'; attrs['aria-labelledby'] = 'ynq-' + q.id;
         // q.opts bo'lsa — o'z variantlari ([qiymat, matn]), bo'lmasa Ha/Yo'q
         box.appendChild(h('div', attrs, [
           h('p', { class: 'yn__q', id: 'ynq-' + q.id, text: q.text }),
-          h('div', { class: 'yn__o' + (q.opts ? ' yn__o--many' : '') }, (q.opts || [['ha', 'Ha'], ['yoq', "Yo'q"]]).map(function (o) {
+          h('div', { class: 'yn__o' + (q.wide ? ' yn__o--wide' : q.opts ? ' yn__o--many' : '') }, (q.opts || [['ha', 'Ha'], ['yoq', "Yo'q"]]).map(function (o) {
             return h('label', {}, [h('input', { type: 'radio', name: q.id, value: o[0] }), h('span', { text: o[1] })]);
           })),
           h('small', { class: 'err', 'data-for': q.id })

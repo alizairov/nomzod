@@ -146,7 +146,7 @@
   function loadTest(id) {
     return new Promise(function (res) {
       var s = doc.createElement('script');
-      s.src = '../assets/tests/' + id + '.js?v=7';
+      s.src = '../assets/tests/' + id + '.js?v=8';
       s.onload = function () { try { TESTS[id] = window.VACANCY_TEST; } catch (e) {} res(); };
       s.onerror = function () { res(); };
       doc.head.appendChild(s);
@@ -156,6 +156,7 @@
   function ynHolat(q, v) {
     if (v === 'ha' || v === 'yoq') return v;
     if (!v || !q.opts) return '';
+    if (!q.ok) return 'bor'; // baho belgilarda (server) chiqadi
     return (q.ok || []).indexOf(v) >= 0 ? 'ha' : 'yoq';
   }
   function ynMatn(q, v) {
@@ -783,7 +784,7 @@
       T.yn.forEach(function (q) {
         if (q.for && types.indexOf(q.for) < 0) return;
         var raw = yn[q.id], v = ynHolat(q, raw), vt = ynMatn(q, raw); if (v) any = true;
-        ul.appendChild(h('li', { class: v === 'yoq' ? 'is-no' : '' }, [h('span', { class: v === 'ha' ? 'ha' : v === 'yoq' ? 'yoq' : 'na' }, [h('b', { text: vt })]), h('span', { text: toNew(q.text) })]));
+        ul.appendChild(h('li', { class: v === 'yoq' ? 'is-no' : '' }, [h('span', { class: v === 'ha' ? 'ha' : v === 'yoq' ? 'yoq' : v === 'bor' ? '' : 'na' }, [h('b', { text: vt })]), h('span', { text: toNew(q.text) })]));
       });
       if (any) secs.push(secEl('Ha / Yöq javoblar', [ul]));
     } else if (ynKeys.length) {

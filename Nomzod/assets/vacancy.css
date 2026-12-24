@@ -137,6 +137,8 @@
 .ynbox .yn .err{grid-column:1/-1}
 .ynbox .yn.invalid label span{border-color:var(--red)}
 @media(max-width:560px){.ynbox{padding:4px 14px}.ynbox .yn{grid-template-columns:1fr}.yn__o--many{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.ynbox .yn .yn__o--many label span{display:block;padding:8px 4px}}
+.ynbox .yn.yn--wide{grid-template-columns:1fr}
+.ynbox .yn .yn__o--wide label span{padding:8px 14px;min-width:0}
 .ynbox .yn+.yn{border-top:1px solid #E3E4EC!important;padding-top:14px}
 .ynbox .yn[hidden]{display:none}
 .field--wide.a-yn,.a-yn{grid-column:1/-1}

@@ -46,15 +46,19 @@ const VAKANSIYALAR = {
   finansist: {
     title: 'Finansist',
     hasTypes: false,
-    yn: [['y1', null, ['1', '2', '3', '3+']], ['y3'], ['y5'], ['y10']], // y1 — necha yil tajriba
-    // tajriba: y1, y3, y5 (y10 — ish sharoiti)
-    tajriba(yn) { let n = yn.y1 === '3' || yn.y1 === '3+' ? 1 : 0; ['y3', 'y5'].forEach((k) => { if (yn[k] === 'ha') n++; }); return { n, m: 3 }; },
+    yn: [['y1', null, ['1', '2', '3', '3+']], ['y3'], ['y5'], ['y11', null, ['qurgan', 'tartib', 'yuritgan', 'ishlamagan']], ['y12', null, ['dek', 'yan', 'ikki', 'bilmayman']], ['y13', null, ['past', 'mos', 'yuqori']], ['y10']], // y1 — necha yil tajriba
+    // tajriba: y1, y3, y5, y11 (y10 — ish sharoiti)
+    tajriba(yn) { let n = yn.y1 === '3' || yn.y1 === '3+' ? 1 : 0; if (yn.y11 && yn.y11 !== 'ishlamagan') n++; ['y3', 'y5'].forEach((k) => { if (yn[k] === 'ha') n++; }); return { n, m: 4 }; },
     tajribaText(t) { return t.n + ' / ' + t.m; },
     flags(yn) {
       const b = [], z = [];
       if (yn.y1 === '1' || yn.y1 === '2') b.push('Finansist tajribasi ' + yn.y1 + ' yil (talab: 3 yil)');
       if (yn.y3 === 'yoq') b.push("1C'da mustaqil ishlay olmaydi");
       if (yn.y5 === 'yoq') b.push("P&L, balans va pul oqimini mustaqil tuzmagan");
+      if (yn.y11 === 'ishlamagan') b.push('Boshqaruv hisobi bilan ishlamagan');
+      if (yn.y12 && yn.y12 !== 'dek') b.push("Amaliy savolga noto'g'ri javob (tushum qaysi oyda)");
+      if (yn.y11 === 'yuritgan') z.push("Boshqaruv hisobini o'zi qurmagan, tayyor tizimda yuritgan");
+      if (yn.y13 === 'yuqori') z.push("1 500 $ dan yuqori maosh kutyapti");
       if (yn.y10 === 'yoq') b.push("Toshkentda, ofisda, to'liq stavkada ishlay olmaydi");
       return { belgilar: b, izoh: z };
     },

@@ -11,6 +11,12 @@ window.VACANCY_TEST = {
       opts: [["1", "1 yil"], ["2", "2 yil"], ["3", "3 yil"], ["3+", "3+ yil"]], ok: ["3", "3+"] },
     { id: "y3", text: "1C'da mustaqil ishlay olasizmi?" },
     { id: "y5", text: "P&L, balans va pul oqimi hisobotlarini o'zingiz tuzganmisiz?" },
+    { id: "y11", wide: true, text: "Boshqaruv hisobi bilan qanday ishlagansiz?",
+      opts: [["qurgan", "Noldan qurganman"], ["tartib", "Qayta tartiblaganman"], ["yuritgan", "Tayyor tizimda yuritganman"], ["ishlamagan", "Ishlamaganman"]], ok: ["qurgan", "tartib", "yuritgan"] },
+    { id: "y12", wide: true, text: "Mijoz tovarni dekabrda oldi, pulini yanvarda to'laydi. Hisoblash (nachisleniye) usulida bu tushum P&L'da qaysi oyda ko'rinadi?",
+      opts: [["dek", "Dekabrda"], ["yan", "Yanvarda"], ["ikki", "Ikkala oyda, teng bo'linib"], ["bilmayman", "Bilmayman"]] },
+    { id: "y13", wide: true, text: "Qancha maosh kutyapsiz?",
+      opts: [["past", "1 000 $ gacha"], ["mos", "1 000–1 500 $"], ["yuqori", "1 500 $ dan yuqori"]], ok: ["past", "mos"] },
     { id: "y10", text: "Toshkentda, ofisda, to'liq stavkada ishlay olasizmi?" }
   ],
 
