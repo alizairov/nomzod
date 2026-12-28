@@ -12,7 +12,8 @@
     { key: 'kanban.edit', label: "Kanban — nomzod qo'shish/tahrirlash/ko'chirish", desc: "Nomzod qo'shish, tahrirlash, bosqichga o'tkazish, izoh va arxivlash" },
     { key: 'kanban.delete', label: "Nomzodni o'chirish", desc: "Nomzodni butunlay o'chirish (qaytarib bo'lmaydi)" },
     { key: 'vak.view', label: "Vakansiyalar — ko'rish", desc: "Filiallardan kelgan vakansiya so'rovlari" },
-    { key: 'vak.edit', label: "Vakansiya holatini o'zgartirish", desc: "Holat, mas'ul HR va HR izohini o'zgartirish" }] },
+    { key: 'vak.edit', label: "Vakansiya holatini o'zgartirish", desc: "Holat, mas'ul HR va HR izohini o'zgartirish" },
+    { key: 'vak.delete', label: "Vakansiya so'rovini o'chirish", desc: "So'rov ro'yxatdan olinadi, nusxasi «O'chirilgan so'rovlar» varag'ida qoladi" }] },
   { key: 'vazifalar', label: 'Vazifalar', icon: 'check', items: [
     { key: 'task.view', label: "Vazifalar — ko'rish", desc: "O'zi mas'ul yoki o'zi yaratgan vazifalar" },
     { key: 'task.all', label: "Barcha xodimlarning vazifalarini ko'rish", desc: "Boshqalarning vazifalari ham ko'rinadi va tahrirlanadi" },
@@ -47,7 +48,7 @@
 ];
 // Bog'liqlik: kalit -> u talab qiladigan "ko'rish" kaliti
   var DEPS = {
-  'kanban.edit': 'kanban.view', 'kanban.delete': 'kanban.view', 'vak.edit': 'vak.view',
+  'kanban.edit': 'kanban.view', 'kanban.delete': 'kanban.view', 'vak.edit': 'vak.view', 'vak.delete': 'vak.view',
   'task.all': 'task.view', 'task.edit': 'task.view', 'emp.edit': 'emp.view', 'emp.export': 'emp.view',
   'ob.edit': 'ob.view', 'ob.delete': 'ob.view', 'ob.izoh': 'ob.view', 'ob.baza': 'ob.view', 'ly.edit': 'ly.view',
   'org.edit': 'org.view', 'org.doc': 'org.view', 'org.salary': 'org.view'

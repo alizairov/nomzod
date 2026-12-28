@@ -520,7 +520,7 @@
   function fail(code, msg) { var e = new Error(msg); e.code = code; throw e; }
   // Har bir amal uchun ruxsat (serverdagi ACTIONS.perm bilan bir xil). null — har qanday kirgan foydalanuvchi.
   var PERM = { login: null, logout: null, me: null, bootstrap: null, sync: null, 'candidates.list': ['kanban.view', 'stat.rek'], 'candidates.save': 'kanban.edit', 'candidates.move': 'kanban.edit', 'candidates.addNote': 'kanban.edit', 'candidates.history': 'kanban.view', 'candidates.events': ['kanban.view', 'stat.rek'], 'candidates.archive': 'kanban.edit', 'candidates.delete': 'kanban.delete',
-    'vacancies.list': ['vak.view', 'stat.rek', 'kanban.view'], 'vacancies.update': 'vak.edit', 'employees.list': ['emp.view', 'stat.emp'], 'employees.updateStatus': 'emp.edit',
+    'vacancies.list': ['vak.view', 'stat.rek', 'kanban.view'], 'vacancies.update': 'vak.edit', 'vacancies.delete': 'vak.delete', 'employees.list': ['emp.view', 'stat.emp'], 'employees.updateStatus': 'emp.edit',
     'enps.get': 'stat.enps', 'rahbar.get': 'rahbar',
     'tasks.list': 'task.view', 'tasks.save': 'task.edit', 'tasks.move': 'task.edit', 'tasks.delete': 'task.edit',
     'users.list': 'sys.settings', 'users.add': 'sys.settings', 'users.resetPassword': 'sys.settings', 'users.update': 'sys.settings', 'journal.list': 'sys.journal',
@@ -557,7 +557,7 @@
     var cnt = {}; S.users.forEach(function (u) { if (u.faol) cnt[u.rol] = (cnt[u.rol] || 0) + 1; });
     return { profiles: profiles().map(function (p) { return { key: p.key, label: p.label, builtin: p.builtin, perms: p.perms.slice(), count: cnt[p.key] || 0 }; }), groups: PG.groups, deps: PG.deps };
   }
-  var WRITE = /^(candidates\.(save|move|addNote|archive|delete)|vacancies\.update|employees\.updateStatus|tasks\.(save|move|delete)|users\.(add|resetPassword|update)|huquq\.(save|reset|addProfile|renameProfile|deleteProfile)|ob(Create|Update|Add|Set|Regenerate|Delete|Save|Move|NazOpen|NazGrade|TexnikOpen|KontSave|KontDelete|KunSave|KunDelete|NazSave|NazDelete)\w*|loyiha\w+|org(Save|Delete|Reorder|Move|Approve|FilialCheck|MapName|SetFilLimit)\w*)$/;
+  var WRITE = /^(candidates\.(save|move|addNote|archive|delete)|vacancies\.(update|delete)|employees\.updateStatus|tasks\.(save|move|delete)|users\.(add|resetPassword|update)|huquq\.(save|reset|addProfile|renameProfile|deleteProfile)|ob(Create|Update|Add|Set|Regenerate|Delete|Save|Move|NazOpen|NazGrade|TexnikOpen|KontSave|KontDelete|KunSave|KunDelete|NazSave|NazDelete)\w*|loyiha\w+|org(Save|Delete|Reorder|Move|Approve|FilialCheck|MapName|SetFilLimit)\w*)$/;
   var PUB = { orgPublic: 1, obEmployeeView: 1, obEmployeeDone: 1, obTestStart: 1, obTestSubmit: 1, obEmployeeSurvey: 1, obLogin: 1, obLogout: 1, obMe: 1, obOrientDone: 1, obTaskTick: 1, obKontSeen: 1, obDayTestStart: 1, obDayTestSubmit: 1, obNazTestStart: 1, obNazTestSubmit: 1 };   // xodim sahifasi: login yo'q, faqat havola tokeni
   var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
   var nowIso = function () { return new Date().toISOString(); };
@@ -752,6 +752,10 @@
       if (p.masul !== undefined) v.masul = p.masul;
       if (p.hr_izohi !== undefined) v.hr_izohi = String(p.hr_izohi);
       logA(u, 'vacancies.update', v.id); return vacOut(v);
+    },
+    'vacancies.delete': function (u, p) {
+      var n = S.vacs.length; S.vacs = S.vacs.filter(function (x) { return x.id !== p.id; }); if (n === S.vacs.length) fail('NOT_FOUND', "So'rov topilmadi.");
+      logA(u, 'vacancies.delete', p.id); return true;
     },
     'employees.list': function (u) { var co = cof(u), rv = nmRes(); return S.emps.filter(function (e) { return !co || e.companies.indexOf(co) >= 0; }).map(function (e) { return empView(e, rv); }); },
     'enps.get': function (u) { return enpsView(u); },

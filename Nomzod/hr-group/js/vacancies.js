@@ -46,6 +46,18 @@
     }, function (e) { Object.assign(vac, prev); HRG.data.touch(); renderTable(); HRG.toast(e.message, 'err'); throw e; });
   }
 
+  // O'chirish: tasdiq oynasi -> ekranda darhol olinadi -> serverda; xatoda qaytariladi. Nusxasi jadvaldagi «O'chirilgan so'rovlar» varag'ida qoladi.
+  function askDelete(v, after) {
+    var n = (v.nomzodlar && v.nomzodlar.total) || 0;
+    HRG.confirm("Vakansiya so'rovini o'chirish", v.id + ' · «' + v.vakansiya + '» (' + v.filial + ") ro'yxatdan o'chiriladi." + (n ? ' Unga ' + n + " ta nomzod bog'langan: nomzodlar saqlanadi, lekin vakansiyasiz qoladi." : '') + " Nusxasi Google Sheets'dagi «O'chirilgan so'rovlar» varag'ida qoladi.", "O'chirish", true).then(function (ok) {
+      if (!ok) return;
+      var snap = HRG.data.snapshot(['vacancies']);
+      HRG.data.remove('vacancies', v.id); vacs = HRG.data.list('vacancies'); renderTable(); if (after) after();
+      HRG.mutate('vacancies.delete', { id: v.id }).then(function () { HRG.toast(v.id + " o'chirildi"); },
+        function (e) { HRG.data.restore(snap); vacs = HRG.data.list('vacancies'); renderTable(); HRG.toast(e.message, 'err'); });
+    });
+  }
+
   function filtered() {
     var q = HRG.norm(VF.q);
     return vacs.filter(function (v) {
@@ -60,6 +72,7 @@
     var cnt = document.getElementById('vk-count'); if (cnt) cnt.textContent = list.length + ' ta so\'rov';
     if (!list.length) { tableBox.appendChild(HRG.empty("So'rov topilmadi", "Filtrni o'zgartirib ko'ring.")); return; }
     var head = ['ID', 'Kompaniya', 'Filial', 'Vakansiya', 'Soni', 'Deadline', 'Qolgan kun', 'Ustuvorlik', 'Holat', "Mas'ul HR", 'Nomzodlar'];
+    var canDel = HRG.perm('vak.delete'); if (canDel) head.push('');
     var tb = h('tbody');
     list.forEach(function (v) {
       var tr = h('tr', { class: 'clickable' + (v.qolgan_kun != null && v.qolgan_kun < 0 ? ' row-bad' : ''), tabindex: '0', 'aria-label': v.id + ' ' + v.vakansiya });
@@ -78,6 +91,7 @@
       tr.appendChild(h('td', { class: 'n' }, remainCell(v)));
       tr.appendChild(h('td', null, v.ustuvorlik ? HRG.badge(v.ustuvorlik, PRIO[v.ustuvorlik] || '') : ''));
       tr.appendChild(h('td', null, hs)); tr.appendChild(h('td', null, ms)); tr.appendChild(h('td', null, stageChips(v)));
+      if (canDel) tr.appendChild(h('td', null, HRG.btn("O'chirish", 'danger ghost sm', function () { askDelete(v); })));
       tb.appendChild(tr);
     });
     tableBox.appendChild(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, head.map(function (x, i) { return h('th', { text: x, class: i === 4 || i === 6 ? 'n' : '' }); }))), tb)));
@@ -99,6 +113,7 @@
     });
     if (!canEdit) hs.disabled = ms.disabled = note.disabled = true;
     else dr.foot.appendChild(save);
+    if (HRG.perm('vak.delete')) dr.foot.appendChild(HRG.btn("O'chirish", 'danger ghost', function () { askDelete(v, function () { dr.close(); }); }));
     dr.body.appendChild(h('div', { class: 'box-hr' }, h('h4', { text: 'HR boshqaruvi' }), h('div', { class: 'form-grid' }, HRG.field('Holat', hs), HRG.field("Mas'ul HR", ms), HRG.field('HR izohi', note, { wide: true })), h('p', { class: 'muted', text: canEdit ? "Faqat shu 3 ta maydon So'rovlar jadvaliga yoziladi." : "Sizda vakansiya holatini o'zgartirish huquqi yo'q (faqat ko'rish)." })));
     dr.body.appendChild(h('h4', { class: 'sec-sm', text: "So'rov tafsilotlari" }));
     dr.body.appendChild(dl([['Deadline', HRG.fmtDate(v.deadline) + (v.qolgan_kun != null ? ' (' + (v.qolgan_kun < 0 ? Math.abs(v.qolgan_kun) + ' kun o\'tgan' : v.qolgan_kun + ' kun qoldi') + ')' : '')], ['Soni', v.soni], ['Ustuvorlik', v.ustuvorlik], ['Yuborilgan', HRG.fmtDateTime(v.yuborilgan)], ["So'rovchi", v.sorovchi + (v.sorovchi_lavozimi ? ' (' + v.sorovchi_lavozimi + ')' : '')], ['Sabab', v.sabab], ["Kim o'rniga", v.kim_orniga], ['Bandlik turi', v.bandlik], ['Ish jadvali', v.jadval], ['Maosh', sal], ['Vazifalar', v.vazifalar], ['Tajriba', v.tajriba], ["Ma'lumoti", v.malumot], ['Tillar', v.tillar], ["Qo'shimcha talablar", v.qoshimcha], ['Suhbatda qatnashadi', v.suhbat], ['Izoh', v.izoh]]));
