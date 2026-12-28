@@ -1008,7 +1008,7 @@ function aVacDelete_(user, req) {
 // ---------- AI analiz (har foydalanuvchi o'z Claude vazifasi bilan) ----------
 // So'rov va hisobotlar ALOHIDA jadvalda (AI_SHEET_ID): platforma jadvalida parol xeshlari bor, Claude unga kirmasligi kerak.
 // Har so'rov — yangi qator. Qatorlar HECH QACHON o'chirilmaydi (Claude hisobotni qator raqami bilan J:M ga yozadi).
-var SHEET_AI = 'Analizlar';
+var SHEET_AI = 'Analizlar', SHEET_AI_HELP = "Ko'rsatma";   // «Ko'rsatma»: Claude uchun to'liq ish tartibi (setupAi yozadi), qisqa so'rov shunga havola qiladi
 var AI_COLS = ['id', 'nomzod_id', 'kompaniya', 'soragan', 'soralgan', 'paket', 'cv_holat', 'cv_matn', 'run_url', 'hisobot_json', 'ball', 'xulosa', 'hisobot_vaqt'];   // A..M, tartib qat'iy
 var AI_TTL = 60, AI_CELL_MAX = 45000, AI_AGAIN_SEC = 180;
 var AI_BILIM_FOLDER_DEFAULT = '16_N0XQTO6r7dNUg9Tnwm6CB6Zo0HDZ5j';
@@ -1108,8 +1108,9 @@ function aAiGet_(user, req) {
   var c = aiCand_(user, String(req.nomzod_id || ''));
   var l = aiSince_(aiByCand_(aiRaw_(true))[c.id], c.yaratilgan);
   if (!l.length) return null;
-  var f = aiFold_(l), out = f.item;
+  var raw = aiRaw_(), f = aiFold_(l), out = f.item;
   out.report = f.report;
+  if (!out.run_url && (!out.bor || Date.parse(out.soralgan) > Date.parse(out.hisobot_vaqt))) { var rw = aiRowOf_(raw, out.id); if (rw) out.qisqa = aiQisqa_(out.id, rw); }   // yuborilmagan so'rovni Claude'da qayta ochish uchun
   out.cv_bor = !!plain_(l[l.length - 1][7]);   // «oldingi rezyume matnidan foydalanish» mumkinmi
   return out;
 }
@@ -1243,6 +1244,22 @@ function aiFire_(conn, id, row) {
   } catch (e) { return { connected: true, fired: false, error: "Claude bilan bog'lanib bo'lmadi" }; }   // xato matni jurnalga yozilmaydi (URL bo'lishi mumkin)
 }
 function aiSorov_(id, row) { return aiVazifa_() + '\n\n' + 'analiz_id: ' + id + ' | qator: ' + row; }
+// Ulashsiz yo'l: brauzer claude.ai/new?q=<shu matn> ni ochadi, foydalanuvchi faqat yuboradi. To'liq tartib jadvalning «Ko'rsatma» varag'ida.
+function aiQisqa_(id, row) {
+  return 'HR Group: nomzod tahlili. analiz_id: ' + id + ' | qator: ' + row + '\n\n' +
+    'Google Sheets konnektori orqali ' + (props_().getProperty('AI_SHEET_ID') || '') + " jadvalining «Ko'rsatma» varag'ini (A ustuni) to'liq o'qi. " +
+    "U mening o'zim yozgan ish tartibim: shu analiz uchun boshidan oxirigacha bajar va hisobotni o'sha jadvalning «Analizlar» varag'iga yoz.";
+}
+// Analiz qatorining varaqdagi raqami (i-element = i+2-qator); topilmasa 0
+function aiRowOf_(raw, id) { for (var i = 0; i < raw.length; i++) if (plain_(raw[i][0]) === id) return i + 2; return 0; }
+// «Ko'rsatma» varag'i: har satr alohida qatorda, matn formatida (formula bo'lib ketmasin)
+function aiHelpWrite_(ss) {
+  var sh = ss.getSheetByName(SHEET_AI_HELP) || ss.insertSheet(SHEET_AI_HELP), lines = aiVazifa_().split('\n');
+  sh.clear();
+  sh.getRange('A:A').setNumberFormat('@');
+  sh.getRange(1, 1, lines.length, 1).setValues(lines.map(function (l) { return [l]; }));
+  sh.setColumnWidth(1, 900);
+}
 function aAiRequest_(user, req) {
   var state = String(req.cv_state || '');
   if (['matn', 'yoq', 'oldingi'].indexOf(state) < 0) bad_("So'rov noto'g'ri.");
@@ -1269,7 +1286,7 @@ function aAiRequest_(user, req) {
   if (run.run_url) { sh.getRange(row, 9).setValue(run.run_url); rec[8] = run.run_url; }
   dropAiCache_();
   var item = aiFold_(mine.concat([rec])).item; item.cv_bor = !!cv;
-  return { item: item, connected: run.connected, fired: !!run.fired, error: run.error || '', sorov: aiSorov_(id, row) };
+  return { item: item, connected: run.connected, fired: !!run.fired, error: run.error || '', sorov: aiSorov_(id, row), qisqa: aiQisqa_(id, row) };
 }
 
 // ----- Rezyume fayli (Drive) -----
@@ -1316,6 +1333,7 @@ function setupAi() {
     p.setProperty('AI_SHEET_ID', id);
     try { DriveApp.getFileById(id).moveTo(DriveApp.getFolderById(aiBilim_())); } catch (e) { console.log("Jadvalni bilim papkasiga ko'chirib bo'lmadi: " + e.message); }
   }
+  aiHelpWrite_(ss);   // har ishga tushirishda yangilanadi (ko'rsatma matni o'zgargan bo'lishi mumkin)
   var folder = aiCvFolder_(), patched = [], who = { login: 'setupAi' };
   rowsFresh_('huquq').slice().forEach(function (r) {
     if (r.profil !== 'hr' && r.profil !== 'rekruter') return;

@@ -49,6 +49,7 @@ select{appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='htt
 .check input{width:18px;height:18px;accent-color:var(--accent)}
 .notice{padding:10px 14px;border-radius:10px;background:var(--soft);border:1px solid var(--line);font-size:.92rem;margin-bottom:12px}
 .notice.warn{background:#FFF6E0;border-color:#F2DDA2}
+.notice.ok{background:#E9F6EE;border-color:#BFE3CC}
 .pw{position:relative}
 .pw input{padding-right:92px}
 .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--accent-d);font-weight:600;cursor:pointer;padding:6px 8px;border-radius:8px}
@@ -1183,3 +1184,5 @@ table.fx{width:100%;border-collapse:collapse;font-size:.85rem}
 .air__pay{margin:10px 0}.air__pay>div:first-child{display:flex;justify-content:space-between;gap:10px}
 .air__q{padding:11px 0;border-top:1px solid var(--line)}.air__q p{margin-top:3px;font-size:.88rem;color:var(--muted)}
 @media (max-width:640px){.air__row{grid-template-columns:1fr}.air__job{grid-template-columns:minmax(0,1fr) auto}.air__when{grid-column:1/-1}}
+
+.ai-adv{margin-top:6px}.ai-adv summary{cursor:pointer;font-size:.88rem;color:var(--muted,#667)}.ai-adv .btn{margin-top:6px}

@@ -634,7 +634,8 @@
 
   /* ----- AI analiz (demo ombori: S.ai — jadval qatorlari o'rnida) ----- */
   function aiCand(u, id) { var co = cof(u), c = S.cands.filter(function (x) { return x.id === id && (!co || x.kompaniya === co); })[0]; if (!c) fail('NOT_FOUND', 'Nomzod topilmadi.'); return c; }
-  function aiConn(login) { return S.aiConn.hasOwnProperty(login) ? S.aiConn[login] : { at: S.aiAt }; }   // demoda ulanish «ulangan» deb boshlanadi
+  function aiConn(login) { return S.aiConn.hasOwnProperty(login) ? S.aiConn[login] : null; }   // demoda ham standart yo'l: ulashsiz (Claude yangi oynada ochiladi)
+  function aiQisqa(row) { return 'HR Group: nomzod tahlili. analiz_id: ' + row.id + " | qator: " + (S.ai.indexOf(row) + 2) + "\n\nDemo: haqiqiy tizimda Claude jadvaldagi «Ko'rsatma» varag'ini o'qib, tahlilni bajaradi."; }
   function aiRows(candId) {
     var list = S.ai.filter(function (r) { return r.nomzod_id === candId; });
     list.forEach(function (r) {
@@ -842,11 +843,13 @@
       S.hist.push({ vaqt: nowIso(), nomzod_id: c.id, login: u.login, tur: 'tahrir', dan: '', ga: '', matn: "AI analiz so'raldi" });
       logA(u, 'ai.request', row.id + ' ' + c.id);
       var item = aiFold(aiRows(c.id)).item; item.cv_bor = !!cv;
-      return { item: item, connected: connected, fired: connected, error: '', sorov: "Demo so'rov: HR Group AI analiz ko'rsatmasi.\n\nanaliz_id: " + row.id + ' | qator: ' + (S.ai.length + 1) };
+      return { item: item, connected: connected, fired: connected, error: '', sorov: "Demo so'rov: HR Group AI analiz ko'rsatmasi.\n\nanaliz_id: " + row.id + ' | qator: ' + (S.ai.length + 1), qisqa: aiQisqa(row) };
     },
     'ai.get': function (u, p) {
       var c = aiCand(u, p.nomzod_id), mine = aiRows(c.id); if (!mine.length) return null;
-      var f = aiFold(mine), o = f.item; o.report = f.report ? clone(f.report) : null; o.cv_bor = !!mine[mine.length - 1].cv; return o;
+      var f = aiFold(mine), o = f.item; o.report = f.report ? clone(f.report) : null; o.cv_bor = !!mine[mine.length - 1].cv;
+      var lastRow = mine[mine.length - 1]; if (!o.run_url && !lastRow.report) o.qisqa = aiQisqa(lastRow);
+      return o;
     },
     'vacancies.list': function (u) { var co = cof(u); return S.vacs.filter(function (v) { return vacIn(v, co); }).map(vacOut).reverse(); },
     'vacancies.update': function (u, p) {

@@ -189,15 +189,12 @@
         switcherEls.push(b); sw.appendChild(b);
       });
     }
-    var aiBtn = null;
-    if (HRG.ai.canAsk()) aiBtn = h('button', { class: 'btn ghost sm', id: 'ai-connect', type: 'button', title: "Claude'ni ulash", 'aria-label': "Claude'ni ulash", onclick: function () { HRG.ai.openConnect(); } }, HRG.icon('spark', 16), h('span', { class: 'hide-sm', text: " Claude'ni ulash" }));
     var top = h('header', { class: 'top' },
       h('button', { class: 'icon-btn menu-btn', type: 'button', 'aria-label': 'Menyuni ochish', onclick: function () { side.classList.toggle('open'); document.body.classList.toggle('nav-open'); } }, HRG.icon('menu', 22)),
       sw, h('div', { class: 'grow' }),
       h('div', { class: 'sync', id: 'sync-ind', role: 'status', 'aria-live': 'polite' }, h('i', { class: 'spin', 'aria-hidden': 'true' }), h('span', { class: 'sync-t hide-sm' })),
       h('button', { class: 'btn ghost sm', id: 'sync-btn', type: 'button', title: "Ma'lumotlarni serverdan qayta yuklash", 'aria-label': 'Yangilash', onclick: function () { HRG.sync({ force: true, toast: true }).then(function () { HRG.toast('Yangilandi'); }, function () { }); } }, h('span', { 'aria-hidden': 'true', text: '↻' }), h('span', { class: 'hide-sm', text: ' Yangilash' })),
       h('div', { class: 'user' }, h('span', { class: 'avatar', text: HRG.initials(u.ism) }), h('div', { class: 'user-t' }, h('b', { text: u.ism }), h('span', { text: (HRG.ROLES[u.rol] || u.rol) + (HRG.coLock() ? ' · ' + HRG.CO[HRG.coLock()].name : '') }))),
-      aiBtn,
       h('button', { class: 'btn ghost sm', type: 'button', onclick: logout }, HRG.icon('out', 16), h('span', { class: 'hide-sm', text: ' Chiqish' })));
     app.appendChild(h('div', { class: 'shell' }, side, h('div', { class: 'main' }, HRG.demo ? h('div', { class: 'demo-bar', text: "Demo rejimi — ma'lumotlar xayoliy va saqlanmaydi" }) : null, top, h('main', { id: 'view', tabindex: '-1' })),
       h('div', { class: 'nav-back', onclick: function () { side.classList.remove('open'); document.body.classList.remove('nav-open'); } })));

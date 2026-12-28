@@ -1,4 +1,4 @@
-/* HR Group — «AI analiz»: nomzodni har foydalanuvchi o'z Claude vazifasi (routine) orqali tahlil qildiradi. Hisobot js/ai-report.js bilan chiziladi.
+/* HR Group — «AI analiz»: tugma foydalanuvchining o'z Claude'ini tayyor so'rov bilan ochadi (ulash shart emas); ixtiyoriy avtomatik rejim — Claude vazifasi (routine). Hisobot js/ai-report.js bilan chiziladi.
    Claude kaliti va manzili brauzerda saqlanmaydi: faqat serverga yuboriladi. */
 (function () {
   'use strict';
@@ -68,6 +68,10 @@
     return p ? p.then(function () { return true; }, function () { return ok; }) : Promise.resolve(ok);
   }
 
+  /* ---------- Claude'ni tayyor so'rov bilan ochish (ulashsiz yo'l) ---------- */
+  function claudeUrl(q) { return 'https://claude.ai/new?q=' + encodeURIComponent(q); }
+  function claudeLink(q, label, kind) { return h('a', { class: 'btn ' + (kind || 'sm'), href: claudeUrl(q), target: '_blank', rel: 'noopener noreferrer', text: label }); }
+
   /* ---------- Rezyume yuklash ---------- */
   function extOf(name) { var m = /\.([a-z0-9]+)$/i.exec(name || ''); return m ? m[1].toLowerCase() : ''; }
   function readB64(file) {
@@ -135,7 +139,8 @@
       }));
       if (w) {
         status.appendChild(h('p', { text: x.run_url ? 'Analiz qilinmoqda, boshlandi: ' + HRG.fmtDateTime(x.soralgan) + '. Odatda bir necha daqiqa oladi, hisobot shu yerda o\'zi ochiladi.'
-          : "So'rov navbatda. Claude'ingizda so'rovni yuboring. So'ralgan: " + HRG.fmtDateTime(x.soralgan) + '.' }));
+          : "So'rov Claude'da yuborilishini kutmoqda (so'ralgan: " + HRG.fmtDateTime(x.soralgan) + "). Yuborgan bo'lsangiz, hisobot bir necha daqiqada shu yerda chiqadi." }));
+        if (!x.run_url && x.qisqa && canAsk()) status.appendChild(h('p', null, claudeLink(x.qisqa, "Claude'da ochish va yuborish", 'sm')));
         if (String(x.run_url || '').indexOf('https://claude.ai/') === 0) status.appendChild(h('p', null, h('a', { href: x.run_url, target: '_blank', rel: 'noopener noreferrer', text: "Jarayonni Claude'da ko'rish" })));
       } else if (!has) status.appendChild(h('p', { class: 'muted', text: loading ? 'Tekshirilmoqda…' : "Hali analiz yo'q" }));
       if (!has) return;
@@ -214,7 +219,7 @@
       }, function (e) { if (my === seq) upSt.textContent = "Fayl yuklanmadi: " + e.message; });
     });
 
-    var goBtn = null;
+    var goBtn = null, auto = false;   // auto: foydalanuvchi avtomatik rejimni (Claude vazifasi) ulagan
     function setGo() { if (goBtn) goBtn.disabled = cv.reading || sent; }
     function payload() {
       var src = rNone.input.checked ? 'yoq' : (rPrev && rPrev.input.checked ? 'oldingi' : 'file'), text = '';
@@ -225,56 +230,54 @@
       }
       return { nomzod_id: cand.id, cv_text: text, cv_state: src };
     }
-    function footBtn(label, kind, fn) { var b = HRG.btn(label, kind, function () { fn(b); }); m.el.querySelector('.modal-foot').appendChild(b); return b; }
-    function send(b, then) {
+    function foot() { return m.el.querySelector('.modal-foot'); }
+    function footBtn(label, kind, fn) { var b = HRG.btn(label, kind, function () { fn(b); }); foot().appendChild(b); return b; }
+    // So'rov yozilgach: Claude yangi oynada tayyor so'rov bilan ochilgan (yoki ochib bo'lmagan — havola beriladi)
+    function showSent(r, opened) {
+      HRG.clear(foot()); goBtn = null; footBtn('Yopish', 'primary', function () { m.close(); });
+      HRG.clear(connBox);
+      connBox.appendChild(h('div', { class: 'notice ok', role: 'status' },
+        h('b', { text: opened ? "Claude yangi oynada ochildi." : "So'rov tayyor." }),
+        h('span', { text: opened ? " U yerda so'rov yozilgan turibdi: yuborish (Enter) ni bosing. Hisobot bir necha daqiqada shu kartada o'zi chiqadi."
+          : " Quyidagi tugma bilan Claude'ni oching va so'rovni yuboring (Enter). Hisobot bir necha daqiqada shu kartada o'zi chiqadi." })));
+      connBox.appendChild(h('div', { class: 'row-gap' }, claudeLink(r.qisqa, opened ? "Claude'ni qayta ochish" : "Claude'ni ochish", opened ? 'sm' : 'primary sm'),
+        HRG.btn("So'rovni nusxalash", 'sm', function () { copy(r.qisqa).then(function (ok) { HRG.toast(ok ? "So'rov nusxalandi" : "Nusxalab bo'lmadi", ok ? 'ok' : 'err'); }); })));
+      connBox.appendChild(h('p', { class: 'muted ai-hint', text: "Claude'ingizda Google Sheets va Google Drive ulangan bo'lishi kerak (bir marta)." }));
+    }
+    function start(b) {
       err.textContent = '';
       var p = payload(); if (!p) return;
+      // Yangi oyna bosish paytida ochiladi (keyin ochilsa brauzer to'sadi); manzil so'rov yozilgach beriladi
+      var w = null; if (!auto) { try { w = window.open('', '_blank'); } catch (e) { w = null; } }
       sent = true; b.disabled = true;
-      HRG.mutate('ai.request', p).then(function (r) { done(r.item); then(r); }, function (e) { sent = false; b.disabled = false; err.textContent = "So'rov yuborilmadi: " + e.message; });
+      HRG.mutate('ai.request', p).then(function (r) {
+        done(r.item);
+        if (r.fired) { if (w) w.close(); m.close(); HRG.toast(r.already ? 'Analiz allaqachon boshlangan' : 'Analiz boshlandi'); return; }
+        var ok = false;
+        if (w && r.qisqa) { try { w.opener = null; w.location.href = claudeUrl(r.qisqa); ok = true; } catch (e) { ok = false; } } else if (w) w.close();
+        if (r.error) err.textContent = r.error + ". So'rov saqlandi, Claude'da qo'lda yuboring.";
+        showSent(r, ok);
+      }, function (e) { if (w) w.close(); sent = false; b.disabled = false; err.textContent = "So'rov yuborilmadi: " + e.message; });
     }
-    // Qo'lda yuborish: ko'rsatma + analiz raqami clipboard'ga
-    function showCopy(text) {
-      var msg = h('p', { class: 'ai-hint', role: 'status' });
-      var ta = h('textarea', { rows: 4, readonly: true, 'aria-label': "So'rov matni" }); ta.value = text;
-      var run = function () {
-        copy(text).then(function (ok) { msg.textContent = ok ? "So'rov nusxalandi: Claude'da qo'ying va yuboring" : "Nusxalab bo'lmadi. Quyidagi matnni belgilab, qo'lda nusxalang."; if (!ok) det.open = true; });
-      };
-      var det = h('details', null, h('summary', { text: "So'rov matni" }), ta);
+    function paintFoot() {
+      if (sent) return;
+      HRG.clear(foot());
+      footBtn('Bekor qilish', 'ghost', function () { m.close(); });
+      goBtn = footBtn(auto ? 'Analizni boshlash' : "Claude'da analiz qilish", 'primary', start);
+      setGo();
       HRG.clear(connBox);
-      connBox.appendChild(msg);
-      connBox.appendChild(h('div', { class: 'row-gap' }, HRG.btn('Qayta nusxalash', 'sm', run), h('a', { class: 'btn sm', href: 'https://claude.ai/new', target: '_blank', rel: 'noopener noreferrer', text: "claude.ai/new ni ochish" })));
-      connBox.appendChild(det);
-      run();
-    }
-    function footReset() { var f = m.el.querySelector('.modal-foot'); HRG.clear(f); goBtn = null; footBtn(sent ? 'Yopish' : 'Bekor qilish', 'ghost', function () { m.close(); }); }
-    function paintConn(connected) {
-      footReset(); HRG.clear(connBox);
-      if (connected) {
-        connBox.appendChild(h('p', { class: 'ai-ok', text: "Sizning Claude'ingiz ulangan" }));
-        connBox.appendChild(HRG.btn('Ulanishni sozlash', 'ghost sm', function () { openConnect(refreshConn); }));
-        goBtn = footBtn('Analizni boshlash', 'primary', function (b) {
-          send(b, function (r) {
-            if (r.fired) { m.close(); HRG.toast(r.already ? 'Analiz allaqachon boshlangan' : 'Analiz boshlandi'); return; }
-            footReset();
-            HRG.clear(connBox);
-            err.textContent = (r.error || "Claude ulanmagan") + ". So'rov saqlandi.";
-            connBox.appendChild(HRG.btn("So'rovni nusxalash", 'primary sm', function () { showCopy(r.sorov); }));
-          });
-        });
-        setGo();
-      } else {
-        connBox.appendChild(h('div', { class: 'notice warn', text: "Claude'ingiz hali ulanmagan. Ulang yoki so'rovni nusxalab, Claude'ga o'zingiz yuboring." }));
-        footBtn("So'rovni nusxalash", '', function (b) { send(b, function (r) { footReset(); showCopy(r.sorov); }); });
-        footBtn("Claude'ni ulash", 'primary', function () { openConnect(refreshConn); });
-      }
+      connBox.appendChild(h('p', { class: 'muted ai-hint', text: auto ? "Avtomatik rejim yoqilgan: Claude'ingiz o'zi ishga tushadi."
+        : "Tugmani bossangiz Claude tayyor so'rov bilan yangi oynada ochiladi, sizga faqat yuborish qoladi." }));
+      connBox.appendChild(h('details', { class: 'ai-adv' }, h('summary', { text: auto ? 'Avtomatik rejim sozlamasi' : 'Avtomatik rejim (ixtiyoriy)' }),
+        h('p', { class: 'muted ai-hint', text: "Claude'ni har safar ochmasdan, tugma bosilishi bilan o'zi ishlashi uchun bir marta sozlanadi." }),
+        HRG.btn('Sozlash', 'sm', function () { openConnect(refreshConn); })));
     }
     function refreshConn() {
       if (sent) return;
-      HRG.api('ai.conn.get').then(function (r) { if (!sent) paintConn(r.connected); }, function (e) { HRG.clear(connBox); err.textContent = e.message; });
+      HRG.api('ai.conn.get').then(function (r) { if (!sent) { auto = !!r.connected; paintFoot(); } }, function () { });
     }
     m = HRG.modal({ title: "Ma'lumotlar asosida analiz", body: form, actions: [] });
-    footReset();
-    connBox.appendChild(h('p', { class: 'muted', text: 'Claude ulanishi tekshirilmoqda…' }));
+    paintFoot();
     refreshConn();
   }
 
@@ -307,6 +310,7 @@
       }, function (e) { if (b) b.disabled = false; err.textContent = e.message; });
     }
     var body = h('div', { class: 'ai-form' }, st,
+      h('p', { class: 'muted', text: "Bu shart emas: analiz tugmasi busiz ham ishlaydi (Claude yangi oynada ochiladi). Avtomatik rejimda Claude'ni ochish va yuborish kerak bo'lmaydi." }),
       h('ol', { class: 'ai-steps' },
         h('li', { text: "Claude'da (claude.ai) Google Sheets va Google Drive ulangan bo'lsin. Google akkauntingizga AI analiz jadvali va umumiy papkaga ruxsat berilgan bo'lishi kerak." }),
         h('li', null, h('span', { text: "Claude'da yangi vazifa (routine) oching, ko'rsatma sifatida quyidagi matnni qo'ying." }), h('div', null, copyBtn),
@@ -315,7 +319,7 @@
       HRG.field('Fire manzili', url), HRG.field('Kalit', key),
       h('p', { class: 'muted ai-hint', text: "Kalit serverda saqlanadi, hech kimga ko'rsatilmaydi va faqat siz bosgan analizlar uchun ishlatiladi." }),
       off, err);
-    var m = HRG.modal({ title: "Claude'ni ulash", body: body, onClose: onClose, actions: [
+    var m = HRG.modal({ title: "Avtomatik rejim (ixtiyoriy)", body: body, onClose: onClose, actions: [
       { label: 'Yopish', kind: 'ghost', onClick: function (c) { c(); } },
       { label: 'Saqlash', kind: 'primary', onClick: function (c, b) {
         var u = url.value.trim(), k = key.value.trim();
