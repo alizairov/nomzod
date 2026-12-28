@@ -34,7 +34,7 @@
   function loadDemo() {
     if (!DEMO || window.HRG.mock) return Promise.resolve();
     window.HRG_MOCK_LAT = 300;
-    return ['filial', 'ob-seed', 'ob2-seed', 'loyiha-seed', 'org-seed', 'perms', 'mock'].reduce(function (p, n) { return p.then(function () { return loadScript('../js/' + n + '.js?v=26'); }); }, Promise.resolve());
+    return ['filial', 'ob-seed', 'ob2-seed', 'loyiha-seed', 'org-seed', 'perms', 'mock'].reduce(function (p, n) { return p.then(function () { return loadScript('../js/' + n + '.js?v=27'); }); }, Promise.resolve());
   }
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } return null; }
   function errBox(title, text, retry, extra) {
@@ -89,6 +89,7 @@
   function once(key, fn) { if (busy[key]) return; busy[key] = true; var done = function () { delete busy[key]; }; var r = fn(); if (r && r.then) r.then(done, done); else done(); }
   function merge(st) { if (st) Object.keys(st).forEach(function (k) { D[k] = st[k]; }); }
   function writable() { return D.plan.yozish !== false; }
+  function nazNomi(n) { return n.kun === 30 && (!n.nomi || /^30-kun nazorati$/i.test(n.nomi)) ? 'Yakuniy nazorat (25–26-kun)' : n.nomi; }   // ichki kalit kun 30 o'zgarmaydi, ko'rinadigan nom — yakuniy nazorat
 
   /* ---------- Kirish ---------- */
   function fmtPhone(v) {
@@ -131,7 +132,7 @@
       return api('obMe');
     }).then(function (d) {
       if (!d) return;
-      if (d.eski_rejim) { window.XD_TOKEN = TOKEN; window.XD_DEMO = DEMO; return loadScript('eski.js?v=26').then(function () { window.XodimEski.start(); }); }
+      if (d.eski_rejim) { window.XD_TOKEN = TOKEN; window.XD_DEMO = DEMO; return loadScript('eski.js?v=27').then(function () { window.XodimEski.start(); }); }
       D = d; window.removeEventListener('hashchange', route); window.addEventListener('hashchange', route); route();
     }, fatal);
   }
@@ -184,8 +185,9 @@
     if (!D.orientatsiya && writable()) w.appendChild(h('div', { class: 'xd-cta' }, h('div', null, h('b', { text: 'Avval «Kirish qismi» bilan tanishing' }), h('p', { text: "Platforma qanday ishlashini bilib oling. Shundan keyin kunlar ochiladi." })), HRG.btn('Boshlash', 'primary', function () { setHash('/o'); })));
     var open = (D.nazorat && D.nazorat.ochiq) || [];
     open.forEach(function (n) {
-      w.appendChild(h('div', { class: 'xd-test-card' }, h('div', null, h('b', { text: n.nomi + ': test ochiq' }), h('p', { text: n.savol_soni + ' savol · ' + n.vaqt_daqiqa + ' daqiqa · bir urinish. Tayyor bo\'lganda boshlang.' })), HRG.btn('Testni boshlash', 'primary', function () { nazTest(n); })));
+      w.appendChild(h('div', { class: 'xd-test-card' }, h('div', null, h('b', { text: nazNomi(n) + ': test ochiq' }), h('p', { text: n.savol_soni + ' savol · ' + n.vaqt_daqiqa + ' daqiqa · bir urinish. Tayyor bo\'lganda boshlang.' })), HRG.btn('Testni boshlash', 'primary', function () { nazTest(n); })));
     });
+    (D.sorovnoma || []).forEach(function (x) { if (x.ochiq && !x.topshirilgan) w.appendChild(surveyCard(x)); });   // 8-kun va yakuniy so'rovnoma: ochiq va hali topshirilmagan bo'lsa
     var tex = kontBy('texnik'), texLocked = tex.length && tex.every(function (k) { return k.qulf; }), od = tex.reduce(function (m, k) { return k.ochilish_kun ? Math.min(m, k.ochilish_kun) : m; }, 999);
     var grid = h('div', { class: 'xd-grid' });
     grid.appendChild(tile('orientation', 'Kirish qismi', D.orientatsiya ? 'Tanishilgan' : 'Boshlang', '/o', { done: D.orientatsiya, hot: !D.orientatsiya }));
@@ -194,7 +196,7 @@
     grid.appendChild(tile('skript', 'Sotuv skriptlari', 'Namunalar', '/s'));
     grid.appendChild(tile('texnik', 'Texnik materiallar', texLocked ? od + '-kundan ochiladi' : tex.length + ' ta material', '/t', { lock: texLocked, open: false, lockText: "Texnik materiallar " + od + "-kundan ochiladi." }));
     grid.appendChild(tile('mundarija', 'Mundarija', 'Kunlar va vazifalar', '/d'));
-    grid.appendChild(tile('nazorat', 'Nazorat kunlari', '7 · 15 · 30-kun', '/n'));
+    grid.appendChild(tile('nazorat', 'Nazorat kunlari', '7 · 15 · 25–26-kun', '/n'));
     w.appendChild(grid);
     w.appendChild(h('h2', { class: 'xd-h2' }, 'Kunlar'));
     w.appendChild(daysList());
@@ -424,13 +426,39 @@
     }, fail2); });
   }
 
+  /* ---------- So'rovnoma (8-kun va yakuniy): baho 1–5 + 3 ta qisqa savol. HR javobni ism bilan ko'radi ---------- */
+  function surveyCard(x) {
+    var ball = 0, val = {}, err = h('div', { class: 'form-err', role: 'alert' }), card = h('section', { class: 'xd-card xd-survey', 'aria-label': x.nomi });
+    var stars = h('div'), paint = function () { HRG.clear(stars); stars.appendChild(HRG.stars(ball, function (n) { ball = n; paint(); })); }; paint();
+    var Q = [['kutilma', "Ish o'zingiz kutgandek chiqdimi?"], ['yordam', 'Kim sizga ko\'proq yordam berdi?'], ['tushunarsiz', 'Nima tushunarsiz qoldi?']];
+    var send = HRG.btn('Yuborish', 'primary', function () {
+      err.textContent = ''; if (!ball) { err.textContent = 'Iltimos, bahoni tanlang (1–5 yulduz).'; return; }
+      send.disabled = true; send.textContent = 'Yuborilmoqda…';
+      api('obEmployeeSurvey', { davr: x.davr, ball: ball, javoblar: val }).then(function () {
+        x.topshirilgan = true; HRG.clear(card);
+        card.appendChild(h('h2', { text: 'Rahmat!' })); card.appendChild(h('p', { class: 'muted', text: "Javobingiz qabul qilindi. Fikringiz onboardingni yaxshilashga yordam beradi." }));
+        HRG.toast('Rahmat! Javobingiz yuborildi');
+      }, function (e) { send.disabled = false; send.textContent = 'Yuborish'; if (e && (e.code === 'UNAUTH' || e.code === 'BAD_LINK' || e.code === 'REVOKED')) fatal(e); else err.textContent = (e && e.message) || 'Yuborib bo\'lmadi.'; });
+    });
+    card.appendChild(h('h2', { text: x.nomi }));
+    card.appendChild(h('p', { class: 'muted', text: x.davr === '8' ? "Ishga chiqqaningizga bir hafta bo'ldi. Onboardingni 1 dan 5 gacha baholang." : "Sinov muddati yakuniga yaqinlashdi. Onboarding qanday o'tdi? 1 dan 5 gacha baholang." }));
+    card.appendChild(h('p', { class: 'xd-anon', text: "Diqqat: bu so'rovnoma anonim emas. HR javoblaringizni ismingiz bilan ko'radi." }));
+    card.appendChild(stars);
+    Q.forEach(function (q) {
+      var ta = h('textarea', { rows: 2, maxlength: 500, 'aria-label': q[1], placeholder: 'Ixtiyoriy' }); ta.addEventListener('input', function () { val[q[0]] = ta.value; });
+      card.appendChild(h('label', { class: 'xd-sl', text: q[1] })); card.appendChild(ta);
+    });
+    card.appendChild(err); card.appendChild(send);
+    return card;
+  }
+
   /* ---------- Nazorat ---------- */
   function nazoratPage(w) {
     w.appendChild(back('/')); w.appendChild(h('h1', { class: 'xd-h1', text: 'Nazorat kunlari' }));
     var info = (D.nazorat && D.nazorat.info) || []; if (!info.length) w.appendChild(h('div', { class: 'xd-empty', text: 'Nazorat sozlanmagan.' }));
     info.forEach(function (n) {
       var st = { yopiq: ['Hali ochilmagan', ''], ochiq: ['Test ochiq', 'info'], topshirildi: ['Test topshirilgan', 'warn'], baholandi: ['Baholangan', 'ok'] }[n.holat] || ['', ''];
-      var c = h('article', { class: 'xd-card' }, h('div', { class: 'row-between' }, h('h2', { text: n.nomi }), HRG.badge(st[0], st[1])), h('p', { class: 'muted', text: n.info }),
+      var c = h('article', { class: 'xd-card' }, h('div', { class: 'row-between' }, h('h2', { text: nazNomi(n) }), HRG.badge(st[0], st[1])), h('p', { class: 'muted', text: n.info }),
         h('div', { class: 'xd-chips' }, h('span', { class: 'xd-chip', text: n.savol_soni + ' savol' }), h('span', { class: 'xd-chip', text: n.vaqt_daqiqa + ' daqiqa' }), h('span', { class: 'xd-chip', text: "o'tish " + n.otish_foiz + '%' })));
       if (n.test_ball != null || n.suhbat_foiz != null) c.appendChild(h('p', null, 'Natija: test ', h('b', { text: n.test_ball != null ? n.test_ball + '%' : '—' }), ', suhbat ', h('b', { text: n.suhbat_foiz != null ? n.suhbat_foiz + '%' : '—' })));
       if (n.holat === 'ochiq' && writable()) c.appendChild(HRG.btn('Testni boshlash', 'primary', function () { nazTest(n); }));
@@ -438,7 +466,7 @@
     });
   }
   function nazTest(n) {
-    HRG.confirm(n.nomi, 'Test ' + n.vaqt_daqiqa + " daqiqa davom etadi va bitta urinish beriladi. To'g'ri javoblar ko'rsatilmaydi. Boshlaymizmi?", 'Boshlash').then(function (ok) { if (ok) run(); });
+    HRG.confirm(nazNomi(n), 'Test ' + n.vaqt_daqiqa + " daqiqa davom etadi va bitta urinish beriladi. To'g'ri javoblar ko'rsatilmaydi. Boshlaymizmi?", 'Boshlash').then(function (ok) { if (ok) run(); });
     function run() {
       var ov = overlay(); ov.appendChild(h('div', { class: 'xd-test-in' }, HRG.skeleton(2)));
       var timer = 0, cur = 0, answers = [], deadline = 0, qsx = [], sending = false, finished = false;

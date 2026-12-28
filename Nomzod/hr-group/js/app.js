@@ -54,6 +54,7 @@
     clipcheck: 'M9 4h6v3H9zM8 5.5H6a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1h-2M9 14l2 2 4-4',
     shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4', lock: 'M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3M12 15v2',
     pencil: 'M4 20h4L19 9l-4-4L4 16z', trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6', dots: 'M5 12h.01M12 12h.01M19 12h.01',
+    spark: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 16l.8 2.2L22 19l-2.2.8L19 22',
     org: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4', undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3', pulse: 'M3 12h4l3-8 4 16 3-8h4', star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z', info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 11v5M12 8h.01'
   };
   HRG.icon = function (n, size) {
@@ -188,12 +189,15 @@
         switcherEls.push(b); sw.appendChild(b);
       });
     }
+    var aiBtn = null;
+    if (HRG.ai.canAsk()) aiBtn = h('button', { class: 'btn ghost sm', id: 'ai-connect', type: 'button', title: "Claude'ni ulash", 'aria-label': "Claude'ni ulash", onclick: function () { HRG.ai.openConnect(); } }, HRG.icon('spark', 16), h('span', { class: 'hide-sm', text: " Claude'ni ulash" }));
     var top = h('header', { class: 'top' },
       h('button', { class: 'icon-btn menu-btn', type: 'button', 'aria-label': 'Menyuni ochish', onclick: function () { side.classList.toggle('open'); document.body.classList.toggle('nav-open'); } }, HRG.icon('menu', 22)),
       sw, h('div', { class: 'grow' }),
       h('div', { class: 'sync', id: 'sync-ind', role: 'status', 'aria-live': 'polite' }, h('i', { class: 'spin', 'aria-hidden': 'true' }), h('span', { class: 'sync-t hide-sm' })),
       h('button', { class: 'btn ghost sm', id: 'sync-btn', type: 'button', title: "Ma'lumotlarni serverdan qayta yuklash", 'aria-label': 'Yangilash', onclick: function () { HRG.sync({ force: true, toast: true }).then(function () { HRG.toast('Yangilandi'); }, function () { }); } }, h('span', { 'aria-hidden': 'true', text: '↻' }), h('span', { class: 'hide-sm', text: ' Yangilash' })),
       h('div', { class: 'user' }, h('span', { class: 'avatar', text: HRG.initials(u.ism) }), h('div', { class: 'user-t' }, h('b', { text: u.ism }), h('span', { text: (HRG.ROLES[u.rol] || u.rol) + (HRG.coLock() ? ' · ' + HRG.CO[HRG.coLock()].name : '') }))),
+      aiBtn,
       h('button', { class: 'btn ghost sm', type: 'button', onclick: logout }, HRG.icon('out', 16), h('span', { class: 'hide-sm', text: ' Chiqish' })));
     app.appendChild(h('div', { class: 'shell' }, side, h('div', { class: 'main' }, HRG.demo ? h('div', { class: 'demo-bar', text: "Demo rejimi — ma'lumotlar xayoliy va saqlanmaydi" }) : null, top, h('main', { id: 'view', tabindex: '-1' })),
       h('div', { class: 'nav-back', onclick: function () { side.classList.remove('open'); document.body.classList.remove('nav-open'); } })));

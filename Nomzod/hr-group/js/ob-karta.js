@@ -43,9 +43,15 @@
     var cal = OBX.calDay(p), b = p.bosqich;
     if (b === 'jarayonda' && cal >= 8) return "7-kun nazorati vaqti o'tdi";
     if (b === 'kun7' && cal >= 16) return "15-kun nazorati vaqti o'tdi";
-    if (b === 'kun15' && cal >= 31) return "30-kun nazorati vaqti o'tdi";
+    if (b === 'kun15' && cal >= 27) return OBX.nazLabel(30) + " vaqti o'tdi";   // yakuniy nazorat 25–26-kunlarda (muddat — 26-kun); sinov 30-kunda tugaydi
     if (b === 'kun30' && cal >= 36) return 'Yakuniy qaror kutilmoqda';
     return '';
+  };
+  // Qabul qilingan xodim: 60/90-kun uchrashuvi (5-bosqich vazifasi) 3 kun ichida yoki o'tib ketgan bo'lsa ogohlantirish matni (yoki '')
+  OBX.afterWarn = function (p) {
+    var lim = HRG.addDays(HRG.today(), 3);
+    return OBX.tasksOf(p.id).filter(function (t) { return t.bosqich === 5 && t.holat !== 'Bajarildi' && t.muddat && t.muddat <= lim; }).sort(function (a, b) { return a.muddat < b.muddat ? -1 : a.muddat > b.muddat ? 1 : 0; })
+      .map(function (t) { return HRG.dayDiff(p.boshlanish, t.muddat) + '-kun uchrashuvi: ' + HRG.fmtDate(t.muddat).slice(0, 5) + (t.muddat < HRG.today() ? ' (kechikdi)' : ''); }).join(' · ');
   };
   OBX.natOf = function (planId, kun) { return L('obNat').filter(function (n) { return n.reja_id === planId && n.kun === kun; })[0] || null; };
   OBX.nazCfg = function (p, kun) { return L('obNaz').filter(function (c) { return c.shablon_id === p.shablon_id && c.kun === kun; })[0] || null; };
@@ -74,13 +80,13 @@
   function natUpd(nat) { upsertLocal('obNat', nat); }
   OBX.paneNazorat = function (pane, c) {
     var p = c.plan(), cfgs = L('obNaz').filter(function (x) { return x.shablon_id === p.shablon_id && x.kun > 0; }).sort(function (a, b) { return a.kun - b.kun; });
-    if (!cfgs.length) { pane.appendChild(HRG.empty('Nazorat sozlanmagan', "«Onboarding bazasi > Nazorat» bo'limida 7/15/30-kun nazoratini sozlang.")); return; }
+    if (!cfgs.length) { pane.appendChild(HRG.empty('Nazorat sozlanmagan', "«Onboarding bazasi > Nazorat» bo'limida 7/15/yakuniy nazoratni sozlang.")); return; }
     cfgs.forEach(function (cfg) { pane.appendChild(nazCard(c, p, cfg)); });
   };
   function nazCard(c, p, cfg) {
     var nat = OBX.natOf(p.id, cfg.kun), st = nat ? nat.holat : 'yopiq', bs = NAT_ST[st] || NAT_ST.yopiq, EDIT = c.EDIT, root = h('section', { class: 'card ob-naz' });
     var mez = mezonlarOf(cfg), draft = { suhbat: Object.assign({}, nat && nat.suhbat || {}), xulosa: nat ? nat.xulosa : '', qaror: nat ? nat.qaror : '' };
-    root.appendChild(h('div', { class: 'row-between' }, h('h3', { class: 'ob-h3', text: cfg.nomi }), HRG.badge(bs[0], bs[1])));
+    root.appendChild(h('div', { class: 'row-between' }, h('h3', { class: 'ob-h3', text: OBX.nazLabel(cfg.kun, cfg.nomi) }), HRG.badge(bs[0], bs[1])));
     root.appendChild(h('p', { class: 'muted', text: 'Test: ' + cfg.savol_soni + ' savol · ' + cfg.vaqt_daqiqa + ' daqiqa · o\'tish ' + cfg.otish_foiz + '% · suhbat ' + cfg.suhbat_otish_foiz + '%' }));
     // test natijasi
     var box = h('div', { class: 'ob-naz-test' });
@@ -286,7 +292,7 @@
       ct.appendChild(h('p', { text: 'Boshlanish: ' + HRG.fmtDate(p.boshlanish) + ' · Progress: ' + st.pct + '%' + ' · Holat: ' + p.holat }));
       L('obNaz').filter(function (x) { return x.shablon_id === p.shablon_id && x.kun > 0; }).sort(function (a, b2) { return a.kun - b2.kun; }).forEach(function (cfg) {
         var n = OBX.natOf(p.id, cfg.kun);
-        ct.appendChild(h('h3', { text: cfg.nomi }));
+        ct.appendChild(h('h3', { text: OBX.nazLabel(cfg.kun, cfg.nomi) }));
         ct.appendChild(h('p', { text: 'Test: ' + (n && n.test_ball != null ? n.test_ball + '%' : '—') + ' · Suhbat: ' + (n && n.suhbat_foiz != null ? n.suhbat_foiz + '%' : '—') + ' · Qaror: ' + (n && QAROR[n.qaror] ? QAROR[n.qaror][0] : '—') }));
         if (n && n.xulosa) ct.appendChild(h('p', { text: 'Xulosa: ' + n.xulosa }));
       });

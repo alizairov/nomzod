@@ -47,6 +47,7 @@ Eslatma: skript egasi (Execute as Me) Xodimlar va So'rovlar jadvallariga kirish 
 | Vazifalar | hammasi | hammasi | faqat o'ziga biriktirilgan yoki o'zi yaratgan |
 | Xodimlar ro'yxati va holati, Xodimlar statistikasi | + | + | yo'q (serverda ham taqiqlangan) |
 | Nomzodni o'chirish | + | + | yo'q (arxivlash mumkin) |
+| AI analiz: o'z Claude'ini ulash va nomzodni tahlil qildirish (`kanban.ai`) | + | + | + |
 | Vakansiya so'rovini o'chirish (`vak.delete`; nusxasi «O'chirilgan so'rovlar» varag'ida qoladi) | + | yo'q | yo'q |
 | Onboarding (rejalar, shablonlar, testlar) | + | + | yo'q (serverda ham taqiqlangan) |
 | Onboardingni o'chirish | + | yo'q | yo'q |
@@ -118,7 +119,7 @@ Yangi xodim uchun kunlik reja, nazorat testlari va HR kuzatuvi. Eski onboarding 
 
 **Xavfsizlik.** Parol hash+salt serverda qoladi; nazorat savollarining to'g'ri javoblari va tanlangan savollar brauzerga yuborilmaydi; kirish: telefon + 6 xonali parol, sessiya tokeni `obs_…`; qabul qilingan xodim faqat o'qiydi, rad etilganning kirishi yopiladi.
 
-**Deploy tartibi.** 1) HRGroup.gs ni yangilab, yangi versiya deploy qiling. 2) Editorda `setupOnboarding2()` ni bir marta ishga tushiring (idempotent: jadvallar, boshlang'ich kontent, testlar, kunlar). 3) `authorizeOnboarding2()` ni ishga tushirib, Drive/UrlFetch ruxsatlarini bering. 4) Script Properties: `GEMINI_API_KEY` (AI tahlil uchun), ixtiyoriy `GEMINI_MODEL`, `OB_AUDIO_FOLDER_ID`. 5) Frontend (`?v=26`) ni joylang. 6) **Savod:** editorda `ob3UpdateSavod()` ni bir marta ishga tushiring — Savod call centre (TP-0007, shablon yo'q bo'lsa yaratiladi) va administrator (TP-0006) kontenti, kunlari, testlari va nazorat sozlamalarini yozadi (upsert: HR tahrirlagan kontentga tegilmaydi; qayta ishga tushirish xavfsiz). `setupOnboarding2()` ham Savod seed'ini faqat yo'q id lar bo'yicha qo'shadi. Kontent `shablon_id` bo'yicha ajratiladi: bo'sh — kompaniyaning hamma shablonlari, TP-0007 — faqat call centre, TP-0006 — faqat administrator.
+**Deploy tartibi.** 1) HRGroup.gs ni yangilab, yangi versiya deploy qiling. 2) Editorda `setupOnboarding2()` ni bir marta ishga tushiring (idempotent: jadvallar, boshlang'ich kontent, testlar, kunlar). 3) `authorizeOnboarding2()` ni ishga tushirib, Drive/UrlFetch ruxsatlarini bering. 4) Script Properties: `GEMINI_API_KEY` (AI tahlil uchun), ixtiyoriy `GEMINI_MODEL`, `OB_AUDIO_FOLDER_ID`. 5) Frontend (`?v=27`) ni joylang. 6) **Savod:** editorda `ob3UpdateSavod()` ni bir marta ishga tushiring — Savod call centre (TP-0007, shablon yo'q bo'lsa yaratiladi) va administrator (TP-0006) kontenti, kunlari, testlari va nazorat sozlamalarini yozadi (upsert: HR tahrirlagan kontentga tegilmaydi; qayta ishga tushirish xavfsiz). `setupOnboarding2()` ham Savod seed'ini faqat yo'q id lar bo'yicha qo'shadi. Kontent `shablon_id` bo'yicha ajratiladi: bo'sh — kompaniyaning hamma shablonlari, TP-0007 — faqat call centre, TP-0006 — faqat administrator.
 
 **Yozma javobli vazifalar, belgilar navbati, «Orqaga».** Kunlik reja vazifasida `javob: true` bo'lsa (Onboarding bazasi > Kunlik reja > «Yozma javob»), xodim belgi o'rniga matn (kamida 10 belgi) yozib «Javobni saqlash» ni bosadi; matn `obprog.qoshimcha` da `{"javob":"…"}` ko'rinishida saqlanadi va HR uchun xodim kartasi > Progress da vazifa ostida ko'rinadi. Xodim sahifasida belgilar darrov o'zgaradi va serverga ketma-ket (navbat bilan) yuboriladi; «Kun testini boshlash» navbat bo'shaguncha kutadi, xato bo'lsa faqat o'sha belgi qaytariladi. Material yoki bo'lim kun sahifasidan ochilsa, «Orqaga» tugmasi shu kunga qaytaradi («N-kunga qaytish»); sahifa yangilansa oddiy xatti-harakatga qaytadi. «Orientation» bo'limi foydalanuvchiga «Kirish qismi» deb ko'rsatiladi (ichki kalit o'zgarmagan).
 
@@ -179,6 +180,38 @@ Platforma tez ishlashi uchun bir nechta kesh qatlami bor. Bilib qo'yish kerak bo
 ## PDF eksport
 Dashboard sahifalarida (va «Shartnoma ishlari»da) «PDF yuklab olish» (A4, ikkala logotip, filtrlar, sana, kim eksport qilgani; diagramma kartalari sahifa chegarasida kesilmaydi). html2pdf.js cdnjs'dan bosilganda yuklanadi; yuklanmasa, brauzerning chop etish oynasi ochiladi (PDF sifatida saqlash mumkin).
 
+## AI analiz (Claude)
+Nomzod kartasidagi **«Ma'lumotlar asosida analiz»** tugmasi bosgan foydalanuvchining **o'z** Claude vazifasini (routine, API trigger) ishga tushiradi. Claude ma'lumotni alohida Google Sheets jadvalidan o'qiydi, hisobotni o'sha jadvalga yozadi, platforma uni kartada chizadi. Doskada nishon: `AI 78` (≥70 yashil, ≥50 sariq, past bo'lsa qizil) yoki `AI …` (kutilmoqda).
+
+**Qanday ishlaydi**
+1. Tugma > rezyume (PDF/DOCX matni brauzerda olinadi, fayl Drive'ga yuklanadi; yoki oldingi matn; yoki rezyumesiz).
+2. Server «Analizlar» varag'iga yangi qator yozadi (paket: nomzod, izohlar, vakansiya so'rovi, lavozim pasporti va yo'riqnomasi; telefon va Telegram maydonlari kirmaydi, lekin rezyume matni va izohlar o'zgartirilmasdan ketadi).
+3. Foydalanuvchi ulangan bo'lsa vazifa ishga tushadi (`analiz_id: A-0001 | qator: 2`). Ulanmagan yoki xato bo'lsa «So'rovni nusxalash» bilan qo'lda yuboriladi.
+4. Claude J:M kataklariga hisobotni yozadi. Panel ochiq bo'lsa har 20 soniyada tekshiradi; aks holda keyingi sinxronlashda xabar chiqadi.
+
+**Bir marta o'rnatish** (deploydan keyin): muharrirda `setupAi` ni Run qiling (qayta ishga tushirish xavfsiz). U «HR Group — AI analiz» jadvalini va «HR Group — Rezyumelar» papkasini umumiy bilim papkasi ichida yaratadi, saqlangan HR/Rekruter profillariga `kanban.ai` qo'shadi va ikkala havolani jurnalga chiqaradi. Keyin Web app'ni yangi versiya bilan qayta deploy qiling.
+
+**Muhim: ruxsatlar.** Har foydalanuvchining Claude'i ulangan Google akkaunti AI jadvaliga **tahrirlash**, bilim papkasiga esa kamida **o'qish** huquqiga ega bo'lishi kerak. Jadval va rezyumelar bilim papkasida turadi: papkaga kirgan har kim ularni ko'radi, shuning uchun papkaga faqat HR jamoasini qo'shing.
+
+| Script Property | Mazmuni |
+|---|---|
+| `AI_SHEET_ID` | AI jadvali (setupAi yozadi). Platforma jadvalidan alohida: unda parol xeshlari yo'q |
+| `AI_CV_FOLDER_ID` | Rezyumelar papkasi (setupAi yozadi; o'chirilsa qayta yaratiladi) |
+| `AI_BILIM_FOLDER_ID` | Ixtiyoriy: kompaniya hujjatlari papkasi (standart qiymat HRGroup.gs da) |
+| `AIFIRE_<login>` | Foydalanuvchining `{url, token, at}` ulanishi. Platformadan yoziladi, hech qachon qaytarilmaydi |
+
+**«Analizlar» varag'i ustunlari** (tartibni o'zgartirmang, qatorlarni o'chirmang va saralamang: Claude qator raqami bilan yozadi):
+`A id, B nomzod_id, C kompaniya, D soragan, E soralgan, F paket, G cv_holat, H cv_matn, I run_url, J hisobot_json, K ball, L xulosa, M hisobot_vaqt`. Har so'rov yangi qator; nomzod uchun oxirgisi amalda, yangisi tayyor bo'lguncha eski hisobot ko'rinib turadi.
+
+**Ruxsat:** `kanban.ai` (standart: admin, HR, Rekruter). Hisobotni `kanban.view` borlar ko'radi. Kompaniyaga biriktirilgan hisob faqat ko'radi.
+
+**Har foydalanuvchi o'z Claude'ini ulaydi** (yuqori paneldagi «Claude'ni ulash»):
+1. claude.ai'da Google Sheets va Google Drive konnektorlarini ulang.
+2. Yangi vazifa (routine) oching, ko'rsatma sifatida «Ko'rsatmani nusxalash» bergan matnni qo'ying.
+3. Vazifaga API trigger qo'shing; berilgan `…/fire` manzili va `sk-ant-…` kalitni platformaga kiriting.
+
+**Kod:** backend `apps-script/HRGroup.gs` («AI analiz» bo'limi), frontend `js/ai.js`, `js/ai-report.js`, `js/cv-text.js`, `vendor/` (pdf.js). Vazifa matni `aiVazifa_()` da; u `Nomzod/assets/analiz/tayyorla.py` ni GitHub `main` dan oladi.
+
 ## Topshirish (handover) ro'yxati
 1. 3 ta jadvalning (Xodimlar, So'rovlar, HR Group — Platforma) egaligini kompaniya Google hisobiga o'tkazing yoki nusxa oling.
 2. Yangi hisobda yangi Apps Script loyihasi yarating, `HRGroup.gs` ni qo'ying, Script Properties'da 3 ta jadval ID'sini (`XODIMLAR_SHEET_ID`, `SOROV_SHEET_ID`, `PLATFORMA_SHEET_ID`) yangilang. Anketa va so'rov formalarining skriptlarida ham jadval ID'si bo'lsa, yangilang.
@@ -188,6 +221,7 @@ Dashboard sahifalarida (va «Shartnoma ishlari»da) «PDF yuklab olish» (A4, ik
 6. **Barcha parollarni almashtiring** (Sozlamalar > Parolni tiklash), keraksiz foydalanuvchilarni o'chiring, `ali` o'rniga kompaniya administratorini qo'shing.
 7. `nmzd.uz/hr-group/` dan yangi manzilga yo'naltirish (redirect) qo'ying, so'ng eski nusxani o'chiring.
 8. Eski Apps Script deploy'ini arxivlang (Manage deployments).
+9. AI analiz: yangi hisobda `setupAi` ni ishga tushiring (yoki AI jadvali va rezyume papkasini ko'chirib, `AI_SHEET_ID`, `AI_CV_FOLDER_ID`, `AI_BILIM_FOLDER_ID` ni yozing), `AI_BILIM_FOLDER_ID` ni kompaniya papkasiga almashtiring, eski `AIFIRE_*` property'larini o'chiring (har foydalanuvchi qayta ulaydi), `AI_RAW` manzilini tekshiring.
 
 ## Ma'lum cheklovlar
 - Token muddati 6 soat (CacheService maksimumi). Bu faqat HR kirish sessiyasiga tegishli; xodim havolasi (onboarding tokeni) jadvalda turadi va yangilanmaguncha yoki holat «Xayrlashildi» bo'lmaguncha ishlaydi.
@@ -208,3 +242,10 @@ Kompaniya rahbariyati uchun alohida kabinet: asosan **xulosalar** va statistika.
 
 ## Onboarding: 15 kunlik reja (2026-12-16)
 HRGroup.gs dagi `ob4Avto_` va `ob4Savod_` kunlik rejani tuzadi (Avto Akbar 19, Savod call centre 16, Savod administrator 20 kun-modul). Jonli jadvalga muharrirdan bir marta `ob4YangiReja` yozadi: eski seed kunlari va kunlik testlar o'chadi, HR tahrir qilgan materiallarga tegilmaydi, qayta ishga tushirish xavfsiz. Seed o'zgarsa, `node apps-script/make-ob2-seed.js` ni ishga tushiring.
+
+## Onboarding: yakuniy nazorat 26-kun, 60/90-kun uchrashuvlari, so'rovnomalar
+- Yakuniy nazorat 30-kundan 25–26-kunga ko'chdi (sinov baribir 30-kunda tugaydi). Ichki kalitlar o'zgarmagan (`kun30`, `kun=30`); ko'rinadigan nom `nazLabel`/`obKunLabel_` orqali beriladi. Kechikish: 26-kundan keyin.
+- 6-bosqich "Sinovdan keyin": 60 va 90-kun uchrashuvlari (HR + bo'lim rahbari). Sinov tugamaguncha progress va kechikishga hisoblanmaydi; "Yakunlandi" rejalarda ko'rinadi. "Qabul qilindi" kartasida 3 kun qolganda ogohlantirish chiqadi.
+- So'rovnomalar (8-kun va yakuniy): `obEmployeeSurvey` (`davr`, `javoblar`), `obMe.sorovnoma`. Anonim emas. Yakuniysi 25-kundan ochiladi, qabuldan keyin 45-kungacha topshiriladi.
+- Boshlanishdan oldingi vazifalar: shablon vazifasida kun -30..365 (masalan -3 = "3 kun oldin").
+- Joylash: `HRGroup.gs` ni deploy qiling, so'ng muharrirdan `ob5Qoshimcha()` ni BIR MARTA ishga tushiring (qayta ishga tushirsa ham zarar yo'q; HR tahrirlagan matnlarga tegmaydi, mavjud rejalarni o'zgartirmaydi). Frontend: `?v=27`. `js/ob-seed.js` o'zgarmagan, `js/ob2-seed.js` `make-ob2-seed.js` bilan qayta yaratilgan.

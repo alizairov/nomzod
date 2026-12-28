@@ -75,6 +75,7 @@
   var tmpN = 0;
   function pendingNote() { HRG.toast("Nomzod hali saqlanmoqda. Bir ozdan keyin urinib ko'ring.", 'warn'); }
   function refreshBoard() { if (boardApi) boardApi.refresh(filtered()); updateCount(); }
+  HRG.kanbanRefresh = refreshBoard;
   function filtered() {
     var q = HRG.norm(F.q);
     return cands.filter(function (c) {
@@ -130,7 +131,7 @@
       h('div', { class: 'kc-pos' }, c.lavozim || 'Lavozim ko\'rsatilmagan', v ? h('span', { class: 'chip', text: v }) : null),
       h('div', { class: 'kc-meta muted', text: [c.filial, c.manba].filter(Boolean).join(' · ') }),
       c.bosqich === 'rad' && c.rad_sababi ? h('div', { class: 'kc-rad', text: c.rad_sababi }) : null,
-      h('div', { class: 'kc-foot' }, HRG.stars(c.baho), h('span', { class: 'muted kc-days', title: 'Bosqichda', text: days === 0 ? 'bugun' : days + ' kun' }),
+      h('div', { class: 'kc-foot' }, HRG.stars(c.baho), h('span', { class: 'muted kc-days', title: 'Bosqichda', text: days === 0 ? 'bugun' : days + ' kun' }), HRG.ai.badge(c.id),
         c.masul ? h('span', { class: 'avatar xs', title: HRG.userName(c.masul), text: HRG.initials(HRG.userName(c.masul)) }) : null));
   }
 
@@ -233,6 +234,7 @@
       HRG.field('Manba', manba), HRG.field('Baho', stars),
       HRG.field("Mas'ul", masul), HRG.field('Maosh kutilmasi', inp('maosh_kutilmasi', { placeholder: 'Masalan: 5 000 000' })),
       HRG.field('Rezyume havolasi', inp('rezyume_link', { type: 'url', placeholder: 'https://…', maxlength: 500 }), { wide: true }),
+      !isNew && !ro && !HRG.coLock() ? h('div', { class: 'field wide' }, HRG.ai.uploadButton(d.id, resumeDone)) : null,
       d.bosqich === 'rad' ? HRG.field('Rad etish sababi', inp('rad_sababi'), { wide: true }) : null,
       d.bosqich === 'qabul' ? HRG.field('Ishga chiqish sanasi', inp('ishga_chiqish_sana', { type: 'date' }), { wide: true }) : null,
       HRG.field('Izoh', izoh, { wide: true }), filDl, posDl);
@@ -250,6 +252,11 @@
     }
     quick();
     dr.body.appendChild(top);
+    // Rezyume yuklangach: havola maydoni va yuqoridagi tugma yangilanadi (keyingi «Saqlash» eski havolani qaytarmasin)
+    function resumeDone(n) {
+      if (!n || n.id !== d.id) return;
+      d.rezyume_link = n.rezyume_link; if (F_.rezyume_link) F_.rezyume_link.value = n.rezyume_link; quick();
+    }
     var moveBox = h('div');
     if (!isNew && !ro) {
       var ms = HRG.select(stages().map(function (s) { return { value: s.key, label: s.label }; }), d.bosqich, { id: 'cd-st' });
@@ -261,6 +268,7 @@
       moveBox.appendChild(h('div', { class: 'move-box' }, h('label', { for: 'cd-st', text: "Bosqichga o'tkazish" }), h('div', { class: 'move-row' }, ms, mb)));
     }
     dr.body.appendChild(moveBox);
+    if (!isNew && HRG.perm('kanban.view')) { HRG.ai.onUploaded = resumeDone; dr.body.appendChild(HRG.ai.block(d)); }
     dr.body.appendChild(form); dr.body.appendChild(err);
     if (ro) { HRG.$$('input,select,textarea', form).forEach(function (x) { x.disabled = true; }); form.classList.add('ro'); dr.body.appendChild(h('p', { class: 'muted ro-note', text: "Sizda nomzodni tahrirlash huquqi yo'q (faqat ko'rish)." })); }
 

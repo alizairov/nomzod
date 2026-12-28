@@ -19,7 +19,7 @@
   };
   function draw(wrap) {
     HRG.clear(wrap);
-    var tabs = [{ k: 'kont', t: 'Kontent' }, { k: 'kun', t: 'Kunlik reja' }, { k: 'naz', t: 'Nazorat (7/15/30)' }, { k: 'chek', t: "Qo'ng'iroq chek-listi" }];
+    var tabs = [{ k: 'kont', t: 'Kontent' }, { k: 'kun', t: 'Kunlik reja' }, { k: 'naz', t: 'Nazorat (7 · 15 · yakuniy)' }, { k: 'chek', t: "Qo'ng'iroq chek-listi" }];
     var bar = h('div', { class: 'ob-tabs', role: 'tablist' });
     tabs.forEach(function (x) { bar.appendChild(h('button', { type: 'button', role: 'tab', class: 'ob-tab' + (S.tab === x.k ? ' on' : ''), 'aria-selected': S.tab === x.k ? 'true' : 'false', onclick: function () { S.tab = x.k; draw(wrap); } }, x.t)); });
     var co = HRG.select([{ value: 'savod', label: HRG.CO.savod.full }, { value: 'avto', label: HRG.CO.avto.full }], curCo(), { 'aria-label': 'Kompaniya', onchange: function (e) { S.co = e.target.value; S.tpl = ''; draw(wrap); } });
@@ -177,7 +177,7 @@
     list.forEach(function (n) {
       var tn = String(n.test_id || '').split(',').filter(Boolean).map(function (id) { return (byId('obTests', id.trim()) || { nomi: id }).nomi; }).join('; ');
       tb.appendChild(h('tr', { class: 'clickable', tabindex: '0', onclick: function () { editNaz(n, tid, wrap); }, onkeydown: function (e) { if (e.key === 'Enter') editNaz(n, tid, wrap); } },
-        h('td', { class: 'n', text: n.kun + '-kun' }), h('td', null, h('b', { text: n.nomi }), h('div', { class: 'muted ob-sub', text: tn || 'Test banki tanlanmagan' })),
+        h('td', { class: 'n', text: HRG.ob.kunTxt(n.kun) }), h('td', null, h('b', { text: HRG.ob.nazLabel(n.kun, n.nomi) }), h('div', { class: 'muted ob-sub', text: tn || 'Test banki tanlanmagan' })),
         h('td', { class: 'n', text: n.savol_soni + ' savol · ' + n.vaqt_daqiqa + ' daq' }), h('td', { class: 'n', text: 'test ' + n.otish_foiz + '% · suhbat ' + n.suhbat_otish_foiz + '%' }), h('td', { class: 'n', text: String(n.mezonlar.length) })));
     });
     body.appendChild(h('div', { class: 'card flush' }, h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, ['Kun', 'Nomi · test banklari', 'Test', "O'tish", 'Mezonlar'].map(function (t) { return h('th', { text: t }); }))), tb))));
@@ -185,14 +185,14 @@
   function editNaz(n, tid, wrap) {
     var isNew = !n, d = n ? HRG.ob.clone(n) : { shablon_id: tid, kun: 7, nomi: '', test_id: '', savol_soni: 10, vaqt_daqiqa: 15, otish_foiz: 75, suhbat_otish_foiz: 75, mezonlar: [{ id: '', mezon: '', savollar: '' }], info: '' };
     var sel = {}; String(d.test_id || '').split(',').forEach(function (x) { if (x.trim()) sel[x.trim()] = true; });
-    var kun = numIn(d.kun, 1, 90), nomi = h('input', { type: 'text', maxlength: 160, value: d.nomi, placeholder: d.kun + '-kun nazorati' });
+    var kun = numIn(d.kun, 1, 90), nomi = h('input', { type: 'text', maxlength: 160, value: d.nomi, placeholder: HRG.ob.nazLabel(d.kun) });
     var tests = h('div', { class: 'ob-checks' }, L('obTests').map(function (t) { return h('label', { class: 'check' }, h('input', { type: 'checkbox', value: t.id, checked: sel[t.id] ? true : null, onchange: function (e) { if (e.target.checked) sel[t.id] = true; else delete sel[t.id]; } }), ' ' + t.nomi + ' (' + t.savol_soni + ')'); }));
     var sv = numIn(d.savol_soni, 1, 100), vq = numIn(d.vaqt_daqiqa, 1, 180), of = numIn(d.otish_foiz, 1, 100), sf = numIn(d.suhbat_otish_foiz, 1, 100), info = ta(3, 2000, d.info, 'Xodimga ko\'rsatiladigan tushuntirish'), errEl = h('div', { class: 'form-err', role: 'alert' });
     var mez = mezEditor(d.mezonlar);
-    wide(HRG.modal({ title: isNew ? "Nazorat qo'shish" : d.nomi, body: h('div', null, h('div', { class: 'form-grid' }, HRG.field('Kun', kun, { req: true }), HRG.field('Nomi', nomi), HRG.field('Test banklari (tanlanganlardan tasodifiy savollar olinadi)', tests, { wide: true }),
+    wide(HRG.modal({ title: isNew ? "Nazorat qo'shish" : HRG.ob.nazLabel(d.kun, d.nomi), body: h('div', null, h('div', { class: 'form-grid' }, HRG.field('Kun', kun, { req: true, hint: "30 — yakuniy nazorat (25–26-kunlarda o'tkaziladi)" }), HRG.field('Nomi', nomi), HRG.field('Test banklari (tanlanganlardan tasodifiy savollar olinadi)', tests, { wide: true }),
       HRG.field('Savollar soni', sv), HRG.field('Vaqt (daqiqa)', vq), HRG.field("Test o'tish foizi", of), HRG.field("Suhbat o'tish foizi", sf), HRG.field('Xodimga tushuntirish', info, { wide: true }), HRG.field('Suhbat mezonlari (0–3 ball)', mez, { wide: true })), errEl), actions: [
       !isNew ? { label: "O'chirish", kind: 'danger ghost', onClick: function (c) {
-        HRG.confirm("Nazoratni o'chirish", d.nomi + " sozlamasi o'chiriladi (xodimlarning natijalari saqlanadi).", "O'chirish", true).then(function (ok) { if (!ok) return;
+        HRG.confirm("Nazoratni o'chirish", HRG.ob.nazLabel(d.kun, d.nomi) + " sozlamasi o'chiriladi (xodimlarning natijalari saqlanadi).", "O'chirish", true).then(function (ok) { if (!ok) return;
           HRG.mutate('obNazDelete', { id: d.id }).then(function () { HRG.data.remove('obNaz', d.id); c(); HRG.toast("O'chirildi"); redo(wrap); }, function (e) { HRG.toast(err(e), 'err'); }); });
       } } : { label: 'Bekor qilish', kind: 'ghost', onClick: function (c) { c(); } },
       { label: 'Saqlash', kind: 'primary', onClick: function (c, btn) {
