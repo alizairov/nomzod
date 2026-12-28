@@ -146,6 +146,7 @@
     var back = h('div', { class: 'overlay', onmousedown: function (e) { if (e.target === back) close(); } }, box);
     function close() { if (closed) return; closed = true; document.removeEventListener('keydown', key); back.remove(); if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) { } if (o.onClose) o.onClose(); }
     function key(e) {
+      var all = HRG.$$('.overlay'); if (e.key === 'Escape' && all[all.length - 1] !== back) return;   // ustma-ust oynalarda Escape faqat eng ustidagisini yopadi
       if (e.key === 'Escape') { e.stopPropagation(); close(); }
       if (e.key === 'Tab') { var f = HRG.$$('button,input,select,textarea,a[href]', box).filter(function (x) { return !x.disabled && x.offsetParent !== null; }); if (!f.length) return; var a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
     }

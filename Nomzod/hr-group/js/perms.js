@@ -11,6 +11,7 @@
     { key: 'kanban.view', label: "Kanban — ko'rish", desc: "Nomzodlar doskasi va nomzod kartalarini ochish" },
     { key: 'kanban.edit', label: "Kanban — nomzod qo'shish/tahrirlash/ko'chirish", desc: "Nomzod qo'shish, tahrirlash, bosqichga o'tkazish, izoh va arxivlash" },
     { key: 'kanban.delete', label: "Nomzodni o'chirish", desc: "Nomzodni butunlay o'chirish (qaytarib bo'lmaydi)" },
+    { key: 'kanban.ai', label: "AI analiz (Claude)", desc: "Nomzodni o'z Claude'i orqali tahlil qildirish va Claude'ni ulash" },
     { key: 'vak.view', label: "Vakansiyalar — ko'rish", desc: "Filiallardan kelgan vakansiya so'rovlari" },
     { key: 'vak.edit', label: "Vakansiya holatini o'zgartirish", desc: "Holat, mas'ul HR va HR izohini o'zgartirish" },
     { key: 'vak.delete', label: "Vakansiya so'rovini o'chirish", desc: "So'rov ro'yxatdan olinadi, nusxasi «O'chirilgan so'rovlar» varag'ida qoladi" }] },
@@ -48,16 +49,16 @@
 ];
 // Bog'liqlik: kalit -> u talab qiladigan "ko'rish" kaliti
   var DEPS = {
-  'kanban.edit': 'kanban.view', 'kanban.delete': 'kanban.view', 'vak.edit': 'vak.view', 'vak.delete': 'vak.view',
+  'kanban.edit': 'kanban.view', 'kanban.delete': 'kanban.view', 'kanban.ai': 'kanban.view', 'vak.edit': 'vak.view', 'vak.delete': 'vak.view',
   'task.all': 'task.view', 'task.edit': 'task.view', 'emp.edit': 'emp.view', 'emp.export': 'emp.view',
   'ob.edit': 'ob.view', 'ob.delete': 'ob.view', 'ob.izoh': 'ob.view', 'ob.baza': 'ob.view', 'ly.edit': 'ly.view',
   'org.edit': 'org.view', 'org.doc': 'org.view', 'org.salary': 'org.view'
 };
 // Standart ruxsatlar = huquqlar moduli kiritilishidan oldingi rollar xatti-harakati bilan bir xil
   var DEFAULTS = {
-  hr: ['bosh', 'kanban.view', 'kanban.edit', 'kanban.delete', 'vak.view', 'vak.edit', 'task.view', 'task.all', 'task.edit', 'emp.view', 'emp.edit', 'emp.export',
+  hr: ['bosh', 'kanban.view', 'kanban.edit', 'kanban.delete', 'kanban.ai', 'vak.view', 'vak.edit', 'task.view', 'task.all', 'task.edit', 'emp.view', 'emp.edit', 'emp.export',
     'ob.view', 'ob.edit', 'ob.baza', 'ob.izoh', 'ly.view', 'ly.edit', 'org.view', 'org.edit', 'org.doc', 'org.salary', 'stat.emp', 'stat.rek', 'stat.enps', 'pdf'],
-  rekruter: ['bosh', 'kanban.view', 'kanban.edit', 'vak.view', 'vak.edit', 'task.view', 'task.edit', 'org.view', 'stat.rek', 'pdf'],
+  rekruter: ['bosh', 'kanban.view', 'kanban.edit', 'kanban.ai', 'vak.view', 'vak.edit', 'task.view', 'task.edit', 'org.view', 'stat.rek', 'pdf'],
   founder: ['rahbar', 'stat.emp', 'stat.rek', 'stat.enps', 'pdf'],
   ceo: ['rahbar', 'stat.emp', 'stat.rek', 'stat.enps', 'pdf']
 };

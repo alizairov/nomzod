@@ -200,6 +200,7 @@
     st.ob = obBuild2(obBuild(T), T); obDemoPlans(st.ob, T);
     st.ly = lyBuild(T);
     st.org = null;   // Tashkiliy tuzilma: demo xodimlar va onboarding shablonlari tayyor bo'lgach (orgBuild) quriladi
+    aiSeed(st);
     st.huquq = initHuquq();
     st.enps = enpsBuild(rnd);
     return st;
@@ -519,7 +520,8 @@
   /* ---------- Amallar ---------- */
   function fail(code, msg) { var e = new Error(msg); e.code = code; throw e; }
   // Har bir amal uchun ruxsat (serverdagi ACTIONS.perm bilan bir xil). null — har qanday kirgan foydalanuvchi.
-  var PERM = { login: null, logout: null, me: null, bootstrap: null, sync: null, 'candidates.list': ['kanban.view', 'stat.rek'], 'candidates.save': 'kanban.edit', 'candidates.move': 'kanban.edit', 'candidates.addNote': 'kanban.edit', 'candidates.history': 'kanban.view', 'candidates.events': ['kanban.view', 'stat.rek'], 'candidates.archive': 'kanban.edit', 'candidates.delete': 'kanban.delete',
+  var PERM = { login: null, logout: null, me: null, bootstrap: null, sync: null, 'candidates.list': ['kanban.view', 'stat.rek'], 'candidates.save': 'kanban.edit', 'candidates.move': 'kanban.edit', 'candidates.addNote': 'kanban.edit', 'candidates.history': 'kanban.view', 'candidates.events': ['kanban.view', 'stat.rek'], 'candidates.archive': 'kanban.edit', 'candidates.delete': 'kanban.delete', 'candidates.cvUpload': 'kanban.edit',
+    'ai.conn.get': 'kanban.ai', 'ai.conn.set': 'kanban.ai', 'ai.request': 'kanban.ai', 'ai.get': 'kanban.view',
     'vacancies.list': ['vak.view', 'stat.rek', 'kanban.view'], 'vacancies.update': 'vak.edit', 'vacancies.delete': 'vak.delete', 'employees.list': ['emp.view', 'stat.emp'], 'employees.updateStatus': 'emp.edit',
     'enps.get': 'stat.enps', 'rahbar.get': 'rahbar',
     'tasks.list': 'task.view', 'tasks.save': 'task.edit', 'tasks.move': 'task.edit', 'tasks.delete': 'task.edit',
@@ -557,7 +559,7 @@
     var cnt = {}; S.users.forEach(function (u) { if (u.faol) cnt[u.rol] = (cnt[u.rol] || 0) + 1; });
     return { profiles: profiles().map(function (p) { return { key: p.key, label: p.label, builtin: p.builtin, perms: p.perms.slice(), count: cnt[p.key] || 0 }; }), groups: PG.groups, deps: PG.deps };
   }
-  var WRITE = /^(candidates\.(save|move|addNote|archive|delete)|vacancies\.(update|delete)|employees\.updateStatus|tasks\.(save|move|delete)|users\.(add|resetPassword|update)|huquq\.(save|reset|addProfile|renameProfile|deleteProfile)|ob(Create|Update|Add|Set|Regenerate|Delete|Save|Move|NazOpen|NazGrade|TexnikOpen|KontSave|KontDelete|KunSave|KunDelete|NazSave|NazDelete)\w*|loyiha\w+|org(Save|Delete|Reorder|Move|Approve|FilialCheck|MapName|SetFilLimit)\w*)$/;
+  var WRITE = /^(candidates\.(save|move|addNote|archive|delete|cvUpload)|ai\.(conn\.set|request)|vacancies\.(update|delete)|employees\.updateStatus|tasks\.(save|move|delete)|users\.(add|resetPassword|update)|huquq\.(save|reset|addProfile|renameProfile|deleteProfile)|ob(Create|Update|Add|Set|Regenerate|Delete|Save|Move|NazOpen|NazGrade|TexnikOpen|KontSave|KontDelete|KunSave|KunDelete|NazSave|NazDelete)\w*|loyiha\w+|org(Save|Delete|Reorder|Move|Approve|FilialCheck|MapName|SetFilLimit)\w*)$/;
   var PUB = { orgPublic: 1, obEmployeeView: 1, obEmployeeDone: 1, obTestStart: 1, obTestSubmit: 1, obEmployeeSurvey: 1, obLogin: 1, obLogout: 1, obMe: 1, obOrientDone: 1, obTaskTick: 1, obKontSeen: 1, obDayTestStart: 1, obDayTestSubmit: 1, obNazTestStart: 1, obNazTestSubmit: 1 };   // xodim sahifasi: login yo'q, faqat havola tokeni
   var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
   var nowIso = function () { return new Date().toISOString(); };
@@ -630,6 +632,74 @@
       .map(function (f) { return { nomi: f.nomi, turi: f.turi, kompaniyalar: f.kompaniyalar.slice(), muqobil: f.muqobil_nomlar.slice() }; });
   }
 
+  /* ----- AI analiz (demo ombori: S.ai — jadval qatorlari o'rnida) ----- */
+  function aiCand(u, id) { var co = cof(u), c = S.cands.filter(function (x) { return x.id === id && (!co || x.kompaniya === co); })[0]; if (!c) fail('NOT_FOUND', 'Nomzod topilmadi.'); return c; }
+  function aiConn(login) { return S.aiConn.hasOwnProperty(login) ? S.aiConn[login] : { at: S.aiAt }; }   // demoda ulanish «ulangan» deb boshlanadi
+  function aiRows(candId) {
+    var list = S.ai.filter(function (r) { return r.nomzod_id === candId; });
+    list.forEach(function (r) {
+      if (r.report || r.readyAt > Date.now()) return;
+      var c = S.cands.filter(function (x) { return x.id === r.nomzod_id; })[0]; if (!c) return;
+      aiFill(r, c, 0, nowIso());
+    });
+    return list;
+  }
+  function aiFill(r, c, shift, when) {
+    r.report = aiDemoReport(c, shift); r.hisobot_vaqt = when;
+    r.ball = Math.round(r.report.mezonlar.reduce(function (a, m) { return a + m.vazn * m.baho / 5; }, 0));
+    r.xulosa = r.report.xulosa;
+  }
+  function aiFold(list) {
+    var last = list[list.length - 1], done = list.filter(function (r) { return r.report; }).pop() || null;
+    return { report: done ? done.report : null, item: { id: last.id, nomzod_id: last.nomzod_id, soragan: last.soragan, soralgan: last.soralgan, run_url: last.run_url,
+      hisobot_vaqt: done ? done.hisobot_vaqt : '', ball: done ? done.ball : null, xulosa: done ? done.xulosa : '', bor: !!done } };
+  }
+  function aiList(u) {
+    var co = cof(u), out = [];
+    S.cands.forEach(function (c) { if (co && c.kompaniya !== co) return; var l = aiRows(c.id); if (l.length) out.push(aiFold(l).item); });
+    return out;
+  }
+  // Boshidan tayyor hisobot: telefon suhbat va suhbat bosqichidagi bittadan nomzod
+  function aiSeed(st) {
+    st.ai = []; st.aiConn = {}; st.aiAt = new Date(Date.now() - 3 * 864e5).toISOString();
+    [['suhbat', 'ali', 0], ['telefon', 'rekruter', -1]].forEach(function (x) {
+      var c = st.cands.filter(function (y) { return y.bosqich === x[0] && !y.arxiv; })[0]; if (!c) return;
+      var r = { id: 'A-' + String(st.ai.length + 1).padStart(4, '0'), nomzod_id: c.id, soragan: x[1], soralgan: new Date(Date.now() - 72e5).toISOString(), cv: 'Demo rezyume matni', run_url: 'https://claude.ai/code/demo', report: null, hisobot_vaqt: '', ball: null, xulosa: '', readyAt: 0 };
+      aiFill(r, c, x[2], new Date(Date.now() - 69e5).toISOString()); st.ai.push(r);
+    });
+  }
+  // Xayoliy, lekin to'liq hisobot (barcha bo'limlar; assets/analiz/tayyorla.py tekshiruvidan o'tadi). shift: baholarni siljitadi.
+  function aiDemoReport(c, shift) {
+    var co = c.kompaniya === 'savod' ? "Savod o'quv markazi" : 'Avto Akbar', pos = c.lavozim || 'Administrator';
+    function b(v) { return Math.max(0, Math.min(5, v + (shift || 0))); }
+    function mz(nom, vazn, baho, izoh) { return { nom: nom, vazn: vazn, baho: b(baho), past: b(baho - 1), yuqori: b(baho + .5), izoh: izoh }; }
+    var good = !(shift < 0);
+    return {
+      nomzod: c.fio, lavozim: pos, kompaniya: co, manba: c.manba || "Ko'rsatilmagan", sana: HRG.today(),
+      qaror: good ? { matn: 'Suhbatga chaqirish', tur: 'ok' } : { matn: 'Avval telefonda aniqlashtirish', tur: 'warn' },
+      xulosa: good ? 'Lavozimga asosiy tajribasi mos va muloqoti kuchli. Natija raqamlari ko\'rsatilmagan, suhbatda tekshirish kerak.' : "Tajriba qisman mos, ish joylari qisqa davom etgan. Ketish sabablari aniqlanmaguncha qaror qilish erta.",
+      past_izoh: 'Raqamli natija va ketish sababi tasdiqlanmasa.', yuqori_izoh: 'Natijalar aniq misollar bilan tasdiqlansa.',
+      korsatkichlar: [{ nom: "Sohadagi tajriba", qiymat: good ? '2 yil 4 oy' : '11 oy', izoh: 'Rezyumedagi davrlar yig\'indisi.', tur: good ? 'ok' : 'warn' }, { nom: "O'rtacha ish davri", qiymat: good ? '14 oy' : '5 oy', izoh: "Oxirgi uch ish joyi bo'yicha.", tur: good ? 'ok' : 'bad' }],
+      topilma: { sarlavha: 'Asosiy nomuvofiqlik', chap: { nom: 'Rezyumeda', matn: "«Jamoaga rahbarlik qilganman» deb yozilgan." }, ong: { nom: 'Davrlar bo\'yicha', matn: "Rahbarlik lavozimi ko'rsatilmagan." }, izoh: 'Suhbatda nechta odam va qancha muddat boshqarganini so\'rang.' },
+      kompaniya_mosligi: { xulosa: co + ' talablariga umumiy moslik o\'rtachadan yuqori.', bandlar: [
+        { nom: 'Ish grafigi', holat: 'mos', izoh: "Smenali ishga tayyorligi ko'rsatilgan.", manba: "Vakansiya so'rovi" },
+        { nom: 'Mijoz bilan muloqot', holat: good ? 'mos' : 'qisman', izoh: 'Xizmat sohasida ishlagan.', manba: "Lavozim yo'riqnomasi" },
+        { nom: 'CRM bilan ishlash', holat: 'qisman', izoh: 'Faqat jadval bilan ishlagani yozilgan.', manba: 'Onboarding mezonlari' },
+        { nom: 'Filialga yetib kelish', holat: 'nomalum', izoh: "Yashash hududi bo'yicha ma'lumot yo'q.", manba: 'Paket: filial' },
+        { nom: 'Maosh kutilmasi', holat: good ? 'mos' : 'mos_emas', izoh: "Vakansiya oralig'i bilan solishtirildi.", manba: "Vakansiya so'rovi" }] },
+      mezonlar: [mz('Sohadagi tajriba', 20, 4, "Ikki ish joyida shunga o'xshash vazifa bajargan."), mz('Muloqot va xizmat', 20, 4.5, 'Mijozlar bilan kunlik ishlagan.'), mz('Sotuv natijasi', 15, 3, "Raqam ko'rsatilmagan."),
+        mz('Tartib va hisobot', 15, 3.5, "Kunlik hisobot yuritganini yozgan."), mz('Kompyuter va CRM', 10, 3, 'Jadvallar bilan ishlaydi.'), mz('Til bilimi', 10, 4, "O'zbek va rus tillari."), mz('Barqarorlik', 10, 3, "Ish joylari muddati har xil.")],
+      kuchli: [{ nom: 'Muloqot.', izoh: 'Xizmat sohasida uzluksiz ishlagan.' }, { nom: 'Moslashuvchanlik.', izoh: 'Smenali grafikka tayyor.' }, { nom: 'O\'rganishga intilish.', izoh: 'Ikki qisqa kurs tugatgan.' }],
+      xavflar: [{ nom: 'Raqam yo\'q.', izoh: "Natijani o'lchab bo'lmaydi." }, { nom: 'Qisqa ish davri.', izoh: 'Bir joydan 5 oyda ketgan.' }],
+      yol_izoh: 'Rezyume bo\'yicha, yangisi birinchi.', yol: [{ davr: '2025 – hozir', oy: good ? 16 : 5, lavozim: pos, joy: 'Xususiy o\'quv markazi', tur: 'Sohada' }, { davr: '2024 – 2025', oy: 12, lavozim: 'Sotuvchi-maslahatchi', joy: "Savdo do'koni", tur: 'Savdo' }, { davr: '2023 – 2024', oy: 6, lavozim: 'Operator', joy: "Qo'ng'iroq markazi", tur: 'Xizmat' }],
+      maosh: { valyuta: "so'm", izoh: good ? "Kutilma vakansiya oralig'ida." : "Kutilma oraliqdan yuqori.", qatorlar: [{ nom: 'Vakansiya oralig\'i', dan: 3500000, gacha: 5500000, tur: 'ok' }, { nom: 'Nomzod kutilmasi', dan: good ? 4500000 : 6000000, gacha: good ? 5000000 : 6500000, tur: good ? 'ok' : 'warn' }] },
+      test: null,
+      savollar: [{ savol: 'Oxirgi ishingizda oyiga nechta mijoz bilan ishlagansiz?', izoh: 'Aniq son va davr.' }, { savol: 'Jamoaga rahbarlik qilganingizni misol bilan ayting.', izoh: "Odam soni, muddat, o'z vazifasi." }, { savol: 'Oldingi ishdan nima sababdan ketgansiz?', izoh: 'Aniq va xotirjam sabab.' },
+        { savol: 'Norozi mijoz bilan qanday gaplashasiz?', izoh: 'Tinglaydi, yechim taklif qiladi.' }, { savol: 'Kunlik ishingizni qanday rejalashtirasiz?', izoh: 'Ustuvorlik va nazorat usuli.' }, { savol: 'Smenali grafik sizga mosmi?', izoh: "Qaysi kunlar va soatlar mosligi." }],
+      tavsiya: [{ nom: 'Suhbat.', izoh: 'Filial menejeri bilan 30 daqiqalik suhbat.' }, { nom: 'Topshiriq.', izoh: "Mijoz bilan qo'ng'iroq rolli o'yini." }]
+    };
+  }
+
   var H = {
     login: function (u, p) {
       var l = String(p.login || '').toLowerCase(); if (l === 'admin') l = 'ali'; if (l === 'rekruter' || l === 'hr') { /* ok */ }
@@ -659,6 +729,7 @@
     sync: function (u) {
       var o = { serverTime: nowIso(), bootstrap: H.bootstrap(u) };
       if (can(u, ['kanban.view', 'stat.rek'])) { o.candidates = H['candidates.list'](u); o.events = H['candidates.events'](u); }
+      if (can(u, 'kanban.view')) o.ai = aiList(u);
       if (can(u, ['vak.view', 'stat.rek', 'kanban.view'])) o.vacancies = H['vacancies.list'](u);
       if (can(u, 'task.view')) o.tasks = H['tasks.list'](u);
       if (can(u, ['emp.view', 'stat.emp'])) o.employees = H['employees.list'](u);
@@ -741,6 +812,42 @@
       c.arxiv = !!p.arxiv; S.hist.push({ vaqt: nowIso(), nomzod_id: c.id, login: u.login, tur: 'arxiv', dan: '', ga: '', matn: p.arxiv ? 'Arxivga olindi' : 'Arxivdan chiqarildi' }); return clone(c);
     },
     'candidates.delete': function (u, p) { var n = S.cands.length; S.cands = S.cands.filter(function (x) { return x.id !== p.id; }); if (n === S.cands.length) fail('NOT_FOUND', 'Nomzod topilmadi.'); return true; },
+    'candidates.cvUpload': function (u, p) {
+      var c = aiCand(u, p.id), ext = (/\.([a-z0-9]+)$/i.exec(String(p.name || '')) || ['', ''])[1].toLowerCase();
+      var T = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc: 'application/msword', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
+      if (!T.hasOwnProperty(ext) || T[ext] !== p.mime) fail('BAD_REQUEST', 'Faqat PDF, DOCX, DOC, JPG yoki PNG fayl yuklash mumkin.');
+      var b64 = String(p.b64 || ''); if (!b64) fail('BAD_REQUEST', "Fayl bo'sh.");
+      if (b64.length * 3 / 4 > 5 * 1024 * 1024 + 2) fail('BAD_REQUEST', 'Fayl juda katta (5 MB gacha).');
+      c.rezyume_link = 'https://drive.google.com/file/d/demo-cv-' + c.id + '/view'; c.yangilangan = nowIso();
+      S.hist.push({ vaqt: nowIso(), nomzod_id: c.id, login: u.login, tur: 'tahrir', dan: '', ga: '', matn: 'Rezyume yuklandi' });
+      return candView(c);
+    },
+    /* ----- AI analiz (demo): Claude o'rniga ~6 s dan keyin namunaviy hisobot. Token/manzil saqlanmaydi. ----- */
+    'ai.conn.get': function (u) { var c = aiConn(u.login); return { connected: !!c, yangilangan: c ? c.at : '', vazifa: "Demo: haqiqiy tizimda bu yerda Claude vazifasi uchun to'liq ko'rsatma matni turadi.\n\n1. MA'LUMOT … 5. PLATFORMAGA QAYTARISH" }; },
+    'ai.conn.set': function (u, p) {
+      var url = String(p.url || '').trim(), token = String(p.token_claude || '').trim();
+      if (!url && !token) { S.aiConn[u.login] = null; logA(u, 'ai.conn.set', 'uzildi'); return { connected: false, yangilangan: '' }; }
+      if (!/^https:\/\/api\.anthropic\.com\/v1\/claude_code\/routines\/trig_[A-Za-z0-9]{10,60}\/fire$/.test(url)) fail('BAD_REQUEST', "Fire URL noto'g'ri.");
+      if (!/^sk-ant-[A-Za-z0-9_-]{20,400}$/.test(token)) fail('BAD_REQUEST', "Token noto'g'ri.");
+      S.aiConn[u.login] = { at: nowIso() }; logA(u, 'ai.conn.set', 'ulandi');
+      return { connected: true, yangilangan: S.aiConn[u.login].at };
+    },
+    'ai.request': function (u, p) {
+      var st = String(p.cv_state || ''); if (['matn', 'yoq', 'oldingi'].indexOf(st) < 0) fail('BAD_REQUEST', "So'rov noto'g'ri.");
+      var c = aiCand(u, p.nomzod_id), mine = aiRows(c.id), prev = mine[mine.length - 1];
+      if (prev && prev.run_url && !prev.report && Date.now() - Date.parse(prev.soralgan) < 180000 && prev.readyAt > Date.now()) return { item: aiFold(mine).item, connected: true, fired: true, already: true };
+      var cv = st === 'matn' ? String(p.cv_text || '').trim().slice(0, 45000) : (st === 'oldingi' && prev ? prev.cv : ''), connected = !!aiConn(u.login);
+      var row = { id: 'A-' + String(S.ai.length + 1).padStart(4, '0'), nomzod_id: c.id, soragan: u.login, soralgan: nowIso(), cv: cv, run_url: connected ? 'https://claude.ai/code/demo-' + (S.ai.length + 1) : '', report: null, hisobot_vaqt: '', ball: null, xulosa: '', readyAt: Date.now() + 6000 };
+      S.ai.push(row);
+      S.hist.push({ vaqt: nowIso(), nomzod_id: c.id, login: u.login, tur: 'tahrir', dan: '', ga: '', matn: "AI analiz so'raldi" });
+      logA(u, 'ai.request', row.id + ' ' + c.id);
+      var item = aiFold(aiRows(c.id)).item; item.cv_bor = !!cv;
+      return { item: item, connected: connected, fired: connected, error: '', sorov: "Demo so'rov: HR Group AI analiz ko'rsatmasi.\n\nanaliz_id: " + row.id + ' | qator: ' + (S.ai.length + 1) };
+    },
+    'ai.get': function (u, p) {
+      var c = aiCand(u, p.nomzod_id), mine = aiRows(c.id); if (!mine.length) return null;
+      var f = aiFold(mine), o = f.item; o.report = f.report ? clone(f.report) : null; o.cv_bor = !!mine[mine.length - 1].cv; return o;
+    },
     'vacancies.list': function (u) { var co = cof(u); return S.vacs.filter(function (v) { return vacIn(v, co); }).map(vacOut).reverse(); },
     'vacancies.update': function (u, p) {
       var v = S.vacs.filter(function (x) { return x.id === p.id; })[0]; if (!v) fail('NOT_FOUND', "So'rov topilmadi.");
