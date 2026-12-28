@@ -82,11 +82,13 @@
       r.readAsDataURL(file);
     });
   }
+  // Fayl bilan birga matni ham yuboriladi (brauzerda ajratiladi): keyingi analizlar faylni qayta so'ramaydi
   function upload(candId, file) {
     var mime = MIME[extOf(file.name)];
     if (!mime) return Promise.reject(new Error('Faqat PDF, DOCX, DOC, JPG yoki PNG fayl yuklash mumkin.'));
     if (file.size > FILE_MAX) return Promise.reject(new Error('Fayl juda katta (5 MB gacha).'));
-    return readB64(file).then(function (b64) { return HRG.mutate('candidates.cvUpload', { id: candId, name: file.name, mime: mime, b64: b64 }); }).then(function (n) {
+    var text = window.NomzodCvText ? window.NomzodCvText.extract(file, file.name).then(function (r) { return r.state === 'matn' ? r.text.slice(0, TEXT_MAX) : ''; }, function () { return ''; }) : Promise.resolve('');
+    return Promise.all([readB64(file), text]).then(function (a) { return HRG.mutate('candidates.cvUpload', { id: candId, name: file.name, mime: mime, b64: a[0], matn: a[1] }); }).then(function (n) {
       HRG.data.settle('candidates', [n]); refreshBoard(); return n;
     });
   }
@@ -187,19 +189,25 @@
   }
   // done(element) — so'rov yozilgach panel blokini yangilaydi
   function openAnalysis(cand, x, done) {
-    var name = HRG.uid('aisrc'), hasPrev = !!(x && x.cv_bor), cv = { text: '', reading: false }, sent = false, m, seq = 0;
-    var rFile = radio(name, 'file', 'Yangi rezyume (fayl yoki matn)'), rPrev = hasPrev ? radio(name, 'oldingi', 'Oldingi rezyume matnidan foydalanish') : null, rNone = radio(name, 'yoq', "Rezyumesiz (faqat kartadagi ma'lumot)");
-    (rPrev || rFile).input.checked = true;
+    var name = HRG.uid('aisrc'), hasCard = !!cand.rezyume_link, hasPrev = !hasCard && !!(x && x.cv_bor), cv = { text: '', reading: false }, sent = false, m, seq = 0;
+    // Kartada rezyume bo'lsa o'sha olinadi: qayta yuklash so'ralmaydi
+    var rCard = hasCard ? radio(name, 'karta', 'Kartadagi rezyume') : null, rFile = radio(name, 'file', hasCard ? 'Boshqa rezyume (fayl yoki matn)' : 'Yangi rezyume (fayl yoki matn)'), rPrev = hasPrev ? radio(name, 'oldingi', 'Oldingi rezyume matnidan foydalanish') : null, rNone = radio(name, 'yoq', "Rezyumesiz (faqat kartadagi ma'lumot)");
+    (rCard || rPrev || rFile).input.checked = true;
     var file = h('input', { type: 'file', accept: ACCEPT, 'aria-label': 'Rezyume fayli' });
     var fileSt = h('p', { class: 'ai-hint', role: 'status' }), upSt = h('p', { class: 'ai-hint', role: 'status' });
     var area = h('textarea', { rows: 5, maxlength: TEXT_MAX, placeholder: "Rezyume matnini shu yerga qo'ying", 'aria-label': 'Rezyume matni' });
     var connBox = h('div', { class: 'ai-conn', role: 'status' }), err = h('div', { class: 'form-err', role: 'alert' });
     var form = h('div', { class: 'ai-form' },
       h('p', { class: 'muted', text: "Claude nomzod ma'lumoti, vakansiya so'rovi, lavozim yo'riqnomasi va kompaniya hujjatlarini birga tahlil qiladi." }),
-      h('fieldset', null, h('legend', { text: 'Rezyume manbai' }), rPrev ? rPrev.el : null, rFile.el, h('div', { class: 'ai-file' }, file, fileSt, upSt), rNone.el,
+      h('fieldset', null, h('legend', { text: 'Rezyume manbai' }), rCard ? rCard.el : null, rPrev ? rPrev.el : null, rFile.el, h('div', { class: 'ai-file' }, file, fileSt, upSt), rNone.el,
         h('details', null, h('summary', { text: "Matnni qo'lda qo'yish (ixtiyoriy)" }), area)),
       connBox, err);
-    function pick(r) { r.input.checked = true; }
+    function pick(r) { r.input.checked = true; showFile(); }
+    // Fayl tanlash va matn maydoni faqat «boshqa/yangi rezyume» tanlanganda ko'rinadi
+    var fileBox = form.querySelector('.ai-file'), manual = form.querySelector('fieldset details');
+    function showFile() { var on = rFile.input.checked; fileBox.hidden = !on; manual.hidden = !on; }
+    [rCard, rPrev, rFile, rNone].forEach(function (r) { if (r) r.input.addEventListener('change', showFile); });
+    showFile();
     area.addEventListener('input', function () { if (area.value.trim()) pick(rFile); });
     file.addEventListener('change', function () {
       var f = file.files && file.files[0], my = ++seq;
@@ -222,7 +230,7 @@
     var goBtn = null, auto = false;   // auto: foydalanuvchi avtomatik rejimni (Claude vazifasi) ulagan
     function setGo() { if (goBtn) goBtn.disabled = cv.reading || sent; }
     function payload() {
-      var src = rNone.input.checked ? 'yoq' : (rPrev && rPrev.input.checked ? 'oldingi' : 'file'), text = '';
+      var src = rNone.input.checked ? 'yoq' : (rCard && rCard.input.checked ? 'karta' : (rPrev && rPrev.input.checked ? 'oldingi' : 'file')), text = '';
       if (src === 'file') {
         text = area.value.trim() || cv.text;
         if (!text && !(file.files && file.files[0])) { err.textContent = "Rezyume faylini tanlang, matnini qo'ying yoki «Rezyumesiz» ni belgilang."; return null; }

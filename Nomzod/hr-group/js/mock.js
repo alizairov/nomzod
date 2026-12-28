@@ -834,7 +834,7 @@
       return { connected: true, yangilangan: S.aiConn[u.login].at };
     },
     'ai.request': function (u, p) {
-      var st = String(p.cv_state || ''); if (['matn', 'yoq', 'oldingi'].indexOf(st) < 0) fail('BAD_REQUEST', "So'rov noto'g'ri.");
+      var st = String(p.cv_state || ''); if (['matn', 'yoq', 'oldingi', 'karta'].indexOf(st) < 0) fail('BAD_REQUEST', "So'rov noto'g'ri.");
       var c = aiCand(u, p.nomzod_id), mine = aiRows(c.id), prev = mine[mine.length - 1];
       if (prev && prev.run_url && !prev.report && Date.now() - Date.parse(prev.soralgan) < 180000 && prev.readyAt > Date.now()) return { item: aiFold(mine).item, connected: true, fired: true, already: true };
       var cv = st === 'matn' ? String(p.cv_text || '').trim().slice(0, 45000) : (st === 'oldingi' && prev ? prev.cv : ''), connected = !!aiConn(u.login);
