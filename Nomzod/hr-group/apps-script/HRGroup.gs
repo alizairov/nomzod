@@ -1200,6 +1200,7 @@ function aiVazifa_() {
     '  yol_izoh, yol[{davr, oy (raqam), lavozim, joy, tur}] (yangisi birinchi, tur ko\'pi bilan 5 xil),',
     '  maosh{valyuta, izoh, qatorlar[{nom, dan, gacha, tur}]} yoki null, test = null, savollar[{savol, izoh}], tavsiya[{nom, izoh}].',
     '- "python3 tayyorla.py tekshir hisobot.json" xatosiz o\'tsin. JSON matni 45000 belgidan oshmasin.',
+    '- Kod ishga tushirib bo\'lmasa (oddiy chat): tekshiruvchisiz davom et, maydonlarni yuqoridagi ro\'yxat bo\'yicha o\'zing tekshir va ballni o\'zing hisobla: har mezon uchun vazn × baho / 5, yig\'indini butun songa yaxlitla (past va yuqori ham shunday).',
     '',
     '5. PLATFORMAGA QAYTARISH',
     '- Google Sheets konnektori orqali faqat shu qatorning J:M kataklarini yoz («Analizlar»!J<N>:M<N>): J = hisobot.json ning to\'liq matni (bo\'sh joylarsiz, bitta katakda), K = tayyorla.py chiqargan ball, L = 1–2 gaplik xulosa, M = hozirgi vaqt (ISO, UTC).',
