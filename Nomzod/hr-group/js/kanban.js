@@ -1,4 +1,4 @@
-/* HR Group — Umumiy kanban doskasi (HTML5 drag&drop) + Nomzodlar kanbani va nomzod paneli */
+/* HR Group — Umumiy kanban doskasi (HTML5 drag&drop) + Nomzodlar kanbani va nomzod oynasi (qobiq: js/nomzod.js, «Suhbat»: js/suhbat.js) */
 (function () {
   'use strict';
   var HRG = window.HRG, h = HRG.h;
@@ -58,9 +58,10 @@
   /* ---------- Nomzodlar ---------- */
   var STAGE_COLOR = { yangi: '#6B7C93', saralash: '#4F7FD9', telefon: '#2AA1A8', suhbat: '#8E6BD1', sinov: '#E3A12F', taklif: '#D9703A', qabul: '#1F9D55', zaxira: '#8A939C', rad: '#C0392B' };
   HRG.STAGE_COLOR = STAGE_COLOR;
+  var noteDraft = {};      // nomzod_id -> yozilayotgan izoh: oyna qayta ochilsa (saqlash, bosqich) yo'qolmaydi
   var F = { vak: '', masul: '', manba: '', q: '', arxiv: false };
   var cands = [], vacs = [], boardApi = null;
-  var histCache = {};      // nomzod_id -> to'liq tarix (candidates.history natijasi). Panel qayta ochilganda darhol ko'rsatiladi.
+  var histCache = {};      // nomzod_id -> to'liq tarix (candidates.history natijasi). Oyna qayta ochilganda darhol ko'rsatiladi.
   function byNewest(a, b) { return a.vaqt < b.vaqt ? 1 : a.vaqt > b.vaqt ? -1 : 0; }
   function histFor(id) { return HRG.data.list('events').filter(function (e) { return e.nomzod_id === id; }).sort(byNewest); }
 
@@ -131,8 +132,13 @@
       h('div', { class: 'kc-pos' }, c.lavozim || 'Lavozim ko\'rsatilmagan', v ? h('span', { class: 'chip', text: v }) : null),
       h('div', { class: 'kc-meta muted', text: [c.filial, c.manba].filter(Boolean).join(' · ') }),
       c.bosqich === 'rad' && c.rad_sababi ? h('div', { class: 'kc-rad', text: c.rad_sababi }) : null,
-      h('div', { class: 'kc-foot' }, HRG.stars(c.baho), h('span', { class: 'muted kc-days', title: 'Bosqichda', text: days === 0 ? 'bugun' : days + ' kun' }), HRG.ai.badge(c.id),
+      h('div', { class: 'kc-foot' }, HRG.stars(c.baho), h('span', { class: 'muted kc-days', title: 'Bosqichda', text: days === 0 ? 'bugun' : days + ' kun' }), scores(c.id),
         c.masul ? h('span', { class: 'avatar xs', title: HRG.userName(c.masul), text: HRG.initials(HRG.userName(c.masul)) }) : null));
+  }
+
+  function scores(id) {
+    var a = HRG.ai.badge(id), s = HRG.suhbat.badge(id);
+    return a || s ? h('span', { class: 'kc-scores' }, a, s) : null;
   }
 
   HRG.views.kanban = {
@@ -164,15 +170,17 @@
     }
   };
 
-  /* ---------- Nomzod paneli ---------- */
+  /* ---------- Nomzod oynasi ---------- */
   // preset: {vakansiya_id, kompaniya, filial, lavozim} (yangi nomzod uchun)
   HRG.openCandidate = function (c, preset, errMsg) {
     if (isTmp(c)) { pendingNote(); return; }
     HRG.data.get('candidates').then(function (l) { cands = l; openCandidateImpl(c, preset, errMsg); }, function (e) { HRG.toast(e.message, 'err'); });
   };
+  // Shu nomzod oynasi ochiq bo'lsa qayta chizilganda o'sha bo'lim qoladi, aks holda «Asosiy»
   function openCandidateImpl(c, preset, errMsg) {
     var boot = HRG.state.boot, isNew = !c, ro = !HRG.perm('kanban.edit'), d = c ? JSON.parse(JSON.stringify(c)) : Object.assign({ fio: '', telefon: '', telegram: '', kompaniya: HRG.state.company !== 'all' ? HRG.state.company : '', filial: '', vakansiya_id: '', lavozim: '', manba: '', rezyume_link: '', baho: 0, masul: HRG.user().login, maosh_kutilmasi: '', izoh: '', rad_sababi: '', ishga_chiqish_sana: '', bosqich: 'yangi' }, preset || {});
-    var dr = HRG.drawer({ title: isNew ? 'Yangi nomzod' : d.fio, subtitle: isNew ? '' : d.id + ' · ' + HRG.stageLabel(d.bosqich) });
+    var dr = HRG.nomzodOyna({ id: isNew ? '' : d.id, title: isNew ? 'Yangi nomzod' : d.fio, label: "Nomzod bo'limlari", small: isNew, tab: isNew ? '' : (HRG.nomzodTab(d.id) || 'asosiy') });
+    var canView = HRG.perm('kanban.view'), aiState = null, sh = null;
     var F_ = {}, err = h('div', { class: 'form-err', role: 'alert', text: errMsg || '' });
     function inp(k, attrs) { var e = h('input', Object.assign({ type: 'text', value: d[k] || '', maxlength: 200 }, attrs || {})); F_[k] = e; return e; }
     var coSel = HRG.select([{ value: '', label: 'Tanlang…' }, { value: 'savod', label: HRG.CO.savod.full }, { value: 'avto', label: HRG.CO.avto.full }], d.kompaniya, { id: 'cd-ko' }); F_.kompaniya = coSel;
@@ -224,34 +232,49 @@
     var masul = HRG.select([{ value: '', label: '— tanlanmagan —' }].concat(boot.users.map(function (u) { return { value: u.login, label: u.ism + ' (' + (HRG.ROLES[u.rol] || u.rol) + ')' }; })), d.masul, { id: 'cd-ms' }); F_.masul = masul;
     var manba = HRG.select([{ value: '', label: 'Tanlang…' }].concat(boot.sources), d.manba, { id: 'cd-mn' }); F_.manba = manba;
     var izoh = h('textarea', { rows: 3, maxlength: 3000 }); izoh.value = d.izoh || ''; F_.izoh = izoh;
-    var form = h('div', { class: 'form-grid' },
-      HRG.field('F.I.Sh', inp('fio', { autocomplete: 'off' }), { req: true, wide: true }),
+    function group(t) { return h('h4', { class: 'nz-group wide', text: t }); }
+    var form = h('div', { class: 'form-grid nz-form' },
+      group("Shaxsiy ma'lumot"),
+      HRG.field('F.I.Sh', inp('fio', { autocomplete: 'off' }), { req: true, wide: isNew }),
       HRG.field('Telefon', inp('telefon', { type: 'tel', placeholder: '+998 90 123 45 67' })),
       HRG.field('Telegram', inp('telegram', { placeholder: '@username' })),
+      group('Ish joyi va ariza'),
       HRG.field('Kompaniya', coSel, { req: true }),
       HRG.field('Vakansiya (so\'rov)', vakSel),
       HRG.field('Filial', h('div', { class: 'org-filsel' }, filSel, filOth)), HRG.field('Lavozim', inp('lavozim', { list: 'cd-pos' })),
-      HRG.field('Manba', manba), HRG.field('Baho', stars),
-      HRG.field("Mas'ul", masul), HRG.field('Maosh kutilmasi', inp('maosh_kutilmasi', { placeholder: 'Masalan: 5 000 000' })),
-      HRG.field('Rezyume havolasi', inp('rezyume_link', { type: 'url', placeholder: 'https://…', maxlength: 500 }), { wide: true }),
-      !isNew && !ro && !HRG.coLock() ? h('div', { class: 'field wide' }, HRG.ai.uploadButton(d.id, resumeDone)) : null,
-      d.bosqich === 'rad' ? HRG.field('Rad etish sababi', inp('rad_sababi'), { wide: true }) : null,
-      d.bosqich === 'qabul' ? HRG.field('Ishga chiqish sanasi', inp('ishga_chiqish_sana', { type: 'date' }), { wide: true }) : null,
+      HRG.field('Manba', manba), HRG.field('Maosh kutilmasi', inp('maosh_kutilmasi', { placeholder: 'Masalan: 5 000 000' })),
+      group('Baholash va rezyume'),
+      HRG.field("Mas'ul", masul), HRG.field('Baho', stars),
+      d.bosqich === 'rad' ? HRG.field('Rad etish sababi', inp('rad_sababi')) : null,
+      d.bosqich === 'qabul' ? HRG.field('Ishga chiqish sanasi', inp('ishga_chiqish_sana', { type: 'date' })) : null,
+      h('div', { class: 'nz-cv wide' }, HRG.field('Rezyume havolasi', inp('rezyume_link', { type: 'url', placeholder: 'https://…', maxlength: 500 })),
+        !isNew && !ro && !HRG.coLock() ? HRG.ai.uploadButton(d.id, resumeDone) : null),
       HRG.field('Izoh', izoh, { wide: true }), filDl, posDl);
     filFill(d.filial);
     fillLists();
-    var top = h('div');
     function quick() {
-      HRG.clear(top); if (isNew) return;
-      var l = [];
-      if (d.telefon && HRG.telHref(d.telefon)) l.push(h('a', { class: 'btn ghost sm', href: HRG.telHref(d.telefon) }, '☎ ' + d.telefon));
-      if (HRG.tgHref(d.telegram)) l.push(h('a', { class: 'btn ghost sm', href: HRG.tgHref(d.telegram), target: '_blank', rel: 'noopener noreferrer' }, 'Telegram ' + d.telegram));
-      if (HRG.safeUrl(d.rezyume_link)) l.push(h('a', { class: 'btn ghost sm', href: HRG.safeUrl(d.rezyume_link), target: '_blank', rel: 'noopener noreferrer' }, 'Rezyume'));
-      if (d.arxiv) l.push(HRG.badge('Arxivda', 'warn'));
-      top.appendChild(h('div', { class: 'quick' }, l));
+      HRG.clear(dr.chips); if (isNew) return;
+      if (d.telefon && HRG.telHref(d.telefon)) dr.chips.appendChild(h('a', { class: 'btn ghost sm', href: HRG.telHref(d.telefon) }, '☎ ' + d.telefon));
+      if (HRG.tgHref(d.telegram)) dr.chips.appendChild(h('a', { class: 'btn ghost sm', href: HRG.tgHref(d.telegram), target: '_blank', rel: 'noopener noreferrer' }, 'Telegram ' + d.telegram));
+      if (HRG.safeUrl(d.rezyume_link)) dr.chips.appendChild(h('a', { class: 'btn ghost sm', href: HRG.safeUrl(d.rezyume_link), target: '_blank', rel: 'noopener noreferrer' }, 'Rezyume'));
+      if (d.arxiv) dr.chips.appendChild(HRG.badge('Arxivda', 'warn'));
+    }
+    // Sarlavha: ID · kompaniya · filial · lavozim; o'ngda bosqich, AI va suhbat ballari (tablardagi ko'rsatkichlar ham)
+    function header() {
+      if (isNew) return;
+      var co = HRG.CO[d.kompaniya];
+      HRG.clear(dr.sub);
+      [h('span', { text: d.id }), h('span', { class: 'nz-co' }, HRG.coDot(d.kompaniya), co ? co.full : '—'), d.filial ? h('span', { text: d.filial }) : null, d.lavozim ? h('span', { text: d.lavozim }) : null]
+        .forEach(function (n) { if (n) dr.sub.appendChild(n); });
+      HRG.clear(dr.badges);
+      dr.badges.appendChild(h('span', { class: 'nz-stage' }, h('i', { style: { background: STAGE_COLOR[d.bosqich] } }), HRG.stageLabel(d.bosqich)));
+      var a = aiState, s = canView ? HRG.suhbat.avg(d.id) : null;
+      if (a && a.ball !== null) dr.badges.appendChild(h('span', { class: 'ai-badge ' + HRG.suhbat.ballCls(a.ball), title: 'AI bahosi', text: 'AI ' + a.ball }));
+      if (s) dr.badges.appendChild(h('span', { class: 'sh-badge ' + HRG.suhbat.ballCls(s.ball), title: 'Suhbat bahosi (' + s.n + ' ta baholash)', text: 'Suhbat ' + s.ball }));
+      dr.setMark('ai', a ? (a.waiting ? '…' : (a.ball !== null ? String(a.ball) : (a.bor ? '✓' : ''))) : '', a && !a.waiting && a.ball !== null ? HRG.suhbat.ballCls(a.ball) : '');
+      dr.setMark('suhbat', s ? String(s.ball) : '', s ? HRG.suhbat.ballCls(s.ball) : '');
     }
     quick();
-    dr.body.appendChild(top);
     // Rezyume yuklangach: havola maydoni va yuqoridagi tugma yangilanadi (keyingi «Saqlash» eski havolani qaytarmasin)
     function resumeDone(n) {
       if (!n || n.id !== d.id) return;
@@ -267,21 +290,28 @@
       });
       moveBox.appendChild(h('div', { class: 'move-box' }, h('label', { for: 'cd-st', text: "Bosqichga o'tkazish" }), h('div', { class: 'move-row' }, ms, mb)));
     }
-    dr.body.appendChild(moveBox);
-    if (!isNew && HRG.perm('kanban.view')) { HRG.ai.onUploaded = resumeDone; dr.body.appendChild(HRG.ai.block(d)); }
-    dr.body.appendChild(form); dr.body.appendChild(err);
-    if (ro) { HRG.$$('input,select,textarea', form).forEach(function (x) { x.disabled = true; }); form.classList.add('ro'); dr.body.appendChild(h('p', { class: 'muted ro-note', text: "Sizda nomzodni tahrirlash huquqi yo'q (faqat ko'rish)." })); }
+    // Bo'limlar (yangi nomzodda tablar yo'q: faqat forma)
+    var main = isNew ? dr.body : dr.addTab({ key: 'asosiy', label: 'Asosiy', foot: true }), aiPane = null, shPane = null;
+    if (!isNew && canView) {
+      aiPane = dr.addTab({ key: 'ai', label: 'AI analiz' });
+      shPane = dr.addTab({ key: 'suhbat', label: 'Suhbat', onShow: function () { if (sh) sh.fit(); } });
+    }
+    var histPane = isNew ? null : dr.addTab({ key: 'tarix', label: 'Tarix' });
+    main.appendChild(moveBox);
+    if (ro) { HRG.$$('input,select,textarea', form).forEach(function (x) { x.disabled = true; }); form.classList.add('ro'); main.appendChild(h('p', { class: 'muted ro-note', text: "Sizda nomzodni tahrirlash huquqi yo'q (faqat ko'rish)." })); }
+    main.appendChild(form); main.appendChild(err);
 
     var hist = h('div', { class: 'hist' });
     if (!isNew) {
-      var note = h('textarea', { rows: 2, maxlength: 2000, placeholder: 'Izoh yozing (suhbat natijasi, kelishuv…)' });
+      var note = h('textarea', { rows: 3, maxlength: 2000, placeholder: 'Izoh yozing (suhbat natijasi, kelishuv…)', 'aria-label': 'Yangi izoh', oninput: function () { noteDraft[d.id] = note.value; } });
+      note.value = noteDraft[d.id] || '';
       var nb = HRG.btn("Izoh qo'shish", 'sm', function () {
         var text = note.value.trim();
         if (!text) { note.focus(); return; }
         // optimistik: izoh ro'yxatda darhol ko'rinadi, so'rov fonda ketadi
         var ev = { vaqt: new Date().toISOString(), nomzod_id: d.id, login: HRG.user().login, tur: 'izoh', dan: '', ga: '', matn: text, _pending: true };
         var base = histCache[d.id] || histFor(d.id), list = [ev].concat(base);
-        histCache[d.id] = list; paintHist(list); note.value = '';
+        histCache[d.id] = list; paintHist(list); note.value = ''; delete noteDraft[d.id];
         HRG.mutate('candidates.addNote', { id: d.id, matn: text }).then(function (r) {
           var cur = histCache[d.id] || [], i = cur.indexOf(ev); if (i >= 0) cur[i] = r;
           paintHist(cur);
@@ -290,7 +320,7 @@
           paintHist(cur); if (!note.value) note.value = text; HRG.toast(e.message, 'err');
         });
       });
-      dr.body.appendChild(h('div', { class: 'hist-box' }, h('h4', { text: 'Izohlar va tarix' }), ro ? null : note, ro ? null : h('div', { class: 'row-end' }, nb), hist));
+      histPane.appendChild(h('div', { class: 'hist-box' }, h('h4', { text: 'Izohlar va tarix' }), ro ? null : note, ro ? null : h('div', { class: 'row-end' }, nb), hist));
       var paintHist = function (list) {
         HRG.clear(hist);
         if (!list.length) { hist.appendChild(h('p', { class: 'muted', text: 'Tarix bo\'sh.' })); return; }
@@ -299,7 +329,7 @@
           if (t === 'bosqich') text = HRG.stageLabel(e.dan) + ' → ' + HRG.stageLabel(e.ga) + (e.matn ? ' (' + e.matn + ')' : '');
           else if (t === 'yaratildi') text = 'Nomzod qo\'shildi (' + HRG.stageLabel(e.ga) + ')';
           else if (t === 'izoh') text = e.matn;
-          else if (t === 'tahrir') text = 'Tahrirlandi: ' + e.matn;
+          else if (t === 'tahrir') text = /^Suhbat baholandi/.test(e.matn) ? e.matn : 'Tahrirlandi: ' + e.matn;
           else text = e.matn || t;
           hist.appendChild(h('div', { class: 'tl tl-' + t + (e._pending ? ' pending' : '') }, h('i'), h('div', null, h('p', { class: t === 'izoh' ? 'tl-note' : '', text: text }), h('small', { class: 'muted', text: HRG.userName(e.login) + ' · ' + HRG.fmtDateTime(e.vaqt) }))));
         });
@@ -307,11 +337,30 @@
       // Avval ombordagi voqealar (bosqich o'zgarishlari) darhol ko'rsatiladi, to'liq tarix fonda yuklanadi
       paintHist(histCache[d.id] || histFor(d.id));
       if (!histCache[d.id] && !histFor(d.id).length) { HRG.clear(hist); hist.appendChild(h('p', { class: 'muted', text: 'Yuklanmoqda…' })); }
-      HRG.api('candidates.history', { id: d.id }).then(function (list) {
+      var loadHist = function () { HRG.api('candidates.history', { id: d.id }).then(function (list) {
         var pend = (histCache[d.id] || []).filter(function (x) { return x._pending; });
         histCache[d.id] = pend.concat(list); paintHist(histCache[d.id]);
-      }, function () { if (!histCache[d.id] && !histFor(d.id).length) { HRG.clear(hist); hist.appendChild(h('p', { class: 'muted', text: 'Tarixni yuklab bo\'lmadi.' })); } });
+      }, function () { if (!histCache[d.id] && !histFor(d.id).length) { HRG.clear(hist); hist.appendChild(h('p', { class: 'muted', text: 'Tarixni yuklab bo\'lmadi.' })); } }); };
+      loadHist();
     }
+
+    // AI analiz va Suhbat bo'limlari: ai.js holatni beradi, suhbat.js savollarni undan oladi
+    if (!isNew && canView) {
+      var shSig = '';
+      sh = HRG.suhbat.section(d, { onChange: function () {
+        header(); refreshBoard();
+        var sig = HRG.data.list('candint').filter(function (x) { return x.nomzod_id === d.id; }).map(function (x) { return x.yangilangan; }).sort().join();
+        if (shSig && sig !== shSig) loadHist();   // baholash saqlandi: tarixda yangi yozuv
+        shSig = sig || '-';
+      } });
+      shPane.appendChild(sh.el);
+      HRG.ai.onUploaded = resumeDone;
+      aiPane.appendChild(HRG.ai.block(d, function (st) {
+        aiState = st; header();
+        if (st.savollar) sh.setAi(st.savollar);
+      }));
+    }
+    header();
 
     // Tugmalar
     var save = HRG.btn('Saqlash', 'primary', function () {
@@ -345,7 +394,7 @@
       var prev = JSON.parse(JSON.stringify(cur));
       delete local.id; Object.assign(cur, local);                // mahalliy yangilash
       HRG.data.recount(); HRG.data.touch(); refreshBoard();
-      HRG.openCandidate(cur);                                    // panel yangi ma'lumot bilan qayta ochiladi
+      HRG.openCandidate(cur);                                    // oyna yangi ma'lumot bilan qayta ochiladi (bo'lim saqlanadi)
       HRG.mutate('candidates.save', { candidate: o }).then(function (n) {
         HRG.data.settle('candidates', [n]); HRG.data.recount(); refreshBoard(); HRG.toast('Saqlandi');
         if (HRG.state.view === 'vakansiyalar' && HRG.views.vakansiyalar.refresh) HRG.views.vakansiyalar.refresh();
@@ -366,15 +415,16 @@
       }));
     }
     if (!isNew && HRG.perm('kanban.delete')) {
-      dr.foot.appendChild(HRG.btn("O'chirish", 'danger ghost', function () {
+      dr.foot.appendChild(HRG.btn("O'chirish", 'danger ghost nz-del', function () {
         HRG.confirm("Nomzodni o'chirish", '«' + d.fio + '» butunlay o\'chiriladi. Qaytarib bo\'lmaydi. Arxivga olish xavfsizroq.', "O'chirish", true).then(function (ok) {
           if (!ok) return;
-          var snap = HRG.data.snapshot(['candidates', 'events']);
-          HRG.data.remove('candidates', d.id); HRG.data.recount(); refreshBoard(); dr.close();
+          var snap = HRG.data.snapshot(['candidates', 'events', 'candint']);
+          HRG.data.remove('candidates', d.id); HRG.data.set('candint', HRG.data.list('candint').filter(function (x) { return x.nomzod_id !== d.id; })); HRG.data.recount(); refreshBoard(); dr.close();
           HRG.mutate('candidates.delete', { id: d.id }).then(function () { delete histCache[d.id]; HRG.toast("O'chirildi"); },
             function (e) { HRG.data.restore(snap); HRG.data.recount(); refreshBoard(); HRG.toast(e.message, 'err'); });
         });
       }));
     }
+    dr.ready();
   }
 })();

@@ -200,7 +200,7 @@
     st.ob = obBuild2(obBuild(T), T); obDemoPlans(st.ob, T);
     st.ly = lyBuild(T);
     st.org = null;   // Tashkiliy tuzilma: demo xodimlar va onboarding shablonlari tayyor bo'lgach (orgBuild) quriladi
-    aiSeed(st);
+    aiSeed(st); intSeed(st);
     st.huquq = initHuquq();
     st.enps = enpsBuild(rnd);
     return st;
@@ -520,7 +520,7 @@
   /* ---------- Amallar ---------- */
   function fail(code, msg) { var e = new Error(msg); e.code = code; throw e; }
   // Har bir amal uchun ruxsat (serverdagi ACTIONS.perm bilan bir xil). null — har qanday kirgan foydalanuvchi.
-  var PERM = { login: null, logout: null, me: null, bootstrap: null, sync: null, 'candidates.list': ['kanban.view', 'stat.rek'], 'candidates.save': 'kanban.edit', 'candidates.move': 'kanban.edit', 'candidates.addNote': 'kanban.edit', 'candidates.history': 'kanban.view', 'candidates.events': ['kanban.view', 'stat.rek'], 'candidates.archive': 'kanban.edit', 'candidates.delete': 'kanban.delete', 'candidates.cvUpload': 'kanban.edit',
+  var PERM = { login: null, logout: null, me: null, bootstrap: null, sync: null, 'candidates.list': ['kanban.view', 'stat.rek'], 'candidates.save': 'kanban.edit', 'candidates.move': 'kanban.edit', 'candidates.addNote': 'kanban.edit', 'candidates.history': 'kanban.view', 'candidates.events': ['kanban.view', 'stat.rek'], 'candidates.archive': 'kanban.edit', 'candidates.delete': 'kanban.delete', 'candidates.cvUpload': 'kanban.edit', 'candint.list': 'kanban.view', 'candint.save': 'kanban.edit',
     'ai.conn.get': 'kanban.ai', 'ai.conn.set': 'kanban.ai', 'ai.request': 'kanban.ai', 'ai.get': 'kanban.view',
     'vacancies.list': ['vak.view', 'stat.rek', 'kanban.view'], 'vacancies.update': 'vak.edit', 'vacancies.delete': 'vak.delete', 'employees.list': ['emp.view', 'stat.emp'], 'employees.updateStatus': 'emp.edit',
     'enps.get': 'stat.enps', 'rahbar.get': 'rahbar',
@@ -559,7 +559,7 @@
     var cnt = {}; S.users.forEach(function (u) { if (u.faol) cnt[u.rol] = (cnt[u.rol] || 0) + 1; });
     return { profiles: profiles().map(function (p) { return { key: p.key, label: p.label, builtin: p.builtin, perms: p.perms.slice(), count: cnt[p.key] || 0 }; }), groups: PG.groups, deps: PG.deps };
   }
-  var WRITE = /^(candidates\.(save|move|addNote|archive|delete|cvUpload)|ai\.(conn\.set|request)|vacancies\.(update|delete)|employees\.updateStatus|tasks\.(save|move|delete)|users\.(add|resetPassword|update)|huquq\.(save|reset|addProfile|renameProfile|deleteProfile)|ob(Create|Update|Add|Set|Regenerate|Delete|Save|Move|NazOpen|NazGrade|TexnikOpen|KontSave|KontDelete|KunSave|KunDelete|NazSave|NazDelete)\w*|loyiha\w+|org(Save|Delete|Reorder|Move|Approve|FilialCheck|MapName|SetFilLimit)\w*)$/;
+  var WRITE = /^(candidates\.(save|move|addNote|archive|delete|cvUpload)|candint\.save|ai\.(conn\.set|request)|vacancies\.(update|delete)|employees\.updateStatus|tasks\.(save|move|delete)|users\.(add|resetPassword|update)|huquq\.(save|reset|addProfile|renameProfile|deleteProfile)|ob(Create|Update|Add|Set|Regenerate|Delete|Save|Move|NazOpen|NazGrade|TexnikOpen|KontSave|KontDelete|KunSave|KunDelete|NazSave|NazDelete)\w*|loyiha\w+|org(Save|Delete|Reorder|Move|Approve|FilialCheck|MapName|SetFilLimit)\w*)$/;
   var PUB = { orgPublic: 1, obEmployeeView: 1, obEmployeeDone: 1, obTestStart: 1, obTestSubmit: 1, obEmployeeSurvey: 1, obLogin: 1, obLogout: 1, obMe: 1, obOrientDone: 1, obTaskTick: 1, obKontSeen: 1, obDayTestStart: 1, obDayTestSubmit: 1, obNazTestStart: 1, obNazTestSubmit: 1 };   // xodim sahifasi: login yo'q, faqat havola tokeni
   var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
   var nowIso = function () { return new Date().toISOString(); };
@@ -701,6 +701,38 @@
     };
   }
 
+  /* ----- Suhbatni baholash (serverdagi aCandint* nusxasi; demo ombori: S.candint) ----- */
+  var intN = 0;
+  function intBall(list) { var r = list.filter(function (x) { return x.baho !== null; }); return r.length ? Math.round(r.reduce(function (a, x) { return a + x.baho; }, 0) / r.length / 5 * 100) : null; }
+  function intClean(list) {
+    if (!Array.isArray(list)) fail('BAD_REQUEST', "Bandlar ro'yxati noto'g'ri.");
+    if (list.length > 40) fail('BAD_REQUEST', 'Bandlar soni 40 tadan oshmasin.');
+    function cut(v, n) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n); }
+    return list.map(function (x) {
+      var savol = cut(x && x.savol, 500), baho = !x || x.baho == null || x.baho === '' ? null : Number(x.baho);
+      if (!savol) fail('BAD_REQUEST', "Savol matni bo'sh.");
+      if (baho !== null && [1, 2, 3, 4, 5].indexOf(baho) < 0) fail('BAD_REQUEST', "Band bahosi 1 dan 5 gacha bo'lishi kerak.");
+      return { savol: savol, kutilgan: cut(x.kutilgan, 800), manba: x.manba === 'ai' ? 'ai' : 'qol', baho: baho, izoh: cut(x.izoh, 500) };
+    });
+  }
+  function intLight(u) {
+    var co = cof(u), ids = {}; S.cands.forEach(function (c) { if (!co || c.kompaniya === co) ids[c.id] = true; });
+    return S.candint.filter(function (r) { return ids[r.nomzod_id]; }).map(function (r) { return { id: r.id, nomzod_id: r.nomzod_id, login: r.login, ism: r.ism, ball: r.ball, xulosa: r.xulosa, yangilangan: r.yangilangan }; });
+  }
+  function intRow(candId, u, bandlar, xulosa, izoh, when) {
+    return { id: 'S-' + String(++intN).padStart(4, '0'), nomzod_id: candId, login: u.login, ism: u.ism, yaratilgan: when, yangilangan: when, bandlar: bandlar, xulosa: xulosa, izoh: izoh, ball: intBall(bandlar) };
+  }
+  // Tayyor namunaviy baholashlar: AI hisoboti bor ikki nomzodda
+  function intSeed(st) {
+    st.candint = []; intN = 0;
+    [['hr', [4, 5, 3, 4, null, 5], 'tavsiya', "Muloqoti ochiq, misollar bilan javob berdi. Sotuv raqamlarini yozma aniqlashtirish kerak."], ['rekruter', [3, 2, 3, null, null, 4], 'oylash', "Ketish sababi aniq emas, ikkinchi suhbat kerak."]].forEach(function (x, i) {
+      var a = st.ai[i]; if (!a || !a.report) return;
+      var u = st.users.filter(function (y) { return y.login === x[0]; })[0]; if (!u) return;
+      var b = a.report.savollar.map(function (q, n) { return { savol: q.savol, kutilgan: q.izoh, manba: 'ai', baho: x[1][n] === undefined ? null : x[1][n], izoh: n === 0 && !i ? 'Kuniga 15–20 mijoz, aniq aytdi.' : '' }; });
+      st.candint.push(intRow(a.nomzod_id, u, b, x[2], x[3], new Date(Date.now() - (i + 1) * 36e5).toISOString()));
+    });
+  }
+
   var H = {
     login: function (u, p) {
       var l = String(p.login || '').toLowerCase(); if (l === 'admin') l = 'ali'; if (l === 'rekruter' || l === 'hr') { /* ok */ }
@@ -730,7 +762,7 @@
     sync: function (u) {
       var o = { serverTime: nowIso(), bootstrap: H.bootstrap(u) };
       if (can(u, ['kanban.view', 'stat.rek'])) { o.candidates = H['candidates.list'](u); o.events = H['candidates.events'](u); }
-      if (can(u, 'kanban.view')) o.ai = aiList(u);
+      if (can(u, 'kanban.view')) { o.ai = aiList(u); o.candint = intLight(u); }
       if (can(u, ['vak.view', 'stat.rek', 'kanban.view'])) o.vacancies = H['vacancies.list'](u);
       if (can(u, 'task.view')) o.tasks = H['tasks.list'](u);
       if (can(u, ['emp.view', 'stat.emp'])) o.employees = H['employees.list'](u);
@@ -812,7 +844,19 @@
       var c = S.cands.filter(function (x) { return x.id === p.id; })[0]; if (!c) fail('NOT_FOUND', 'Nomzod topilmadi.');
       c.arxiv = !!p.arxiv; S.hist.push({ vaqt: nowIso(), nomzod_id: c.id, login: u.login, tur: 'arxiv', dan: '', ga: '', matn: p.arxiv ? 'Arxivga olindi' : 'Arxivdan chiqarildi' }); return clone(c);
     },
-    'candidates.delete': function (u, p) { var n = S.cands.length; S.cands = S.cands.filter(function (x) { return x.id !== p.id; }); if (n === S.cands.length) fail('NOT_FOUND', 'Nomzod topilmadi.'); return true; },
+    'candidates.delete': function (u, p) { var n = S.cands.length; S.cands = S.cands.filter(function (x) { return x.id !== p.id; }); if (n === S.cands.length) fail('NOT_FOUND', 'Nomzod topilmadi.'); S.candint = S.candint.filter(function (r) { return r.nomzod_id !== p.id; }); return true; },
+    'candint.list': function (u, p) { var id = aiCand(u, p.nomzod_id).id; return clone(S.candint.filter(function (r) { return r.nomzod_id === id; }).sort(function (a, b) { return a.yangilangan < b.yangilangan ? 1 : -1; })); },
+    'candint.save': function (u, p) {
+      var id = aiCand(u, p.nomzod_id).id, b = intClean(p.bandlar), x = String(p.xulosa || '');
+      if (JSON.stringify(b).length > 45000) fail('BAD_REQUEST', 'Baholash matni juda katta. Savol va izohlarni qisqartiring.');
+      if (['', 'tavsiya', 'oylash', 'rad'].indexOf(x) < 0) fail('BAD_REQUEST', "Xulosa noto'g'ri.");
+      var izoh = String(p.izoh || '').trim().slice(0, 2000), cur = S.candint.filter(function (r) { return r.nomzod_id === id && r.login === u.login; })[0];
+      if (cur) Object.assign(cur, { ism: u.ism, yangilangan: nowIso(), bandlar: b, xulosa: x, izoh: izoh, ball: intBall(b) });
+      else { cur = intRow(id, u, b, x, izoh, nowIso()); S.candint.push(cur); }
+      S.hist.push({ vaqt: nowIso(), nomzod_id: id, login: u.login, tur: 'tahrir', dan: '', ga: '', matn: 'Suhbat baholandi: ' + (cur.ball === null ? 'ballsiz' : cur.ball) });
+      logA(u, 'candint.save', id + ' ' + cur.id);
+      return clone(cur);
+    },
     'candidates.cvUpload': function (u, p) {
       var c = aiCand(u, p.id), ext = (/\.([a-z0-9]+)$/i.exec(String(p.name || '')) || ['', ''])[1].toLowerCase();
       var T = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc: 'application/msword', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
