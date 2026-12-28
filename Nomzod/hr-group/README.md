@@ -181,6 +181,8 @@ Platforma tez ishlashi uchun bir nechta kesh qatlami bor. Bilib qo'yish kerak bo
 Dashboard sahifalarida (va «Shartnoma ishlari»da) «PDF yuklab olish» (A4, ikkala logotip, filtrlar, sana, kim eksport qilgani; diagramma kartalari sahifa chegarasida kesilmaydi). html2pdf.js cdnjs'dan bosilganda yuklanadi; yuklanmasa, brauzerning chop etish oynasi ochiladi (PDF sifatida saqlash mumkin).
 
 ## AI analiz (Claude)
+
+**Standart yo'l — ulashsiz:** «Claude'da analiz qilish» tugmasi so'rovni jadvalga yozadi va `https://claude.ai/new?q=<qisqa so'rov>` ni yangi oynada ochadi; foydalanuvchi o'z Claude'ida faqat yuboradi (Enter). Qisqa so'rov Claude'ni AI jadvalidagi «Ko'rsatma» varag'iga yo'naltiradi (to'liq ish tartibi; `setupAi()` har ishga tushganda yangilaydi — `aiVazifa_()` o'zgarsa `setupAi()` ni qayta ishga tushiring). Yagona shart: foydalanuvchi Claude'ida Google Sheets va Google Drive ulangan. Quyidagi «Claude vazifasi (routine) ulash» endi ixtiyoriy **avtomatik rejim** (analiz oynasi → «Avtomatik rejim (ixtiyoriy)»).
 Nomzod kartasidagi **«Ma'lumotlar asosida analiz»** tugmasi bosgan foydalanuvchining **o'z** Claude vazifasini (routine, API trigger) ishga tushiradi. Claude ma'lumotni alohida Google Sheets jadvalidan o'qiydi, hisobotni o'sha jadvalga yozadi, platforma uni kartada chizadi. Doskada nishon: `AI 78` (≥70 yashil, ≥50 sariq, past bo'lsa qizil) yoki `AI …` (kutilmoqda).
 
 **Qanday ishlaydi**
