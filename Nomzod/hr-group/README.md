@@ -47,6 +47,7 @@ Eslatma: skript egasi (Execute as Me) Xodimlar va So'rovlar jadvallariga kirish 
 | Vazifalar | hammasi | hammasi | faqat o'ziga biriktirilgan yoki o'zi yaratgan |
 | Xodimlar ro'yxati va holati, Xodimlar statistikasi | + | + | yo'q (serverda ham taqiqlangan) |
 | Nomzodni o'chirish | + | + | yo'q (arxivlash mumkin) |
+| Vakansiya so'rovini o'chirish (`vak.delete`; nusxasi «O'chirilgan so'rovlar» varag'ida qoladi) | + | yo'q | yo'q |
 | Onboarding (rejalar, shablonlar, testlar) | + | + | yo'q (serverda ham taqiqlangan) |
 | Onboardingni o'chirish | + | yo'q | yo'q |
 | Foydalanuvchilar, jurnal, Sozlamalar | + | yo'q | yo'q |

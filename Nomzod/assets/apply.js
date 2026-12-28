@@ -15,8 +15,9 @@
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   var S = { INTRO: 0, PROFILE: 1, TEST: 2, SAVOL: 3, DONE: 4 };
-  var PARTS = 3;
-  var PART_NAMES = ['', 'Tanishuv', 'Xarakter testi', 'Bitta savol'];
+  var HAS_Q = !!T.question; // yozma savol bo'lmasa, 2-qadamdan keyin yuboriladi
+  var PARTS = HAS_Q ? 3 : 2, LAST = HAS_Q ? S.SAVOL : S.TEST;
+  var PART_NAMES = ['', 'Tanishuv', T.test.title || 'Xarakter testi', 'Bitta savol'];
   var MIN_SENT = Math.max(1, Number(T.question && T.question.minSentences) || 3), MIN_CHARS = 25 * MIN_SENT + 5;
   var CV_REQ = form.getAttribute('data-cv-required') === 'true';
   var TG = 'https://t.me/ali_zairov';
@@ -43,7 +44,7 @@
       var raw = localStorage.getItem(KEY);
       if (raw) {
         var s = JSON.parse(raw);
-        if (s && s.v === 3 && typeof s.step === 'number' && s.step >= 0 && s.step < S.DONE) {
+        if (s && s.v === 3 && typeof s.step === 'number' && s.step >= 0 && s.step <= LAST) {
           var base = newState();
           Object.keys(base).forEach(function (k) { if (s[k] === undefined || s[k] === null) s[k] = base[k]; });
           restored = s.step > S.INTRO;
@@ -72,11 +73,12 @@
       i.setAttribute('aria-invalid', msg ? 'true' : 'false');
     });
   }
+  function isGroup(f) { return f.tagName === 'FIELDSET' || f.getAttribute('role') === 'radiogroup'; }
   function wireErrIds() {
     Array.prototype.forEach.call(form.querySelectorAll('.err[data-for]'), function (el) {
       var f = el.closest('.field'); if (!f) return;
       if (!el.id) el.id = 'err-' + el.getAttribute('data-for');
-      var t = f.tagName === 'FIELDSET' ? f : f.querySelector('input:not([type=radio]):not([type=checkbox]),textarea,input[type=checkbox]');
+      var t = isGroup(f) ? f : f.querySelector('input:not([type=radio]):not([type=checkbox]),textarea,input[type=checkbox]');
       if (t) t.setAttribute('aria-describedby', ((t.getAttribute('aria-describedby') || '') + ' ' + el.id).trim());
     });
   }
@@ -129,12 +131,16 @@
         h('p', { class: 'ynbox__t' }, ['Qisqa savollar ', h('span', { class: 'req', 'aria-hidden': 'true', text: '*' })])
       ]);
       YNQ.forEach(function (q) {
-        var attrs = { class: 'field yn pills', 'data-req': '', 'data-yn': q.id };
+        var attrs = { class: 'field yn pills' + (q.wide ? ' yn--wide' : ''), 'data-req': '', 'data-yn': q.id };
         if (q.for) attrs['data-for-type'] = q.for;
-        box.appendChild(h('fieldset', attrs, [
-          h('legend', { text: q.text }),
-          h('label', {}, [h('input', { type: 'radio', name: q.id, value: 'ha' }), h('span', { text: 'Ha' })]),
-          h('label', {}, [h('input', { type: 'radio', name: q.id, value: 'yoq' }), h('span', { text: "Yo'q" })]),
+        // fieldset/legend emas: Safari'da legend grid ichida buziladi
+        attrs.role = 'radiogroup'; attrs['aria-labelledby'] = 'ynq-' + q.id;
+        // q.opts bo'lsa — o'z variantlari ([qiymat, matn]), bo'lmasa Ha/Yo'q
+        box.appendChild(h('div', attrs, [
+          h('p', { class: 'yn__q', id: 'ynq-' + q.id, text: q.text }),
+          h('div', { class: 'yn__o' + (q.wide ? ' yn__o--wide' : q.opts ? ' yn__o--many' : '') }, (q.opts || [['ha', 'Ha'], ['yoq', "Yo'q"]]).map(function (o) {
+            return h('label', {}, [h('input', { type: 'radio', name: q.id, value: o[0] }), h('span', { text: o[1] })]);
+          })),
           h('small', { class: 'err', 'data-for': q.id })
         ]));
       });
@@ -224,7 +230,7 @@
     if (!ynHost) return;
     YNQ.forEach(function (q) {
       if (!q.for) return;
-      var fs = ynHost.querySelector('fieldset[data-yn="' + q.id + '"]');
+      var fs = ynHost.querySelector('[data-yn="' + q.id + '"]');
       if (fs) fs.hidden = !ynActive(q);
     });
   }
@@ -245,7 +251,7 @@
       var msg = '';
       if (req && empty) msg = name === 'cv' ? (state.profile.cv_name ? 'Sahifa qayta ochilgani uchun rezyumeni qayta yuklang' : 'Rezyumeingizni yuklang')
         : name === 'types' ? 'Kamida bittasini tanlang'
-        : (f.tagName === 'FIELDSET') ? 'Variantlardan birini tanlang' : "Maydonni to'ldiring";
+        : isGroup(f) ? 'Variantlardan birini tanlang' : "Maydonni to'ldiring";
       if (!msg && !empty) {
         v = String(v).trim();
         if (name === 'fullname' && v.length < 3) msg = 'Ism va familiyangizni kiriting';
@@ -307,8 +313,11 @@
   }
 
   /* ---------- 3-bosqich: bitta savol ---------- */
+  var ta = null, consent = null;
+  if (HAS_Q) initSavol();
+  function initSavol() {
   var savolBox = $('wz-savol');
-  var ta = h('textarea', { id: 'a-savol', name: 'savol', rows: '7', maxlength: '3000', 'aria-describedby': 'a-savol-hint a-savol-cnt' });
+  ta = h('textarea', { id: 'a-savol', name: 'savol', rows: '7', maxlength: '3000', 'aria-describedby': 'a-savol-hint a-savol-cnt' });
   var cnt = h('small', { class: 'count', id: 'a-savol-cnt', 'aria-live': 'polite' });
   var savolField = h('div', { class: 'field', 'data-req': '' }, [
     h('label', { for: 'a-savol', text: T.question.text }),
@@ -318,9 +327,6 @@
   ]);
   savolBox.insertBefore(h('h3', { class: 'wz__h', 'data-focus': '', tabindex: '-1', text: T.question.title }), savolBox.firstChild);
   savolBox.insertBefore(savolField, savolBox.querySelector('.field--consent'));
-  function sentences(t) {
-    return String(t || '').split(/[.!?]+/).filter(function (s) { return s.replace(/\s/g, '').length >= 3; }).length;
-  }
   function paintCount() {
     var n = sentences(ta.value);
     cnt.textContent = n + ' ta jumla' + (n >= MIN_SENT ? ' · yaxshi' : '');
@@ -329,14 +335,22 @@
   ta.value = state.savol || '';
   paintCount();
   ta.addEventListener('input', function () { state.savol = ta.value; paintCount(); save(); });
-  var consent = $('a-consent');
-  consent.checked = !!state.consent;
-  consent.addEventListener('change', function () { state.consent = consent.checked; save(); });
+  consent = $('a-consent');
+  if (consent) { // rozilik katagi bor sahifalarda
+    consent.checked = !!state.consent;
+    consent.addEventListener('change', function () { state.consent = consent.checked; save(); });
+  }
+  }
+  function sentences(t) {
+    return String(t || '').split(/[.!?]+/).filter(function (s) { return s.replace(/\s/g, '').length >= 3; }).length;
+  }
   function validateSavol() {
+    if (!HAS_Q) return null;
     var v = ta.value.trim(), first = null;
     var short = sentences(v) < MIN_SENT || v.length < MIN_CHARS;
     setErr('savol', short ? 'Javobingizni biroz kengroq yozing (kamida ' + MIN_SENT + ' jumla).' : '');
     if (short) first = 'savol';
+    if (!consent) return first;
     setErr('consent', consent.checked ? '' : 'Davom etish uchun rozilik bering');
     if (!consent.checked && !first) first = 'consent';
     return first;
@@ -348,7 +362,7 @@
   var nav = $('wz-nav'), back = $('wz-back'), next = $('wz-next'), nextT = $('wz-next-t');
   var errBox = $('wz-error'), note = $('wz-restored');
 
-  function partOf(n) { return n >= S.PROFILE && n <= S.SAVOL ? n : 0; }
+  function partOf(n) { return n >= S.PROFILE && n <= LAST ? n : 0; }
   function updateProgress() {
     var p = partOf(state.step);
     progress.hidden = !p;
@@ -359,10 +373,10 @@
     plabel.textContent = 'Qadam ' + p + '/' + PARTS + ' — ' + PART_NAMES[p];
   }
   function updateNav() {
-    var n = state.step, show = n >= S.PROFILE && n <= S.SAVOL;
+    var n = state.step, show = n >= S.PROFILE && n <= LAST;
     nav.hidden = !show;
     if (!show) return;
-    nextT.textContent = n === S.SAVOL ? 'Anketani yuborish' : 'Keyingi';
+    nextT.textContent = n === LAST ? 'Anketani yuborish' : 'Keyingi';
     next.disabled = submitting;
   }
   function animate(el) {
@@ -401,6 +415,7 @@
     } else if (n === S.TEST) {
       var id = validateTest();
       if (id) { showTestErr(id); return; }
+      if (!HAS_Q) { submit(); return; }
       show(S.SAVOL, { manual: true });
     } else if (n === S.SAVOL) {
       if (validateSavol()) { focusFirstInvalid(); return; }
@@ -416,7 +431,7 @@
       var r = li.querySelector('input'); if (r) r.focus({ preventScroll: true });
     }
   }
-  form.addEventListener('submit', function (e) { e.preventDefault(); if (state.step >= S.PROFILE && state.step <= S.SAVOL) goNext(); });
+  form.addEventListener('submit', function (e) { e.preventDefault(); if (state.step >= S.PROFILE && state.step <= LAST) goNext(); });
   back.addEventListener('click', goBack);
   $('wz-start').addEventListener('click', function () {
     if (!state.startedAt) state.startedAt = Date.now();
@@ -458,7 +473,7 @@
       p.set(n, v);
     });
     if (cvData) { p.set('cv_name', cvData.name); p.set('cv_mime', cvData.mime); p.set('cv_b64', cvData.b64); }
-    p.set('answers', JSON.stringify({ test: test, savol: ta.value.trim() }));
+    p.set('answers', JSON.stringify({ test: test, savol: ta ? ta.value.trim() : '' }));
     p.set('total_ms', String(state.startedAt ? Math.max(0, Date.now() - state.startedAt) : 0));
     p.set('page', location.href);
     p.set('ua', String(navigator.userAgent || '').slice(0, 200));

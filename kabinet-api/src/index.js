@@ -43,6 +43,26 @@ const VAKANSIYALAR = {
       return { belgilar: b, izoh: z };
     },
   },
+  finansist: {
+    title: 'Finansist',
+    hasTypes: false,
+    yn: [['y1', null, ['1', '2', '3', '3+']], ['y3'], ['y5'], ['y11', null, ['qurgan', 'tartib', 'yuritgan', 'ishlamagan']], ['y12', null, ['dek', 'yan', 'ikki', 'bilmayman']], ['y13', null, ['past', 'mos', 'yuqori']], ['y10']], // y1 — necha yil tajriba
+    // tajriba: y1, y3, y5, y11 (y10 — ish sharoiti)
+    tajriba(yn) { let n = yn.y1 === '3' || yn.y1 === '3+' ? 1 : 0; if (yn.y11 && yn.y11 !== 'ishlamagan') n++; ['y3', 'y5'].forEach((k) => { if (yn[k] === 'ha') n++; }); return { n, m: 4 }; },
+    tajribaText(t) { return t.n + ' / ' + t.m; },
+    flags(yn) {
+      const b = [], z = [];
+      if (yn.y1 === '1' || yn.y1 === '2') b.push('Finansist tajribasi ' + yn.y1 + ' yil (talab: 3 yil)');
+      if (yn.y3 === 'yoq') b.push("1C'da mustaqil ishlay olmaydi");
+      if (yn.y5 === 'yoq') b.push("P&L, balans va pul oqimini mustaqil tuzmagan");
+      if (yn.y11 === 'ishlamagan') b.push('Boshqaruv hisobi bilan ishlamagan');
+      if (yn.y12 && yn.y12 !== 'dek') b.push("Amaliy savolga noto'g'ri javob (tushum qaysi oyda)");
+      if (yn.y11 === 'yuritgan') z.push("Boshqaruv hisobini o'zi qurmagan, tayyor tizimda yuritgan");
+      if (yn.y13 === 'yuqori') z.push("1 500 $ dan yuqori maosh kutyapti");
+      if (yn.y10 === 'yoq') b.push("Toshkentda, ofisda, to'liq stavkada ishlay olmaydi");
+      return { belgilar: b, izoh: z };
+    },
+  },
   sotuv: {
     title: 'Sotuv menejeri',
     hasTypes: true,
@@ -147,7 +167,7 @@ function corsHeaders(request) {
   const h = { Vary: 'Origin' };
   if (o && (ORIGINS.indexOf(o) >= 0 || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o))) {
     h['Access-Control-Allow-Origin'] = o;
-    h['Access-Control-Allow-Methods'] = 'GET, POST, PATCH, DELETE, OPTIONS';
+    h['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
     h['Access-Control-Allow-Headers'] = 'Authorization, Content-Type';
     h['Access-Control-Expose-Headers'] = 'Content-Disposition';
     h['Access-Control-Max-Age'] = '86400';
@@ -267,7 +287,7 @@ async function handleApply(request, env, ctx) {
   answers.yn = {};
   cfg.yn.forEach((q) => {
     const v = f(q[0]);
-    answers.yn[q[0]] = (ynApplicable(q, answers.types) && (v === 'ha' || v === 'yoq')) ? v : '';
+    answers.yn[q[0]] = (ynApplicable(q, answers.types) && (q[2] ? q[2].indexOf(v) >= 0 : (v === 'ha' || v === 'yoq'))) ? v : '';
   });
 
   let cv = fd.get('cv'), cvBuf = null, cvName = '', cvMime = '';
@@ -321,9 +341,9 @@ async function handleLogin(request, env) {
 }
 
 /* ---------- leadlar ---------- */
-const LIST_COLS = "id, created_at, vacancy, vacancy_title, fullname, phone, telegram, types, ball, xulosa, status, position, rating, client, archived, (cv_key IS NOT NULL AND cv_key != '') AS has_cv, COALESCE(json_array_length(json_extract(scores, '$.belgilar')), 0) AS belgilar, json_extract(screening, '$.score') AS scr_score, json_extract(screening, '$.verdict') AS scr_verdict";
+const LIST_COLS = "id, created_at, vacancy, vacancy_title, fullname, phone, telegram, types, ball, xulosa, status, position, rating, client, archived, yn, (cv_key IS NOT NULL AND cv_key != '') AS has_cv, COALESCE(json_array_length(json_extract(scores, '$.belgilar')), 0) AS belgilar, json_extract(scores, '$.sifatlar') AS sifatlar, json_extract(scores, '$.tajribaText') AS tajriba, json_extract(screening, '$.score') AS scr_score, json_extract(screening, '$.verdict') AS scr_verdict";
 const escLike = (s) => s.replace(/[\\%_]/g, (c) => '\\' + c);
-const fixRow = (r) => Object.assign(r, { has_cv: !!r.has_cv });
+const fixRow = (r) => Object.assign(r, { has_cv: !!r.has_cv, yn: safeParse(r.yn, {}), sifatlar: safeParse(r.sifatlar, null) });
 
 async function listLeads(request, env, url) {
   const where = [], args = [];
@@ -348,7 +368,132 @@ async function getLead(request, env, id) {
     has_cv: !!r.cv_key, yn: safeParse(r.yn, {}), answers: safeParse(r.answers, {}), scores: safeParse(r.scores, null), screening: safeParse(r.screening, null), events: ev.results || [],
   });
   delete lead.cv_key; delete lead.ua;
+  lead.analysis = await readAnalysis(env, id);
   return reply(request, { ok: true, lead });
+}
+
+/* ---------- AI analiz (lead_analysis; hisobotni Claude D1'ga o'zi yozadi) ---------- */
+const CV_TEXT_MAX = 60000;
+const CV_STATES = ['matn', 'fayl', 'yoq'];
+const PROJECT_RE = /^https:\/\/claude\.ai\/project\/[0-9a-f-]{36}$/;
+const companyKey = (name) => name.toLowerCase().trim();
+
+/* Jadval hali yaratilmagan bo'lsa ham karta ochilaveradi. cv_text bu yerda qaytarilmaydi. */
+async function readAnalysis(env, id) {
+  try {
+    const a = await env.DB.prepare('SELECT requested_at, company, report_url, report_ball, report_xulosa, report_at, report_json, run_url FROM lead_analysis WHERE lead_id = ?').bind(id).first();
+    if (!a) return null;
+    a.report = safeParse(a.report_json, null);
+    delete a.report_json;
+    return a;
+  } catch (e) { return null; }
+}
+/* prototipsiz obyekt: "__proto__" kabi kompaniya nomlari ham oddiy kalit bo'lib qoladi */
+async function readProjects(env) {
+  const o = safeParse(await getSetting(env, 'claude_loyihalar'), {});
+  const out = Object.create(null);
+  Object.keys(Object(o)).forEach((k) => {
+    const v = o[k];
+    if (v && typeof v.url === 'string' && PROJECT_RE.test(v.url)) out[k] = { name: String(v.name || k), url: v.url };
+  });
+  return out;
+}
+async function getProjects(request, env) {
+  return reply(request, { ok: true, projects: await readProjects(env) });
+}
+async function putProject(request, env) {
+  let b = {};
+  try { b = await request.json(); } catch (e) { return fail(request, 400, "Noto'g'ri so'rov"); }
+  const name = clip(b && b.company, 200);
+  if (!name) return fail(request, 400, 'Kompaniya nomi kerak');
+  const raw = String((b && b.url) || '').trim();
+  const url = raw.split(/[?#]/)[0].replace(/\/+$/, '');
+  if (raw && !PROJECT_RE.test(url)) return fail(request, 400, "Claude loyihasi havolasi noto'g'ri");
+  const all = await readProjects(env);
+  if (raw) all[companyKey(name)] = { name, url };
+  else delete all[companyKey(name)];
+  await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind('claude_loyihalar', JSON.stringify(all)).run();
+  return reply(request, { ok: true, projects: all });
+}
+/* Tez analiz: Claude vazifasini darhol ishga tushirish (routines /fire). Tokenlar KV'da turadi va hech qachon qaytarilmaydi.
+   KV 'fire:cfg' = { def: "<kalit>", items: { "<kalit>": { name, url, token } } }. Ulanish bitta: yangisi eskisining o'rniga yoziladi. */
+const FIRE_KEY = 'fire:cfg';
+const FIRE_URL_RE = /^https:\/\/api\.anthropic\.com\/v1\/claude_code\/routines\/trig_[A-Za-z0-9]{10,60}\/fire$/;
+const FIRE_TOKEN_RE = /^sk-ant-[A-Za-z0-9_-]{20,400}$/;
+async function readFire(env) {
+  const o = safeParse(await env.CV.get(FIRE_KEY), {}) || {};
+  const items = Object.create(null);
+  Object.keys(Object(o.items)).forEach((k) => { const v = o.items[k]; if (v && FIRE_URL_RE.test(v.url) && FIRE_TOKEN_RE.test(v.token)) items[k] = v; });
+  const keys = Object.keys(items);
+  return { def: items[o.def] ? o.def : keys[0] || null, items };
+}
+const fireInfo = (c) => ({ connections: Object.keys(c.items).map((k) => ({ company: c.items[k].name, is_default: k === c.def })) });
+async function getFire(request, env) { return reply(request, Object.assign({ ok: true }, fireInfo(await readFire(env)))); }
+async function putFire(request, env) {
+  let b = {};
+  try { b = await request.json(); } catch (e) { return fail(request, 400, "Noto'g'ri so'rov"); }
+  const url = clip(b && b.url, 300), token = clip(b && b.token, 500);
+  const c = { def: null, items: {} };
+  if (url || token) {
+    if (!FIRE_URL_RE.test(url)) return fail(request, 400, "Fire URL noto'g'ri");
+    if (!FIRE_TOKEN_RE.test(token)) return fail(request, 400, "Token noto'g'ri");
+    c.def = 'nomzod'; c.items.nomzod = { name: 'Nomzod', url, token };
+  }
+  await env.CV.put(FIRE_KEY, JSON.stringify(c));
+  return reply(request, Object.assign({ ok: true }, fireInfo(c)));
+}
+async function fireRun(env, id) {
+  const c = await readFire(env), it = c.items[c.def];
+  if (!it) return { connected: false };
+  try {
+    const res = await fetch(it.url, {
+      method: 'POST', signal: AbortSignal.timeout(20000),
+      headers: { Authorization: 'Bearer ' + it.token, 'anthropic-version': '2023-06-01', 'anthropic-beta': 'experimental-cc-routine-2026-04-01', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'lead_id: ' + id }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (res.ok) {
+      const u = String(j.claude_code_session_url || '');
+      return { connected: true, fired: true, run_url: u.indexOf('https://claude.ai/') === 0 ? u.slice(0, 300) : null };
+    }
+    const error = res.status === 401 || res.status === 403 ? "Claude tokeni yaroqsiz, qayta ulang" : res.status === 429 ? 'Claude limiti tugagan, birozdan keyin urinib ko\'ring' : res.status === 404 ? 'Claude vazifasi topilmadi, qayta ulang' : 'Claude javob bermadi (' + res.status + ')';
+    return { connected: true, fired: false, error };
+  } catch (e) { return { connected: true, fired: false, error: "Claude bilan bog'lanib bo'lmadi" }; }
+}
+async function requestAnalysis(request, env, id) {
+  let b = {};
+  try { b = await request.json(); } catch (e) { return fail(request, 400, "Noto'g'ri so'rov"); }
+  if (!b || CV_STATES.indexOf(b.cv_state) < 0) return fail(request, 400, "Noto'g'ri so'rov");
+  const cur = await env.DB.prepare('SELECT id FROM leads WHERE id = ?').bind(id).first();
+  if (!cur) return fail(request, 404, 'Topilmadi');
+  const cvText = clip(String(b.cv_text || '').replace(/\u0000/g, ''), CV_TEXT_MAX); // clip qator uzilishlarini saqlaydi
+  const company = clip(b.company, 200);
+  const t = now();
+  if (b.fire) { // ikki marta bosilsa, ikkinchi ish boshlanmaydi
+    const p = await env.DB.prepare('SELECT requested_at, report_at, run_url FROM lead_analysis WHERE lead_id = ?').bind(id).first();
+    if (p && p.run_url && !(p.report_at > p.requested_at) && Date.now() - Date.parse(p.requested_at) < 180000) return reply(request, { ok: true, project_url: null, connected: true, fired: true, already: true });
+  }
+  // report_* ustunlariga tegilmaydi: eski hisobot yangisi yozilguncha turadi.
+  // leads.client ham o'zgarmaydi: u "qaysi kompaniyaga taqdim etilgan" degani, analiz kompaniyasi faqat shu jadvalda
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO lead_analysis (lead_id, cv_text, cv_state, company, requested_at) VALUES (?,?,?,?,?) ON CONFLICT(lead_id) DO UPDATE SET cv_text = excluded.cv_text, cv_state = excluded.cv_state, company = excluded.company, requested_at = excluded.requested_at, run_url = NULL')
+      .bind(id, cvText, b.cv_state, company || null, t),
+    env.DB.prepare('INSERT INTO events (lead_id, at, type, text) VALUES (?,?,?,?)').bind(id, t, 'edit', "Analiz so'raldi"),
+  ]);
+  const projects = company ? await readProjects(env) : null;
+  const p = projects && projects[companyKey(company)];
+  let run = {};
+  if (b.fire) {
+    run = await fireRun(env, id);
+    if (run.run_url) await env.DB.prepare('UPDATE lead_analysis SET run_url = ? WHERE lead_id = ?').bind(run.run_url, id).run();
+  }
+  return reply(request, Object.assign({ ok: true, project_url: p ? p.url : null }, run));
+}
+
+/* Kabinetdagi qo'ng'iroqcha: oxirgi tayyor hisobotlar */
+async function listNotifications(request, env) {
+  const rs = await env.DB.prepare('SELECT a.lead_id, l.fullname, a.report_at, a.report_ball FROM lead_analysis a JOIN leads l ON l.id = a.lead_id WHERE l.archived = 0 AND a.report_at IS NOT NULL ORDER BY a.report_at DESC LIMIT 20').all();
+  return reply(request, { ok: true, items: rs.results || [] });
 }
 
 /* ---------- saralash suhbati (screening) ---------- */
@@ -509,6 +654,7 @@ async function deleteLead(request, env, id) {
   const r = await env.DB.prepare('SELECT cv_key FROM leads WHERE id = ?').bind(id).first();
   if (!r) return fail(request, 404, 'Topilmadi');
   await env.DB.batch([env.DB.prepare('DELETE FROM events WHERE lead_id = ?').bind(id), env.DB.prepare('DELETE FROM leads WHERE id = ?').bind(id)]);
+  try { await env.DB.prepare('DELETE FROM lead_analysis WHERE lead_id = ?').bind(id).run(); } catch (e) {} // jadval bo'lmasligi mumkin
   if (r.cv_key) { try { await env.CV.delete(r.cv_key); } catch (e) {} }
   return reply(request, { ok: true });
 }
@@ -749,6 +895,7 @@ export default {
 
       if (path === '/api/leads' && m === 'GET') return await listLeads(request, env, url);
       if (path === '/api/leads' && m === 'POST') return await createLead(request, env);
+      if (path === '/api/notifications' && m === 'GET') return await listNotifications(request, env);
       if (path === '/api/stats' && m === 'GET') return await stats(request, env);
       if (path === '/api/disc' && m === 'GET') return await listDisc(request, env, url);
       if (path === '/api/disc/stats' && m === 'GET') return await discStats(request, env);
@@ -758,8 +905,12 @@ export default {
         if (m === 'PATCH') return await patchDisc(request, env, dm[1]);
         if (m === 'DELETE') return await deleteDisc(request, env, dm[1]);
       }
+      if (path === '/api/claude-projects' && m === 'GET') return await getProjects(request, env);
+      if (path === '/api/claude-projects' && m === 'PUT') return await putProject(request, env);
+      if (path === '/api/claude-fire' && m === 'GET') return await getFire(request, env);
+      if (path === '/api/claude-fire' && m === 'PUT') return await putFire(request, env);
       if (path === '/api/export.csv' && m === 'GET') return await exportCsv(request, env);
-      const mm = /^\/api\/leads\/([A-Za-z0-9_-]{1,40})(?:\/(notes|cv))?$/.exec(path);
+      const mm = /^\/api\/leads\/([A-Za-z0-9_-]{1,40})(?:\/(notes|cv|analysis))?$/.exec(path);
       if (mm) {
         const id = mm[1], sub = mm[2];
         if (!sub && m === 'GET') return await getLead(request, env, id);
@@ -767,6 +918,7 @@ export default {
         if (!sub && m === 'DELETE') return await deleteLead(request, env, id);
         if (sub === 'notes' && m === 'POST') return await addNote(request, env, id);
         if (sub === 'cv' && m === 'GET') return await getCv(request, env, id);
+        if (sub === 'analysis' && m === 'POST') return await requestAnalysis(request, env, id);
       }
       return fail(request, 404, 'Topilmadi');
     } catch (e) {
