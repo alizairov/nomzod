@@ -131,6 +131,7 @@ var ACTIONS = {
   'candidates.delete': { perm: 'kanban.delete', write: true, fn: aCandDelete_ },
   'vacancies.list': { perm: ['vak.view', 'stat.rek', 'kanban.view'], fn: aVacList_ },
   'vacancies.update': { perm: 'vak.edit', write: true, fn: aVacUpdate_ },
+  'vacancies.delete': { perm: 'vak.delete', write: true, fn: aVacDelete_ },
   'employees.list': { perm: ['emp.view', 'stat.emp'], fn: aEmpList_ },
   'employees.updateStatus': { perm: 'emp.edit', write: true, fn: aEmpStatus_ },
   'enps.get': { perm: ['stat.enps'], fn: aEnps_ },
@@ -964,6 +965,35 @@ function aVacUpdate_(user, req) {
   dropSorovCache_();   // So'rovlar keshi keyingi o'qishda yangilanadi; qaytgan vakansiya esa varaqdan olingan yangi qator
   return vacOut_(row, H, vacIndex_());
 }
+// So'rovni o'chirish: qator avval «O'chirilgan so'rovlar» varag'iga (shu jadvalda) to'liq nusxalanadi, keyin asosiy varaqdan olinadi.
+// Qaytarish kerak bo'lsa, qator o'sha varaqdan qo'lda ko'chiriladi. Bog'langan nomzodlarga tegilmaydi.
+var SHEET_SOROV_DEL = "O'chirilgan so'rovlar";
+function aVacDelete_(user, req) {
+  var sh = sorovSheet_(), H = headerMap_(sh), id = plain_(req.id), r = 0, i;
+  if (!id) bad_("So'rov ID si ko'rsatilmagan.");
+  if (!H['ID']) fail_('SERVER', 'ID ustuni topilmadi.');
+  var last = sh.getLastRow(), ids = last >= 2 ? sh.getRange(2, H['ID'], last - 1, 1).getValues() : [];
+  for (i = 0; i < ids.length; i++) if (plain_(ids[i][0]) === id) { r = i + 2; break; }
+  if (!r) fail_('NOT_FOUND', "So'rov topilmadi.");
+  var n = sh.getLastColumn(), head = sh.getRange(1, 1, 1, n).getValues()[0], row = sh.getRange(r, 1, 1, n).getValues()[0];
+  var ss = sorovSs_(), del = ss.getSheetByName(SHEET_SOROV_DEL);
+  if (!del) {
+    del = ss.insertSheet(SHEET_SOROV_DEL, ss.getSheets().length);
+    del.getRange(1, 1, 1, n + 2).setValues([head.concat(["O'chirilgan vaqt", "O'chirgan"])]).setFontWeight('bold');
+    del.setFrozenRows(1);
+  }
+  var D = headerMap_(del), out = [], w = del.getLastColumn();
+  for (i = 0; i < w; i++) out.push('');
+  var put = function (name, v) { if (D[name]) out[D[name] - 1] = typeof v === 'string' && /^[=+]/.test(v) ? "'" + v : v; };   // matn formulaga aylanib qolmasin
+  head.forEach(function (h, k) { put(String(h).trim(), row[k]); });
+  put("O'chirilgan vaqt", new Date()); put("O'chirgan", user.login);
+  del.getRange(del.getLastRow() + 1, 1, 1, w).setValues([out]);
+  SpreadsheetApp.flush();   // nusxa yozilgani aniq bo'lgandan keyingina asosiy qator o'chiriladi
+  sh.deleteRow(r);
+  log_(user, 'vacancies.delete', id + ' ' + plain_(H['Vakansiya'] ? row[H['Vakansiya'] - 1] : '') + ' (' + plain_(H['Filial'] ? row[H['Filial'] - 1] : '') + ')');
+  dropSorovCache_(); cdel_('x_rahbar_all'); cdel_('x_rahbar_savod'); cdel_('x_rahbar_avto');
+  return true;
+}
 
 // ---------- Xodimlar (faqat o'qish) ----------
 var EMP_H = {
@@ -1511,7 +1541,8 @@ var PERM_GROUPS = [
     { key: 'kanban.edit', label: "Kanban — nomzod qo'shish/tahrirlash/ko'chirish", desc: "Nomzod qo'shish, tahrirlash, bosqichga o'tkazish, izoh va arxivlash" },
     { key: 'kanban.delete', label: "Nomzodni o'chirish", desc: "Nomzodni butunlay o'chirish (qaytarib bo'lmaydi)" },
     { key: 'vak.view', label: "Vakansiyalar — ko'rish", desc: "Filiallardan kelgan vakansiya so'rovlari" },
-    { key: 'vak.edit', label: "Vakansiya holatini o'zgartirish", desc: "Holat, mas'ul HR va HR izohini o'zgartirish" }] },
+    { key: 'vak.edit', label: "Vakansiya holatini o'zgartirish", desc: "Holat, mas'ul HR va HR izohini o'zgartirish" },
+    { key: 'vak.delete', label: "Vakansiya so'rovini o'chirish", desc: "So'rov ro'yxatdan olinadi, nusxasi «O'chirilgan so'rovlar» varag'ida qoladi" }] },
   { key: 'vazifalar', label: 'Vazifalar', icon: 'check', items: [
     { key: 'task.view', label: "Vazifalar — ko'rish", desc: "O'zi mas'ul yoki o'zi yaratgan vazifalar" },
     { key: 'task.all', label: "Barcha xodimlarning vazifalarini ko'rish", desc: "Boshqalarning vazifalari ham ko'rinadi va tahrirlanadi" },
@@ -1546,7 +1577,7 @@ var PERM_GROUPS = [
 ];
 // Bog'liqlik: kalit -> u talab qiladigan "ko'rish" kaliti
 var PERM_DEPS = {
-  'kanban.edit': 'kanban.view', 'kanban.delete': 'kanban.view', 'vak.edit': 'vak.view',
+  'kanban.edit': 'kanban.view', 'kanban.delete': 'kanban.view', 'vak.edit': 'vak.view', 'vak.delete': 'vak.view',
   'task.all': 'task.view', 'task.edit': 'task.view', 'emp.edit': 'emp.view', 'emp.export': 'emp.view',
   'ob.edit': 'ob.view', 'ob.delete': 'ob.view', 'ob.izoh': 'ob.view', 'ob.baza': 'ob.view', 'ly.edit': 'ly.view',
   'org.edit': 'org.view', 'org.doc': 'org.view', 'org.salary': 'org.view'
