@@ -76,7 +76,9 @@ var TABLES = {
   filshtat: { name: 'Filial shtat', cols: ['kompaniya', 'filial_id', 'lavozim_id', 'limit', 'yangilangan', 'yangilagan'] },
   orgyor: { name: "Yo'riqnomalar", cols: ['id', 'lavozim_id', 'versiya', 'turi', 'havola', 'matn', 'holat', 'tasdiqlagan', 'tasdiq_sana', 'yaratgan', 'yaratilgan'] },
   // Huquqlar moduli: profil (rol) -> ruxsatlar. Admin qatori saqlanmaydi (admin doim hamma narsaga ega).
-  huquq: { name: 'Huquqlar', cols: ['profil', 'nomi', 'ruxsatlar', 'tizim', 'yangilangan', 'yangilagan'] }
+  huquq: { name: 'Huquqlar', cols: ['profil', 'nomi', 'ruxsatlar', 'tizim', 'yangilangan', 'yangilagan'] },
+  // Nomzod suhbatini bandlar bo'yicha baholash: har (nomzod_id, login) uchun bitta qator. `bandlar` — JSON matn. Varaq birinchi murojaatda o'zi yaratiladi.
+  candint: { name: 'Nomzod suhbatlari', cols: ['id', 'nomzod_id', 'login', 'ism', 'yaratilgan', 'yangilangan', 'bandlar', 'xulosa', 'izoh', 'ball'] }
 };
 
 // ---------- Kirish nuqtalari ----------
@@ -133,6 +135,9 @@ var ACTIONS = {
   'candidates.archive': { perm: 'kanban.edit', write: true, fn: aCandArchive_ },
   'candidates.delete': { perm: 'kanban.delete', write: true, fn: aCandDelete_ },
   'candidates.cvUpload': { perm: 'kanban.edit', write: true, fn: aCandCvUpload_ },
+  // Suhbatni baholash
+  'candint.list': { perm: 'kanban.view', fn: aCandintList_ },
+  'candint.save': { perm: 'kanban.edit', write: true, fn: aCandintSave_ },
   // AI analiz (Claude)
   'ai.conn.get': { perm: 'kanban.ai', fn: aAiConnGet_ },
   'ai.conn.set': { perm: 'kanban.ai', write: true, fn: aAiConnSet_ },
@@ -671,7 +676,7 @@ function aBootstrap_(user) {
 function aSync_(user, req) {
   var out = { serverTime: nowIso_(), bootstrap: aBootstrap_(user) };
   if (can_(user, ['kanban.view', 'stat.rek'])) { out.candidates = aCandList_(user); out.events = aCandEvents_(user); }
-  if (can_(user, 'kanban.view')) out.ai = aiList_(user);
+  if (can_(user, 'kanban.view')) { out.ai = aiList_(user); out.candint = candintLight_(user); }
   if (can_(user, ['vak.view', 'stat.rek', 'kanban.view'])) out.vacancies = aVacList_(user);
   if (can_(user, 'task.view')) out.tasks = aTaskList_(user);
   if (can_(user, ['emp.view', 'stat.emp'])) out.employees = aEmpList_(user);
@@ -851,8 +856,72 @@ function aCandDelete_(user, req) {
   rowsW_('cand').forEach(function (r) { if (r.id === req.id) cur = r; });
   if (!cur) fail_('NOT_FOUND', 'Nomzod topilmadi.');
   dropRow_('cand', cur);
+  candintDrop_(cur.id);   // ID qayta berilishi mumkin: eski baholashlar yangi nomzodga o'tmasin
   log_(user, 'candidates.delete', cur.id + ' ' + cur.fio);
   return true;
+}
+
+// ---------- Suhbatni baholash («Nomzod suhbatlari») ----------
+var CANDINT_MAX = 40, CANDINT_JSON_MAX = 45000, CANDINT_XULOSA = ['', 'tavsiya', 'oylash', 'rad'];
+// aiCell_ formulaga aylanmasligi uchun qo'ygan apostrofni o'qishda olib tashlaydi (foydalanuvchining o'z apostrofiga tegmaydi)
+function candintText_(v) { return String(v == null ? '' : v).replace(/^'(?=[=+\-@])/, ''); }
+function candintBall_(v) { return v === '' || v == null ? null : num_(v); }
+function candintOut_(r) {
+  var b = obJson_(r.bandlar, []);
+  return { id: r.id, nomzod_id: r.nomzod_id, login: r.login, ism: candintText_(r.ism), yaratilgan: r.yaratilgan, yangilangan: r.yangilangan,
+    bandlar: Array.isArray(b) ? b : [], xulosa: r.xulosa, izoh: candintText_(r.izoh), ball: candintBall_(r.ball) };
+}
+// Kiritilgan bandlarni tozalaydi: {savol, kutilgan, manba, baho: null|1..5, izoh}
+function candintClean_(list) {
+  if (!Array.isArray(list)) bad_("Bandlar ro'yxati noto'g'ri.");
+  if (list.length > CANDINT_MAX) bad_("Bandlar soni " + CANDINT_MAX + " tadan oshmasin.");
+  return list.map(function (x) {
+    if (!x || typeof x !== 'object') bad_("Band noto'g'ri.");
+    var savol = str_(x.savol, 500), baho = x.baho === null || x.baho === undefined || x.baho === '' ? null : Number(x.baho);
+    if (!savol) bad_("Savol matni bo'sh.");
+    if (baho !== null && [1, 2, 3, 4, 5].indexOf(baho) < 0) bad_("Band bahosi 1 dan 5 gacha bo'lishi kerak.");
+    return { savol: savol, kutilgan: str_(x.kutilgan, 800), manba: x.manba === 'ai' ? 'ai' : 'qol', baho: baho, izoh: str_(x.izoh, 500) };
+  });
+}
+function aCandintList_(user, req) {
+  var id = aiCand_(user, String(req.nomzod_id || '')).id;   // kompaniya doirasi: boshqa kompaniya nomzodi — NOT_FOUND
+  return rows_('candint').filter(function (r) { return r.nomzod_id === id; }).map(candintOut_)
+    .sort(function (a, b) { return a.yangilangan < b.yangilangan ? 1 : -1; });
+}
+function aCandintSave_(user, req) {
+  var id = aiCand_(user, String(req.nomzod_id || '')).id;
+  var bandlar = candintClean_(req.bandlar), json = JSON.stringify(bandlar), xulosa = String(req.xulosa || '');
+  if (json.length > CANDINT_JSON_MAX) bad_("Baholash matni juda katta. Savol va izohlarni qisqartiring.");
+  if (CANDINT_XULOSA.indexOf(xulosa) < 0) bad_("Xulosa noto'g'ri.");
+  var rated = bandlar.filter(function (x) { return x.baho !== null; });
+  var ball = rated.length ? Math.round(rated.reduce(function (a, x) { return a + x.baho; }, 0) / rated.length / 5 * 100) : '';
+  var t = tbl_('candint'), rows = rowsW_('candint'), now = nowIso_(), cur = null;
+  rows.forEach(function (r) { if (r.nomzod_id === id && r.login === user.login) cur = r; });   // faqat chaqiruvchining o'z yozuvi
+  var f = { ism: aiCell_(user.ism || user.login), yangilangan: now, bandlar: json, xulosa: xulosa, izoh: aiCell_(txt_(req.izoh, 2000)), ball: String(ball) }, k;
+  if (cur) { for (k in f) cur[k] = f[k]; writeRow_(t, cur._r, strip_(cur)); touch_('candint'); }
+  else {
+    var o = { id: nextId_(rows, 'S-', 'id', 4), nomzod_id: id, login: user.login, yaratilgan: now };
+    for (k in f) o[k] = f[k];
+    cur = addRow_('candint', o);
+  }
+  addHist_(user, id, 'tahrir', '', '', 'Suhbat baholandi: ' + (ball === '' ? 'ballsiz' : ball));
+  log_(user, 'candint.save', id + ' ' + cur.id);
+  return candintOut_(cur);
+}
+// sync uchun yengil ro'yxat (bandlarsiz), kompaniya doirasi bilan. Xato bo'lsa sync buzilmaydi.
+function candintLight_(user) {
+  try {
+    var co = scopeCo_(user), ids = {};
+    rows_('cand').forEach(function (c) { if (!co || c.kompaniya === co) ids[c.id] = true; });
+    return rows_('candint').filter(function (r) { return ids[r.nomzod_id]; }).map(function (r) {
+      return { id: r.id, nomzod_id: r.nomzod_id, login: r.login, ism: candintText_(r.ism), ball: candintBall_(r.ball), xulosa: r.xulosa, yangilangan: r.yangilangan };
+    });
+  } catch (e) { try { console.error('candintLight_: ' + (e && e.message)); } catch (x) { } return []; }
+}
+function candintDrop_(candId) {
+  rowsW_('candint').filter(function (r) { return r.nomzod_id === candId; })
+    .sort(function (a, b) { return b._r - a._r; })
+    .forEach(function (r) { dropRow_('candint', r); });
 }
 
 // ---------- Vakansiyalar (So'rovlar jadvali) ----------

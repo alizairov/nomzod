@@ -12,7 +12,7 @@ hr-group/
   app.css           uslublar (Onest shrifti, Savod #047A3A, Avto Akbar #216BF4)
   config.js         endpoint (Apps Script web app URL)
   logos/            ikkala logotip
-  js/               util, api, ob-seed + loyiha-seed + mock (demo), store (ombor va sinxronlash), charts, app, overview, kanban, vacancies, work, dashboard, enps, rahbar, onboarding, shartnoma, settings
+  js/               util, api, ob-seed + loyiha-seed + mock (demo), store (ombor va sinxronlash), charts, app, overview, ai, nomzod (oyna), suhbat, kanban, vacancies, work, dashboard, enps, rahbar, onboarding, shartnoma, settings
   xodim/            xodimning ochiq sahifasi (Onboarding): index.html, xodim.js, xodim.css
   apps-script/HRGroup.gs   backend (bitta mustaqil Apps Script loyihasi)
   apps-script/make-ob-seed.js   js/ob-seed.js ni HRGroup.gs dagi boshlang'ich ma'lumotdan qayta yaratadi (faqat dasturchi uchun)
@@ -54,6 +54,15 @@ Eslatma: skript egasi (Execute as Me) Xodimlar va So'rovlar jadvallariga kirish 
 | Foydalanuvchilar, jurnal, Sozlamalar | + | yo'q | yo'q |
 
 Barcha ruxsatlar serverda tekshiriladi, interfeysda esa mos tugmalar yashiriladi. Yuqoridagi jadval **standart** ruxsatlar; ularni administrator **Huquqlar** sahifasida o'zgartira oladi (quyida).
+
+## Nomzod oynasi va suhbatni baholash
+Kanbanda (yoki vakansiya panelida) nomzod bosilsa, ekran o'rtasida oyna ochiladi (telefonda to'liq ekran; Escape yoki fonni bosish yopadi). Sarlavhada F.I.Sh, ID, kompaniya, filial, lavozim, bosqich, AI bali, suhbat bali va aloqa tugmalari; ostida bo'limlar (klaviaturada ←/→):
+- **Asosiy** — bosqichga o'tkazish, nomzod formasi, rezyume yuklash; pastda Saqlash, Arxivga olish, O'chirish.
+- **AI analiz** — holat qatori va to'liq ochiq hisobot (suhbat savollarisiz).
+- **Suhbat** — savollar bo'yicha baholash. Boshlang'ich savollar oxirgi AI hisobotdan olinadi; har bandga 1–5 baho (qayta bosilsa bekor) va izoh, o'z savolini qo'shish mumkin (eng ko'pi 40). Ball = baholangan bandlar o'rtachasi / 5 × 100. Yakunda xulosa (tavsiya / o'ylab ko'rish / tavsiya etilmaydi) va umumiy izoh. Saqlangach bandlar baholashda qotadi; hisobot yangilansa «AI savollarini yangilash» chiqadi. Har foydalanuvchi o'z baholashini yuritadi, boshqalarniki faqat o'qiladi; sarlavha va kanban kartasidagi («S 80») ball — hamma baholovchilar o'rtachasi. Saqlanmagan baholash sahifa yangilanguncha yodda turadi.
+- **Tarix** — izohlar va tarix (saqlangan baholash ham yoziladi).
+
+**Jadval:** «Nomzod suhbatlari» (`id, nomzod_id, login, ism, yaratilgan, yangilangan, bandlar (JSON), xulosa, izoh, ball`), birinchi murojaatda o'zi yaratiladi (qo'lda funksiya ishga tushirish shart emas; `HRGroup.gs` ning yangi versiyasi deploy qilinsa kifoya). **Amallar:** `candint.list` (`kanban.view`), `candint.save` (`kanban.edit`; kompaniyaga biriktirilgan hisob yozolmaydi); `sync` javobida yengil `candint` ro'yxati. Nomzod o'chirilsa, baholashlari ham o'chadi.
 
 ## Huquqlar (profillar va ruxsatlar)
 Administrator uchun **Tizim > Huquqlar** sahifasi (Sozlamalardan ham ochiladi): ustunlar — profillar (Administrator, HR mutaxassisi, Rekruter va o'zingiz qo'shganlar), qatorlar — ruxsatlar (bo'limlar bo'yicha guruhlangan). Katakchani belgilab **Saqlash** bosiladi.

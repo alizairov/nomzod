@@ -92,7 +92,7 @@
       HRG.data.settle('candidates', [n]); refreshBoard(); return n;
     });
   }
-  // «Rezyume yuklash» tugmasi (nomzod panelidagi havola maydoni yonida). done(nomzod) — havola yangilanadi.
+  // «Rezyume yuklash» tugmasi (nomzod oynasidagi havola maydoni yonida). done(nomzod) — havola yangilanadi.
   function uploadButton(candId, done) {
     var inp = h('input', { type: 'file', accept: ACCEPT, hidden: true, 'aria-label': 'Rezyume fayli' });
     var btn = HRG.btn('Rezyume yuklash', 'sm', function () { inp.click(); });
@@ -105,73 +105,81 @@
     return h('div', { class: 'ai-upload' }, btn, inp);
   }
 
-  /* ---------- Nomzod panelidagi blok ---------- */
-  function questions(rep) {
-    var q = Array.isArray(rep.savollar) ? rep.savollar.filter(function (x) { return x && x.savol; }) : [];
-    if (!q.length) return null;
-    return h('section', { class: 'air__s' }, h('h3', { text: 'Suhbat uchun savollar' }),
-      q.slice(0, 40).map(function (x, i) { return h('div', { class: 'air__q' }, h('b', { text: (i + 1) + '. ' + x.savol }), x.izoh ? h('p', { text: 'Kutiladigan javob: ' + x.izoh }) : null); }));
+  /* ---------- Nomzod oynasidagi «AI analiz» bo'limi ---------- */
+  // Oxirgi hisobotdagi suhbat savollari (Suhbat bo'limi ko'rsatadi)
+  function savollar(rep) { return rep && Array.isArray(rep.savollar) ? rep.savollar.filter(function (x) { return x && x.savol; }).slice(0, 40) : []; }
+  var inflight = {};   // nomzod_id -> yo'ldagi ai.get (bo'lim va savollar bitta so'rovni ishlatadi)
+  function fetchAi(id) {
+    if (inflight[id]) return inflight[id];
+    var p = inflight[id] = HRG.api('ai.get', { nomzod_id: id });
+    var clear = function () { if (inflight[id] === p) delete inflight[id]; };
+    p.then(function (r) { if (r && r.report) repCache[id] = { at: r.hisobot_vaqt, report: r.report }; clear(); }, clear);
+    return p;
+  }
+  function questions(id) {
+    var x = item(id), c = repCache[id];
+    if (c && x && c.at === x.hisobot_vaqt) return Promise.resolve(savollar(c.report));
+    return fetchAi(id).then(function (r) { return savollar(r && r.report); });
   }
   function drawReport(x, rep) {
     var box = h('div');
-    if (rep && window.NomzodHisobot && window.NomzodHisobot.valid(rep)) {
-      var el = window.NomzodHisobot.render(rep), q = questions(rep);
-      if (q) el.appendChild(q);
-      box.appendChild(el);
-    } else {
+    if (rep && window.NomzodHisobot && window.NomzodHisobot.valid(rep)) box.appendChild(window.NomzodHisobot.render(rep));   // h.savollar chizilmaydi: ular «Suhbat» bo'limida
+    else {
       if (typeof x.ball === 'number') box.appendChild(h('p', { class: 'ai-plain' }, h('b', { text: String(x.ball) }), ' / 100'));
       if (x.xulosa) box.appendChild(h('p', { class: 'ai-plain', text: x.xulosa }));
     }
     return box;
   }
-  function block(cand) {
-    var id = cand.id, x = item(id), rep = null, open = false, t0 = Date.now(), timer = 0, loading = false, gen = 0;
+  // onState({waiting, bor, ball, savollar}) — tab ko'rsatkichi, sarlavha nishoni va Suhbat bo'limi uchun. savollar: hisobot hali yuklanmagan bo'lsa null.
+  function block(cand, onState) {
+    var id = cand.id, x = item(id), rep = null, t0 = Date.now(), timer = 0, loading = false, gen = 0;
     var cached = repCache[id]; if (cached && x && cached.at === x.hisobot_vaqt) rep = cached.report;
-    var head = h('div', { class: 'ai-head' }), status = h('div', { class: 'ai-status', role: 'status' }), body = h('div');
+    var head = h('div', { class: 'ai-head' }), status = h('div', { class: 'ai-status', role: 'status' }), body = h('div', { class: 'ai-body' });
     var box = h('section', { class: 'ai-box', 'aria-label': 'AI analiz' }, head, status, body);
 
+    function ask() {
+      openAnalysis(cand, x, function (next) { if (next) { gen++; delete inflight[id]; loading = false; x = next; keep(next); t0 = Date.now(); paint(); refreshBoard(); schedule(); } });
+    }
     function paint() {
       var w = waiting(x), has = !!(x && x.bor);
       HRG.clear(head); HRG.clear(status); HRG.clear(body);
       head.appendChild(h('h4', { text: 'AI analiz' }));
       if (has && typeof x.ball === 'number') head.appendChild(h('span', { class: 'ai-badge ' + ballCls(x.ball), text: x.ball + ' / 100' }));
+      if (has) head.appendChild(h('span', { class: 'muted ai-date', text: (w ? 'Oldingi hisobot · ' : 'Hisobot sanasi: ') + HRG.fmtDateTime(x.hisobot_vaqt) }));
       head.appendChild(h('span', { class: 'grow' }));
-      if (canAsk()) head.appendChild(HRG.btn(has ? 'Qayta analiz' : "Ma'lumotlar asosida analiz", 'primary sm ai-go', function () {
-        openAnalysis(cand, x, function (next) { if (next) { gen++; loading = false; x = next; keep(next); t0 = Date.now(); paint(); refreshBoard(); schedule(); } });
-      }));
+      if (canAsk() && (has || w)) head.appendChild(HRG.btn(has ? 'Qayta analiz' : "Ma'lumotlar asosida analiz", 'primary sm ai-go', ask));
       if (w) {
         status.appendChild(h('p', { text: x.run_url ? 'Analiz qilinmoqda, boshlandi: ' + HRG.fmtDateTime(x.soralgan) + '. Odatda bir necha daqiqa oladi, hisobot shu yerda o\'zi ochiladi.'
           : "So'rov Claude'da yuborilishini kutmoqda (so'ralgan: " + HRG.fmtDateTime(x.soralgan) + "). Yuborgan bo'lsangiz, hisobot bir necha daqiqada shu yerda chiqadi." }));
         if (!x.run_url && x.qisqa && canAsk()) status.appendChild(h('p', null, claudeLink(x.qisqa, "Claude'da ochish va yuborish", 'sm')));
         if (String(x.run_url || '').indexOf('https://claude.ai/') === 0) status.appendChild(h('p', null, h('a', { href: x.run_url, target: '_blank', rel: 'noopener noreferrer', text: "Jarayonni Claude'da ko'rish" })));
-      } else if (!has) status.appendChild(h('p', { class: 'muted', text: loading ? 'Tekshirilmoqda…' : "Hali analiz yo'q" }));
-      if (!has) return;
-      if (x.xulosa) body.appendChild(h('p', { class: 'ai-sum', text: x.xulosa }));
-      body.appendChild(h('p', { class: 'muted ai-date', text: (w ? 'Oldingi hisobot. ' : '') + 'Hisobot sanasi: ' + HRG.fmtDateTime(x.hisobot_vaqt) }));
-      var det = h('details', { class: 'ai-rep' }, h('summary', { text: "To'liq hisobot" }));
-      det.appendChild(rep ? drawReport(x, rep) : (loading ? HRG.skeleton(2) : drawReport(x, null)));
-      det.open = open;
-      det.addEventListener('toggle', function () { open = det.open; });
-      body.appendChild(det);
+      }
+      if (has) body.appendChild(rep ? drawReport(x, rep) : (loading ? HRG.skeleton(3) : drawReport(x, null)));
+      else if (!w) body.appendChild(h('div', { class: 'ai-empty' },
+        h('p', { class: 'empty-t', text: loading ? 'Tekshirilmoqda…' : "Hali analiz yo'q" }),
+        loading ? null : h('p', { class: 'muted', text: canAsk() ? "Claude nomzod ma'lumoti, vakansiya so'rovi va lavozim yo'riqnomasini birga tahlil qilib, ball, kuchli tomonlar, xavflar va suhbat savollarini tayyorlaydi."
+          : "Bu nomzod bo'yicha AI hisobot hali tayyorlanmagan." }),
+        !loading && canAsk() ? HRG.btn("Ma'lumotlar asosida analiz", 'primary ai-go', ask) : null));
+      if (onState) onState({ waiting: w, bor: has, ball: has && typeof x.ball === 'number' ? x.ball : null, savollar: !has ? [] : (rep ? savollar(rep) : null) });
     }
-    // ai.get: eng yangi holat va hisobot. Hisobot shu paytda tayyor bo'lgan bo'lsa xabar beriladi va ochiladi.
+    // ai.get: eng yangi holat va hisobot. Hisobot shu paytda tayyor bo'lgan bo'lsa xabar beriladi.
     function load() {
       var was = waiting(x), my = gen;
-      return HRG.api('ai.get', { nomzod_id: id }).then(function (r) {
+      return fetchAi(id).then(function (r) {
         if (my !== gen) return;   // so'rov yuborilishidan oldingi eskirgan javob
         loading = false;
         if (!r) { x = null; rep = null; paint(); return; }
         var changed = !x || x.id !== r.id || x.hisobot_vaqt !== r.hisobot_vaqt || x.bor !== r.bor || x.run_url !== r.run_url, hadRep = !!rep;
-        x = r; rep = r.report || null; if (rep) repCache[id] = { at: r.hisobot_vaqt, report: rep };
+        x = r; rep = r.report || null;
         if (was && !waiting(r) && r.bor) {
-          if (box.isConnected) { open = true; HRG.toast('AI hisobot tayyor'); markSeen(r); }
+          if (box.isConnected) { HRG.toast('AI hisobot tayyor'); markSeen(r); }
           changed = true;
         }
         keep(r);
         if (changed) { refreshBoard(); paint(); } else if (!hadRep && rep) paint();
       }, function () { if (loading) { loading = false; paint(); } });
     }
-    // Kutilayotganda qayta so'rash; panel yopilsa yoki 15 daqiqadan keyin to'xtaydi
+    // Kutilayotganda qayta so'rash; oyna yopilsa yoki 15 daqiqadan keyin to'xtaydi
     function schedule() {
       clearTimeout(timer);
       if (!waiting(x) || Date.now() - t0 > POLL_MAX) return;
@@ -187,7 +195,7 @@
     var inp = h('input', { type: 'radio', name: name, value: value });
     return { input: inp, el: h('label', { class: 'ai-radio' }, inp, h('span', { text: label })) };
   }
-  // done(element) — so'rov yozilgach panel blokini yangilaydi
+  // done(element) — so'rov yozilgach «AI analiz» bo'limini yangilaydi
   function openAnalysis(cand, x, done) {
     var name = HRG.uid('aisrc'), hasCard = !!cand.rezyume_link, hasPrev = !hasCard && !!(x && x.cv_bor), cv = { text: '', reading: false }, sent = false, m, seq = 0;
     // Kartada rezyume bo'lsa o'sha olinadi: qayta yuklash so'ralmaydi
@@ -338,5 +346,5 @@
     return m;
   }
 
-  HRG.ai = { badge: badge, block: block, uploadButton: uploadButton, openConnect: openConnect, notify: notify, waiting: waiting, canAsk: canAsk, onUploaded: null };
+  HRG.ai = { badge: badge, block: block, questions: questions, uploadButton: uploadButton, openConnect: openConnect, notify: notify, waiting: waiting, canAsk: canAsk, onUploaded: null };
 })();

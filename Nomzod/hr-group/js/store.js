@@ -8,7 +8,7 @@
   var ORG_NAMES = ['orgFil', 'orgBol', 'orgLav', 'orgYor', 'orgTpl', 'orgNom', 'orgUse', 'orgCfg', 'orgFilShtat', 'orgFilFakt'];   // Tashkiliy tuzilma: filiallar, bo'limlar, lavozimlar, yo'riqnomalar, onboarding shablon nomlari, tuzilmada yo'q lavozimlar, filial ishlatilishi (orgUse: {id, lav, emp, cand, vak}), sozlamalar (orgCfg: {id, v}),
   // Filial shtati: limitlar (orgFilShtat: {kompaniya, filial_id, lavozim_id, limit}) va fakt (orgFilFakt: {kompaniya, filial_id ('' = filiali aniqlanmagan), fakt, other, lav:{lavozim_id: n}}) (server: out.org)
   var ORG_KEYS = ['filiallar', 'bolimlar', 'lavozimlar', 'yoriqnomalar', 'shablonlar', 'nomalum', 'filUsage', 'sozlamalar', 'filshtat', 'filfakt'];
-  var NAMES = ['candidates', 'events', 'vacancies', 'tasks', 'employees', 'ai'].concat(OB_NAMES, LY_NAMES, ORG_NAMES);
+  var NAMES = ['candidates', 'events', 'vacancies', 'tasks', 'employees', 'ai', 'candint'].concat(OB_NAMES, LY_NAMES, ORG_NAMES);
   var PFX = HRG.demo ? 'd_' : '';
   var S = { lists: {}, enps: null, rahbar: null, boot: null, loaded: false, lastSync: 0, serverTime: '', status: 'idle', pending: 0, seq: 0, resync: false };
   NAMES.forEach(function (n) { S.lists[n] = []; });
@@ -28,7 +28,7 @@
       HRG.store.set(snapKey(u.login), JSON.stringify({
         v: 1, login: u.login, tag: tag(), t: S.lastSync, boot: S.boot,
         candidates: S.lists.candidates, events: S.lists.events.filter(function (e) { return !e._tmp; }),
-        vacancies: S.lists.vacancies, tasks: S.lists.tasks, employees: S.lists.employees, ai: S.lists.ai,
+        vacancies: S.lists.vacancies, tasks: S.lists.tasks, employees: S.lists.employees, ai: S.lists.ai, candint: S.lists.candint,
         ob: OB_NAMES.map(function (n) { return S.lists[n]; }), ly: LY_NAMES.map(function (n) { return S.lists[n]; }), org: ORG_NAMES.map(function (n) { return S.lists[n]; }), enps: S.enps, rahbar: S.rahbar
       }));
       HRG.store.set(PFX + 'snap_user', u.login);
@@ -69,7 +69,7 @@
   // Rahbar kabineti: «generated» (keshga yozilgan vaqt) imzoga kirmaydi — aks holda har 2 daqiqada keraksiz qayta chizilardi
   function rahbarSig(r) { if (!r) return null; var o = Object.assign({}, r); delete o.generated; return o; }
   function sigOf(boot, lists, enps, rahbar) {
-    return stable([boot, enpsSig(enps), rahbarSig(rahbar), lists.candidates, (lists.events || []).filter(function (e) { return !e._tmp; }), lists.vacancies, lists.tasks, lists.employees || [], lists.ai || []].concat(OB_NAMES.concat(LY_NAMES, ORG_NAMES).map(function (n) { return lists[n] || []; })));
+    return stable([boot, enpsSig(enps), rahbarSig(rahbar), lists.candidates, (lists.events || []).filter(function (e) { return !e._tmp; }), lists.vacancies, lists.tasks, lists.employees || [], lists.ai || [], lists.candint || []].concat(OB_NAMES.concat(LY_NAMES, ORG_NAMES).map(function (n) { return lists[n] || []; })));
   }
   // Profil nomlari (HRG.ROLES) va ruxsatlar imzosi: o'zgarsa menyu qayta quriladi
   function accessSig(b) { return b ? JSON.stringify([b.perms || [], b.profiles || []]) : ''; }
@@ -90,7 +90,7 @@
     S.boot = d.bootstrap; HRG.state.boot = d.bootstrap; syncProfiles(d.bootstrap);
     if (d.bootstrap.user) HRG.session.user = d.bootstrap.user;
     replaceIn(S.lists.candidates, d.candidates || []); replaceIn(S.lists.events, d.events || []); replaceIn(S.lists.vacancies, d.vacancies || []);
-    replaceIn(S.lists.tasks, d.tasks || []); replaceIn(S.lists.employees, d.employees || []); replaceIn(S.lists.ai, d.ai || []);
+    replaceIn(S.lists.tasks, d.tasks || []); replaceIn(S.lists.employees, d.employees || []); replaceIn(S.lists.ai, d.ai || []); replaceIn(S.lists.candint, d.candint || []);
     OB_NAMES.concat(LY_NAMES, ORG_NAMES).forEach(function (n) { replaceIn(S.lists[n], d[n] || []); });
     S.enps = d.enps || null; S.rahbar = d.rahbar || null;
     S.serverTime = d.serverTime || '';
@@ -167,7 +167,7 @@
   HRG.data.hydrate = function (snap) {
     S.boot = snap.boot; HRG.state.boot = snap.boot; HRG.session.user = snap.boot.user; syncProfiles(snap.boot);
     replaceIn(S.lists.candidates, snap.candidates || []); replaceIn(S.lists.events, snap.events || []); replaceIn(S.lists.vacancies, snap.vacancies || []);
-    replaceIn(S.lists.tasks, snap.tasks || []); replaceIn(S.lists.employees, snap.employees || []); replaceIn(S.lists.ai, snap.ai || []);
+    replaceIn(S.lists.tasks, snap.tasks || []); replaceIn(S.lists.employees, snap.employees || []); replaceIn(S.lists.ai, snap.ai || []); replaceIn(S.lists.candint, snap.candint || []);
     OB_NAMES.forEach(function (n, i) { replaceIn(S.lists[n], (snap.ob && snap.ob[i]) || []); });
     LY_NAMES.forEach(function (n, i) { replaceIn(S.lists[n], (snap.ly && snap.ly[i]) || []); });
     ORG_NAMES.forEach(function (n, i) { replaceIn(S.lists[n], (snap.org && snap.org[i]) || []); });
